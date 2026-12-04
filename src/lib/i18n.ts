@@ -21,9 +21,9 @@ import es from "../../electron/locales/es.json";
 export type Locale = "pt-BR" | "en" | "es";
 
 export const LOCALES: { id: Locale; label: string }[] = [
-  { id: "pt-BR", label: "Português (Brasil)" },
-  { id: "en", label: "English" },
-  { id: "es", label: "Español" },
+  { id: "pt-BR", label: "Português" },
+  { id: "en", label: "Inglês" },
+  { id: "es", label: "Espanhol" },
 ];
 
 const CATALOGS: Record<Locale, Record<string, string> | null> = {

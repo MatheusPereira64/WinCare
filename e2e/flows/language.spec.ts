@@ -7,7 +7,7 @@ test("idioma: trocar em Configurações muda a interface inteira e fica salvo", 
 
   await page
     .getByRole("radiogroup", { name: "Idioma" })
-    .getByRole("radio", { name: "English" })
+    .getByRole("radio", { name: "Inglês" })
     .click();
   await expect(page.getByRole("heading", { level: 1, name: "Settings" })).toBeVisible();
   await expect(nav.getByRole("link", { name: /Cleanup/ })).toBeVisible();
@@ -27,7 +27,7 @@ test("idioma: trocar em Configurações muda a interface inteira e fica salvo", 
   await openRoute(page, "/configuracoes");
   await page
     .getByRole("radiogroup", { name: "Language" })
-    .getByRole("radio", { name: "Español" })
+    .getByRole("radio", { name: "Spanish" })
     .click();
   await expect(page.getByRole("heading", { level: 1, name: "Configuración" })).toBeVisible();
 });
