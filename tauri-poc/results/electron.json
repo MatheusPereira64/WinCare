@@ -1,0 +1,26 @@
+{
+  "label": "electron",
+  "exe": "F:\\WinCare\\WinCare\\electron-release\\WinCare-win32-x64\\WinCare.exe",
+  "exeMb": 215.3,
+  "windowMs": 4489,
+  "window": {
+    "avgMb": 358.2,
+    "processes": 37,
+    "byName": {
+      "WinCare.exe": 166.9,
+      "cmd.exe": 11.2,
+      "conhost.exe": 3.2,
+      "powershell.exe": 174.4
+    }
+  },
+  "tray": {
+    "minutes": 6,
+    "avgMb": 156.8,
+    "maxMb": 157.4,
+    "processes": 4,
+    "byName": {
+      "WinCare.exe": 156.5
+    },
+    "spawnsPerHour": 24
+  }
+}
