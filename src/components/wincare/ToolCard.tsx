@@ -30,6 +30,7 @@ import { IconChip } from "./IconChip";
 import { Panel } from "./Panel";
 import { StatusBadge } from "./StatusBadge";
 
+import { t } from "@/lib/i18n";
 /** Selo de risco: seguro = verde; o ícone da ferramenta segura fica no tom primário. */
 const RISK_TONE: Record<Tool["risk"], Tone> = {
   safe: "success",
@@ -60,17 +61,17 @@ function useToolAction(tool: Tool) {
   const report = (finished: RunRecord | undefined) => {
     if (!finished) return;
     if (finished.restorePointFailed) {
-      toast.error("Ponto de restauração não criado", {
-        description: "Por segurança, a ação não foi executada.",
+      toast.error(t("Ponto de restauração não criado"), {
+        description: t("Por segurança, a ação não foi executada."),
         action: {
-          label: "Executar sem ponto",
+          label: t("Executar sem ponto"),
           onClick: () => execute({ skipRestorePoint: true }),
         },
       });
     } else if (finished.status === "error") {
-      toast.error(finished.result || `Não foi possível concluir: ${tool.name}`);
+      toast.error(finished.result || t("Não foi possível concluir: {name}", { name: tool.name }));
     } else {
-      toast.success(finished.result || "Concluído");
+      toast.success(finished.result || t("Concluído"));
     }
   };
 
@@ -104,29 +105,37 @@ function ToolConfirmModal({ tool, open, defaultRestorePoint, onCancel, onConfirm
   return (
     <ConfirmModal
       open={open}
-      title={tool.launcher ? `Abrir ${tool.name}?` : `Executar ${tool.name}?`}
-      confirmLabel={tool.launcher ? "Abrir" : "Executar"}
+      title={
+        tool.launcher
+          ? t("Abrir {name}?", { name: tool.name })
+          : t("Executar {name}?", { name: tool.name })
+      }
+      confirmLabel={tool.launcher ? t("Abrir") : t("Executar")}
       destructive={tool.risk === "advanced"}
       onCancel={onCancel}
       onConfirm={() => onConfirm({ skipRestorePoint: offerRestorePoint && !restorePoint })}
     >
       <p>{tool.description}</p>
       <div className="flex flex-wrap items-center gap-2">
-        <StatusBadge tone={RISK_TONE[tool.risk]}>Risco: {RISK_LABEL[tool.risk]}</StatusBadge>
-        {tool.requiresAdmin && <StatusBadge>O Windows pode pedir permissão (UAC)</StatusBadge>}
+        <StatusBadge tone={RISK_TONE[tool.risk]}>
+          {t("Risco: {RISK_LABEL}", { RISK_LABEL: RISK_LABEL[tool.risk] })}
+        </StatusBadge>
+        {tool.requiresAdmin && (
+          <StatusBadge>{t("O Windows pode pedir permissão (UAC)")}</StatusBadge>
+        )}
       </div>
       {offerRestorePoint && (
         <CheckboxCard
           checked={restorePoint}
           onCheckedChange={setRestorePoint}
           icon={ShieldCheck}
-          title="Criar ponto de restauração antes"
-          description="Permite desfazer pelo Restaurar Sistema caso algo dê errado."
+          title={t("Criar ponto de restauração antes")}
+          description={t("Permite desfazer pelo Restaurar Sistema caso algo dê errado.")}
         />
       )}
       <details className="text-xs">
         <summary className="cursor-pointer select-none hover:text-foreground">
-          Ver comando técnico
+          {t("Ver comando técnico")}
         </summary>
         <code className="mt-2 block rounded-lg bg-muted/60 px-2.5 py-2 font-mono break-all">
           {tool.commandPreview ?? resolveCommand(tool)}
@@ -149,7 +158,7 @@ function ToolCardInner({ tool }: { tool: Tool }) {
 
   const copy = async () => {
     await navigator.clipboard.writeText(formatLog(state.lines));
-    toast.success("Log copiado para a área de transferência");
+    toast.success(t("Log copiado para a área de transferência"));
   };
 
   const CategoryIcon = categoryIcon[tool.category] ?? Wrench;
@@ -170,10 +179,10 @@ function ToolCardInner({ tool }: { tool: Tool }) {
                 {tool.name}
               </h3>
               <StatusBadge tone={RISK_TONE[tool.risk]}>{RISK_LABEL[tool.risk]}</StatusBadge>
-              {tool.requiresAdmin && <StatusBadge>Administrador</StatusBadge>}
+              {tool.requiresAdmin && <StatusBadge>{t("Administrador")}</StatusBadge>}
               {tool.restorePoint && autoRestorePoint && (
-                <StatusBadge title="Cria um ponto de restauração antes de executar">
-                  <ShieldCheck aria-hidden className="size-3" /> Com ponto de restauração
+                <StatusBadge title={t("Cria um ponto de restauração antes de executar")}>
+                  <ShieldCheck aria-hidden className="size-3" /> {t("Com ponto de restauração")}
                 </StatusBadge>
               )}
             </div>
@@ -184,7 +193,7 @@ function ToolCardInner({ tool }: { tool: Tool }) {
           type="button"
           variant="ghost"
           size="icon"
-          aria-label={`Favoritar ${tool.name}`}
+          aria-label={t("Favoritar {name}", { name: tool.name })}
           aria-pressed={isFavorite}
           onClick={toggle}
           className={cn(
@@ -202,7 +211,7 @@ function ToolCardInner({ tool }: { tool: Tool }) {
           size="sm"
           onClick={start}
           disabled={state.running}
-          aria-label={`${state.running ? "Executando…" : tool.launcher ? "Abrir" : "Executar"} ${tool.name}`}
+          aria-label={`${state.running ? t("Executando…") : tool.launcher ? t("Abrir") : t("Executar")} ${tool.name}`}
           className="rounded-full px-4"
         >
           {state.running ? (
@@ -212,7 +221,7 @@ function ToolCardInner({ tool }: { tool: Tool }) {
           ) : (
             <Play />
           )}
-          {state.running ? "Executando…" : tool.launcher ? "Abrir" : "Executar"}
+          {state.running ? t("Executando…") : tool.launcher ? t("Abrir") : t("Executar")}
         </Button>
         <Button
           type="button"
@@ -220,11 +229,11 @@ function ToolCardInner({ tool }: { tool: Tool }) {
           variant="ghost"
           aria-expanded={showCommand}
           aria-controls={commandId}
-          aria-label={`Comando de ${tool.name}`}
+          aria-label={t("Comando de {name}", { name: tool.name })}
           onClick={() => setShowCommand((v) => !v)}
           className="rounded-full text-muted-foreground"
         >
-          <Code2 /> Comando
+          <Code2 /> {t("Comando")}
         </Button>
         {finished && (
           <Button
@@ -232,10 +241,10 @@ function ToolCardInner({ tool }: { tool: Tool }) {
             size="sm"
             variant="ghost"
             onClick={copy}
-            aria-label={`Copiar log de ${tool.name}`}
+            aria-label={t("Copiar log de {name}", { name: tool.name })}
             className="rounded-full text-muted-foreground"
           >
-            <Copy /> Copiar
+            <Copy /> {t("Copiar")}
           </Button>
         )}
         {finished && (
@@ -244,10 +253,10 @@ function ToolCardInner({ tool }: { tool: Tool }) {
             size="sm"
             variant="ghost"
             onClick={reset}
-            aria-label={`Limpar resultado de ${tool.name}`}
+            aria-label={t("Limpar resultado de {name}", { name: tool.name })}
             className="rounded-full text-muted-foreground"
           >
-            <X /> Limpar
+            <X /> {t("Limpar")}
           </Button>
         )}
       </div>
@@ -275,7 +284,7 @@ function ToolCardInner({ tool }: { tool: Tool }) {
       {state.running && (
         <div className="animate-fade-in">
           <p className="text-xs text-muted-foreground">
-            Pode trocar de página: a execução continua em segundo plano.
+            {t("Pode trocar de página: a execução continua em segundo plano.")}
           </p>
         </div>
       )}

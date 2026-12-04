@@ -15,6 +15,7 @@ import { useHistory, usePolling } from "@/lib/wincare/useLive";
 import { AreaChart } from "./AreaChart";
 import { Panel } from "./Panel";
 
+import { t, intlLocale } from "@/lib/i18n";
 const HISTORY_KEY = "wincare:speed-tests";
 const MAX_HISTORY = 8;
 
@@ -100,7 +101,7 @@ export function NetworkDashboard() {
     <Panel variant="hero" padding="lg" className="gap-5">
       <div className="flex items-center gap-3">
         <Network aria-hidden className="size-6 text-primary" />
-        <h2 className="text-xl font-semibold tracking-tight">Rede</h2>
+        <h2 className="text-xl font-semibold tracking-tight">{t("Rede")}</h2>
       </div>
 
       <div className="grid gap-5 @5xl/main:grid-cols-2">
@@ -109,30 +110,30 @@ export function NetworkDashboard() {
             <div className="flex items-center gap-3 border-b border-border/50 px-4 py-3">
               <ConnIcon aria-hidden className="size-6 shrink-0 text-muted-foreground" />
               <div className="min-w-0">
-                <p className="text-sm font-semibold">{adapter?.name || "Rede"}</p>
+                <p className="text-sm font-semibold">{adapter?.name || t("Rede")}</p>
                 <p className="truncate text-xs text-muted-foreground">
                   {!adapter
-                    ? "Lendo a conexão…"
+                    ? t("Lendo a conexão…")
                     : !adapter.connected
-                      ? "Sem conexão"
+                      ? t("Sem conexão")
                       : adapter.kind === "wifi"
-                        ? `Wi-Fi${adapter.ssid ? ` · ${adapter.ssid}` : ""}`
-                        : "Conexão cabeada"}
+                        ? t("Wi-Fi{v}", { v: adapter.ssid ? ` · ${adapter.ssid}` : "" })
+                        : t("Conexão cabeada")}
                 </p>
               </div>
             </div>
             <div className="space-y-2 px-4 py-3 text-sm text-muted-foreground">
               <p>
                 {adapter?.kind === "ethernet"
-                  ? "Conectado por cabo: o tráfego até o roteador não passa pelo ar."
+                  ? t("Conectado por cabo: o tráfego até o roteador não passa pelo ar.")
                   : adapter?.kind === "wifi"
-                    ? "Conectado sem fio: paredes e distância do roteador afetam a velocidade."
-                    : "Nenhum adaptador de rede ativo."}
+                    ? t("Conectado sem fio: paredes e distância do roteador afetam a velocidade.")
+                    : t("Nenhum adaptador de rede ativo.")}
               </p>
               <p className="text-xs">
                 {[
                   adapter?.ip && `IP ${adapter.ip}`,
-                  adapter?.linkSpeed && `link de ${adapter.linkSpeed}`,
+                  adapter?.linkSpeed && t("link de {linkSpeed}", { linkSpeed: adapter.linkSpeed }),
                   adapter?.description,
                 ]
                   .filter(Boolean)
@@ -143,7 +144,7 @@ export function NetworkDashboard() {
 
           <div className="grid gap-3 @md/main:grid-cols-2">
             <TrafficCard
-              label="Download"
+              label={t("Download")}
               icon={ArrowDown}
               total={net?.totalReceived ?? null}
               rate={net?.downBps ?? null}
@@ -152,7 +153,7 @@ export function NetworkDashboard() {
               tone="text-success"
             />
             <TrafficCard
-              label="Upload"
+              label={t("Upload")}
               icon={ArrowUp}
               total={net?.totalSent ?? null}
               rate={net?.upBps ?? null}
@@ -162,12 +163,12 @@ export function NetworkDashboard() {
             />
           </div>
           <p className="text-xs text-muted-foreground">
-            Totais desde que o PC ligou. Velocidade atual medida a cada 2 segundos.
+            {t("Totais desde que o PC ligou. Velocidade atual medida a cada 2 segundos.")}
           </p>
         </div>
 
         <div className="space-y-4">
-          <h3 className="text-lg font-semibold tracking-tight">Teste a sua conexão</h3>
+          <h3 className="text-lg font-semibold tracking-tight">{t("Teste a sua conexão")}</h3>
           <div className="flex flex-wrap items-center gap-6">
             <SpeedRing
               mbps={shown?.downloadMbps ?? 0}
@@ -176,46 +177,49 @@ export function NetworkDashboard() {
               onRun={() => void run()}
             />
             <dl className="grid gap-3 text-sm">
-              <Metric label="Latência" value={shown ? `${shown.latencyMs} ms` : "—"} />
-              <Metric label="Download" value={shown ? `${shown.downloadMbps} Mbps` : "—"} />
-              <Metric label="Upload" value={shown ? `${shown.uploadMbps} Mbps` : "—"} />
+              <Metric label={t("Latência")} value={shown ? `${shown.latencyMs} ms` : "—"} />
+              <Metric label={t("Download")} value={shown ? `${shown.downloadMbps} Mbps` : "—"} />
+              <Metric label={t("Upload")} value={shown ? `${shown.uploadMbps} Mbps` : "—"} />
             </dl>
           </div>
           {last && !last.ok && <p className="text-sm text-destructive">{last.reason}</p>}
 
           <div className="rounded-2xl border border-border/60 bg-card/70 p-4 shadow-sm">
             <div className="mb-3 flex items-center justify-between gap-2">
-              <p className="text-sm font-semibold">Comparativo dos últimos testes</p>
-              <span className="text-xs text-muted-foreground">Download (Mbps)</span>
+              <p className="text-sm font-semibold">{t("Comparativo dos últimos testes")}</p>
+              <span className="text-xs text-muted-foreground">{t("Download (Mbps)")}</span>
             </div>
             {history.length === 0 ? (
               <p className="text-sm text-muted-foreground">
-                Faça um teste: os próximos aparecem aqui para comparar horários e dias.
+                {t("Faça um teste: os próximos aparecem aqui para comparar horários e dias.")}
               </p>
             ) : (
               <ul
                 className="flex h-36 items-end gap-2"
-                aria-label="Velocidade de download dos últimos testes"
+                aria-label={t("Velocidade de download dos últimos testes")}
               >
-                {history.map((t) => (
-                  <li key={t.at} className="flex min-w-0 flex-1 flex-col items-center gap-1">
+                {history.map((entry) => (
+                  <li key={entry.at} className="flex min-w-0 flex-1 flex-col items-center gap-1">
                     <span className="text-[11px] font-semibold tabular-nums">
-                      {Math.round(t.downloadMbps)}
+                      {Math.round(entry.downloadMbps)}
                     </span>
                     <span
                       className="w-full max-w-10 rounded-t-md bg-gradient-to-t from-primary-solid to-primary-glow"
-                      style={{ height: `${Math.max(6, (t.downloadMbps / maxTest) * 88)}px` }}
+                      style={{ height: `${Math.max(6, (entry.downloadMbps / maxTest) * 88)}px` }}
                       aria-hidden
                     />
                     <span className="sr-only">
-                      {Math.round(t.downloadMbps)} Mbps de download, {Math.round(t.uploadMbps)} de
-                      upload, {formatAge(t.at)}
+                      {t("{downloadMbps} Mbps de download, {uploadMbps} de upload, {at}", {
+                        downloadMbps: Math.round(entry.downloadMbps),
+                        uploadMbps: Math.round(entry.uploadMbps),
+                        at: formatAge(entry.at),
+                      })}
                     </span>
                     <span
                       aria-hidden
                       className="w-full truncate text-center text-[10px] text-muted-foreground"
                     >
-                      {new Date(t.at).toLocaleDateString("pt-BR", {
+                      {new Date(entry.at).toLocaleDateString(intlLocale(), {
                         day: "2-digit",
                         month: "2-digit",
                       })}
@@ -226,7 +230,7 @@ export function NetworkDashboard() {
             )}
           </div>
           <p className="text-xs text-muted-foreground">
-            Servidor Cloudflare. Cada teste usa cerca de 33 MB de dados.
+            {t("Servidor Cloudflare. Cada teste usa cerca de 33 MB de dados.")}
           </p>
         </div>
       </div>
@@ -320,19 +324,19 @@ function SpeedRing({
         {running ? (
           <>
             <Loader2 className="size-7 animate-spin text-primary" />
-            <span className="mt-1 text-[11px] text-muted-foreground">Testando…</span>
+            <span className="mt-1 text-[11px] text-muted-foreground">{t("Testando…")}</span>
           </>
         ) : hasResult ? (
           <>
             <span className="text-3xl font-semibold tabular-nums">{Math.round(mbps)}</span>
             <span className="text-[11px] font-normal text-muted-foreground">
-              Mbps · testar de novo
+              {t("Mbps · testar de novo")}
             </span>
           </>
         ) : (
           <>
             <Gauge className="size-6 text-primary" />
-            <span className="mt-1 text-sm font-semibold text-primary">Iniciar teste</span>
+            <span className="mt-1 text-sm font-semibold text-primary">{t("Iniciar teste")}</span>
           </>
         )}
       </Button>

@@ -38,6 +38,7 @@ import { ListPanel, Panel, PanelHeader } from "./Panel";
 import { EmptyState, LoadingState, ResourceView } from "./States";
 import { StatusBadge } from "./StatusBadge";
 
+import { t, intlLocale } from "@/lib/i18n";
 const JOB_ICON: Record<ScheduleJob, typeof Brush> = {
   cleanup: Brush,
   "full-check": ShieldCheck,
@@ -45,7 +46,7 @@ const JOB_ICON: Record<ScheduleJob, typeof Brush> = {
 
 const formatDateTime = (iso: string | null) =>
   iso
-    ? new Date(iso).toLocaleString("pt-BR", {
+    ? new Date(iso).toLocaleString(intlLocale(), {
         day: "2-digit",
         month: "2-digit",
         year: "numeric",
@@ -62,7 +63,7 @@ async function loadOverview() {
 
 export function SchedulePanel() {
   const resource = useResource(loadOverview, {
-    errorMessage: "Não foi possível consultar o Agendador de Tarefas.",
+    errorMessage: t("Não foi possível consultar o Agendador de Tarefas."),
   });
   const history = resource.data?.history ?? [];
   const refresh = async () => {
@@ -74,15 +75,17 @@ export function SchedulePanel() {
     <div className="space-y-6" data-wincare-schedule>
       <PageHeader
         icon={CalendarClock}
-        title="Agendamento"
-        subtitle="Deixe a manutenção rodar sozinha pelo Agendador de Tarefas do Windows, mesmo com o WinCare fechado."
+        title={t("Agendamento")}
+        subtitle={t(
+          "Deixe a manutenção rodar sozinha pelo Agendador de Tarefas do Windows, mesmo com o WinCare fechado.",
+        )}
       />
 
       <ResourceView
         resource={resource}
-        errorTitle="Não foi possível consultar o Agendador de Tarefas"
+        errorTitle={t("Não foi possível consultar o Agendador de Tarefas")}
         loading={
-          <LoadingState label="Consultando o Agendador de Tarefas…" variant="cards" rows={2} />
+          <LoadingState label={t("Consultando o Agendador de Tarefas…")} variant="cards" rows={2} />
         }
       >
         {(overview) => (
@@ -105,16 +108,19 @@ export function SchedulePanel() {
             id="schedule-history-title"
             className="flex items-center gap-2 text-sm font-semibold tracking-tight"
           >
-            <History aria-hidden className="size-4 text-muted-foreground" /> Execuções recentes
+            <History aria-hidden className="size-4 text-muted-foreground" />{" "}
+            {t("Execuções recentes")}
           </h2>
           {history.length === 0 ? (
             <EmptyState
               icon={History}
-              title="Nenhuma execução ainda"
-              description="Quando uma rotina rodar, o resultado aparece aqui e em uma notificação do Windows."
+              title={t("Nenhuma execução ainda")}
+              description={t(
+                "Quando uma rotina rodar, o resultado aparece aqui e em uma notificação do Windows.",
+              )}
             />
           ) : (
-            <ListPanel label="Execuções recentes">
+            <ListPanel label={t("Execuções recentes")}>
               {history.slice(0, 10).map((run) => (
                 <li key={run.id} className="flex items-start gap-3 px-4 py-3">
                   {run.ok ? (
@@ -124,13 +130,13 @@ export function SchedulePanel() {
                   )}
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-medium">
-                      <span className="sr-only">{run.ok ? "Concluída: " : "Falhou: "}</span>
+                      <span className="sr-only">{run.ok ? t("Concluída: ") : t("Falhou: ")}</span>
                       {run.label}
                     </p>
                     <p className="text-xs text-muted-foreground">
                       {run.summary}
                       {typeof run.freedBytes === "number" && run.freedBytes > 0
-                        ? ` ${formatBytes(run.freedBytes)} liberados.`
+                        ? ` ${t("{size} liberados.", { size: formatBytes(run.freedBytes) })}`
                         : ""}
                     </p>
                   </div>
@@ -167,10 +173,12 @@ function ScheduleCard({
     try {
       const out = await saveSchedule(entry.job, config);
       if (!out.ok) {
-        toast.error("Não foi possível agendar.", { description: out.reason });
+        toast.error(t("Não foi possível agendar."), { description: out.reason });
         return;
       }
-      toast.success(`${info.title} agendada`, { description: describeConfig(config) });
+      toast.success(t("{title} agendada", { title: info.title }), {
+        description: describeConfig(config),
+      });
       await onChanged();
     } finally {
       setBusy(false);
@@ -182,10 +190,10 @@ function ScheduleCard({
     try {
       const out = await removeSchedule(entry.job);
       if (!out.ok) {
-        toast.error("Não foi possível remover o agendamento.", { description: out.reason });
+        toast.error(t("Não foi possível remover o agendamento."), { description: out.reason });
         return;
       }
-      toast.success(`${info.title} desativada`);
+      toast.success(t("{title} desativada", { title: info.title }));
       await onChanged();
     } finally {
       setBusy(false);
@@ -195,11 +203,11 @@ function ScheduleCard({
   const runNow = async () => {
     const out = await runScheduleNow(entry.job);
     if (out.ok) {
-      toast.info("Rotina iniciada em segundo plano", {
-        description: "O resultado aparece nesta tela quando terminar.",
+      toast.info(t("Rotina iniciada em segundo plano"), {
+        description: t("O resultado aparece nesta tela quando terminar."),
       });
     } else {
-      toast.error("Não foi possível iniciar a rotina.", { description: out.reason });
+      toast.error(t("Não foi possível iniciar a rotina."), { description: out.reason });
     }
   };
 
@@ -210,16 +218,16 @@ function ScheduleCard({
         title={info.title}
         badges={
           entry.enabled ? (
-            <StatusBadge tone="success">Ativa</StatusBadge>
+            <StatusBadge tone="success">{t("Ativa")}</StatusBadge>
           ) : (
-            <StatusBadge>Desativada</StatusBadge>
+            <StatusBadge>{t("Desativada")}</StatusBadge>
           )
         }
         description={info.description}
         actions={
           busy ? (
             <Loader2
-              aria-label="Salvando"
+              aria-label={t("Salvando")}
               className="size-5 shrink-0 animate-spin text-muted-foreground"
             />
           ) : (
@@ -242,9 +250,9 @@ function ScheduleCard({
       </ul>
 
       <div className="surface-inset @container divide-y divide-border/50 px-4 py-1">
-        <Field label="Frequência">
+        <Field label={t("Frequência")}>
           <ChoiceChips
-            label="Frequência"
+            label={t("Frequência")}
             value={config.frequency}
             options={FREQUENCIES}
             disabled={busy}
@@ -253,9 +261,9 @@ function ScheduleCard({
           />
         </Field>
         {config.frequency === "weekly" && (
-          <Field label="Dia da semana">
+          <Field label={t("Dia da semana")}>
             <ChoiceChips
-              label="Dia da semana"
+              label={t("Dia da semana")}
               value={config.weekDay}
               options={WEEK_DAYS}
               disabled={busy}
@@ -265,9 +273,9 @@ function ScheduleCard({
           </Field>
         )}
         {config.frequency === "monthly" && (
-          <Field label="Dia do mês">
+          <Field label={t("Dia do mês")}>
             <ChoiceChips
-              label="Dia do mês"
+              label={t("Dia do mês")}
               value={config.monthDay}
               options={MONTH_DAYS}
               disabled={busy}
@@ -276,9 +284,9 @@ function ScheduleCard({
             />
           </Field>
         )}
-        <Field label="Horário">
+        <Field label={t("Horário")}>
           <ChoiceChips
-            label="Horário"
+            label={t("Horário")}
             value={config.time}
             options={TIMES}
             disabled={busy}
@@ -291,8 +299,10 @@ function ScheduleCard({
       {entry.job === "cleanup" && (
         <SettingSwitch
           icon={PackageOpen}
-          label="Incluir instaladores esquecidos"
-          description="Instaladores (.exe, .msi) em Downloads e na Área de Trabalho há mais de 30 dias vão para a Lixeira — dá para recuperar de lá."
+          label={t("Incluir instaladores esquecidos")}
+          description={t(
+            "Instaladores (.exe, .msi) em Downloads e na Área de Trabalho há mais de 30 dias vão para a Lixeira — dá para recuperar de lá.",
+          )}
           checked={!!config.includeInstallers}
           disabled={busy}
           onCheckedChange={(includeInstallers) => setConfig((c) => ({ ...c, includeInstallers }))}
@@ -306,21 +316,23 @@ function ScheduleCard({
             TONE_CALLOUT.warning,
           )}
         >
-          <CircleAlert className="mt-px size-4 shrink-0" />A pasta do WinCare mudou de lugar e esta
-          rotina aponta para o local antigo. Clique em Salvar para corrigir.
+          <CircleAlert className="mt-px size-4 shrink-0" />
+          {t(
+            "A pasta do WinCare mudou de lugar e esta rotina aponta para o local antigo. Clique em Salvar para corrigir.",
+          )}
         </p>
       )}
 
       {entry.requiresAdmin && !entry.enabled && (
         <p className="text-xs text-muted-foreground">
-          Roda como administrador: o Windows pede permissão uma vez, ao ativar.
+          {t("Roda como administrador: o Windows pede permissão uma vez, ao ativar.")}
         </p>
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <dl className="text-xs text-muted-foreground">
           <div className="flex flex-wrap gap-x-1.5">
-            <dt>{entry.enabled ? "Próxima:" : "Vai rodar:"}</dt>
+            <dt>{entry.enabled ? t("Próxima:") : t("Vai rodar:")}</dt>
             <dd className="font-medium text-foreground">
               {entry.enabled && entry.nextRun && !dirty
                 ? formatDateTime(entry.nextRun)
@@ -329,7 +341,7 @@ function ScheduleCard({
           </div>
           {lastOutcome && (
             <div className="flex gap-1.5">
-              <dt>Última:</dt>
+              <dt>{t("Última:")}</dt>
               <dd className={lastOutcome.ok ? "text-success" : "text-destructive"}>
                 {formatDateTime(lastOutcome.startedAt)}
               </dd>
@@ -346,7 +358,7 @@ function ScheduleCard({
               disabled={busy}
               onClick={() => void runNow()}
             >
-              <Play /> Executar agora
+              <Play /> {t("Executar agora")}
             </Button>
             {(dirty || entry.stale) && (
               <Button
@@ -356,7 +368,7 @@ function ScheduleCard({
                 disabled={busy}
                 onClick={() => void save()}
               >
-                <Save /> Salvar
+                <Save /> {t("Salvar")}
               </Button>
             )}
           </div>

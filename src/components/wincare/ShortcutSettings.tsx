@@ -6,6 +6,7 @@ import { getNative } from "@/lib/wincare/bridge";
 import { Panel, PanelHeader } from "./Panel";
 import { SettingSwitch } from "./Preferences";
 
+import { t } from "@/lib/i18n";
 interface ShortcutState {
   ok: boolean;
   supported: boolean;
@@ -41,7 +42,7 @@ export function ShortcutSettings() {
       const next = await bridge()?.setShortcuts?.(patch);
       if (next) setState(next);
       if (next && !next.ok)
-        toast.error("Não foi possível alterar o atalho.", { description: next.reason });
+        toast.error(t("Não foi possível alterar o atalho."), { description: next.reason });
     } finally {
       setBusy(false);
     }
@@ -52,22 +53,24 @@ export function ShortcutSettings() {
       <PanelHeader
         icon={Link2}
         size="sm"
-        title="Atalhos"
-        description="Abra o WinCare pelo Menu Iniciar ou pela Área de Trabalho. Se você mover a pasta do app, os atalhos se corrigem sozinhos."
+        title={t("Atalhos")}
+        description={t(
+          "Abra o WinCare pelo Menu Iniciar ou pela Área de Trabalho. Se você mover a pasta do app, os atalhos se corrigem sozinhos.",
+        )}
       />
       <div className="space-y-5">
         <SettingSwitch
           icon={AppWindow}
-          label="Menu Iniciar"
-          description="Aparece na lista de apps e na busca do Windows."
+          label={t("Menu Iniciar")}
+          description={t("Aparece na lista de apps e na busca do Windows.")}
           checked={state.startMenu}
           disabled={busy}
           onCheckedChange={(startMenu) => void change({ startMenu })}
         />
         <SettingSwitch
           icon={Monitor}
-          label="Área de Trabalho"
-          description="Um atalho do WinCare na Área de Trabalho."
+          label={t("Área de Trabalho")}
+          description={t("Um atalho do WinCare na Área de Trabalho.")}
           checked={state.desktop}
           disabled={busy}
           onCheckedChange={(desktop) => void change({ desktop })}

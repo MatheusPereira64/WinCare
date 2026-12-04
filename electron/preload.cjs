@@ -27,7 +27,13 @@ const withTimeout = (promise, timeoutMs) => {
   return Promise.race([promise, timeoutPromise]);
 };
 
+/** Idioma decidido pelo processo principal (salvo ou detectado na primeira vez). */
+const LOCALE_ARG = process.argv.find((a) => a.startsWith("--wincare-locale="));
+const initialLocale = LOCALE_ARG ? LOCALE_ARG.slice("--wincare-locale=".length) : null;
+
 contextBridge.exposeInMainWorld("wincare", {
+  locale: initialLocale,
+  setLocale: (locale) => ipcRenderer.invoke("wincare:setLocale", locale),
   run: (command, onData, options = {}) => {
     const runId = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
 
@@ -172,10 +178,27 @@ contextBridge.exposeInMainWorld("wincare", {
     ipcRenderer.invoke("wincare:diskBreakdown", { drive, refresh: !!refresh }),
   diskHealth: (details) => ipcRenderer.invoke("wincare:diskHealth", { details: !!details }),
   programUpdates: () => ipcRenderer.invoke("wincare:programUpdates"),
-  updateProgram: (id) => ipcRenderer.invoke("wincare:updateProgram", { id }),
+  programUpdateEnqueue: (ids) => ipcRenderer.invoke("wincare:programUpdateEnqueue", { ids }),
+  programUpdateCancel: () => ipcRenderer.invoke("wincare:programUpdateCancel"),
+  programUpdateState: () => ipcRenderer.invoke("wincare:programUpdateState"),
+  programUpdateDismiss: () => ipcRenderer.invoke("wincare:programUpdateDismiss"),
+  programUpdateIgnore: (id, mode) =>
+    ipcRenderer.invoke("wincare:programUpdateIgnore", {
+      id,
+      mode: mode === "all" ? "all" : "version",
+    }),
+  programUpdateRestore: (id) => ipcRenderer.invoke("wincare:programUpdateRestore", { id }),
+  onProgramUpdateQueue: (handler) => {
+    const listener = (_e, state) => handler(state);
+    ipcRenderer.on("wincare:programUpdateQueue", listener);
+    return () => ipcRenderer.removeListener("wincare:programUpdateQueue", listener);
+  },
   processes: () => ipcRenderer.invoke("wincare:processes"),
   endProcess: (pid) => ipcRenderer.invoke("wincare:endProcess", { pid }),
   securityStatus: () => ipcRenderer.invoke("wincare:securityStatus"),
+  problemDevices: () => ipcRenderer.invoke("wincare:problemDevices"),
+  slowCheck: () => ipcRenderer.invoke("wincare:slowCheck"),
+  slowCheckEndApp: (key) => ipcRenderer.invoke("wincare:slowCheckEndApp", { key }),
   browserExtensions: () => ipcRenderer.invoke("wincare:browserExtensions"),
   networkStatus: () => ipcRenderer.invoke("wincare:networkStatus"),
   speedTest: () => ipcRenderer.invoke("wincare:speedTest"),

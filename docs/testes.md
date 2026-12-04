@@ -29,13 +29,19 @@ Antes de rodar Playwright pela primeira vez: `npx playwright install chromium`.
 Testes com `node:test`, sem Electron: cada módulo do processo principal expõe as funções
 puras que importam e os testes as chamam diretamente.
 
-| Arquivo                        | O que garante                                                                                                                                                                                                                                                      |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `safety.test.cjs`              | Proteções contra exclusão indevida (pastas do sistema, caminhos fora da lista, chaves de registro protegidas)                                                                                                                                                      |
-| `battery.test.cjs`             | Leitura do `powercfg /batteryreport /xml`: amostras em `fixtures/` (notebook saudável, desgastado com troca de bateria, desktop), histórico mês a mês, uso na tomada, e **nenhum arquivo temporário fica para trás** — nem quando o `powercfg` ou a leitura falham |
-| `maintenance-history.test.cjs` | Limites, saúde diária e classificação de comandos do histórico                                                                                                                                                                                                     |
-| `alerts.test.cjs`              | Regras dos alertas da bandeja (histerese, lembretes, silenciar) com dias simulados                                                                                                                                                                                 |
-| `window-ui.test.cjs`           | Tamanho inicial da janela, atalhos de zoom e de página                                                                                                                                                                                                             |
+| Arquivo                        | O que garante                                                                                                                                                                                                                                                                                                                                                       |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `safety.test.cjs`              | Proteções contra exclusão indevida (pastas do sistema, caminhos fora da lista, chaves de registro protegidas)                                                                                                                                                                                                                                                       |
+| `battery.test.cjs`             | Leitura do `powercfg /batteryreport /xml`: amostras em `fixtures/` (notebook saudável, desgastado com troca de bateria, desktop), histórico mês a mês, uso na tomada, e **nenhum arquivo temporário fica para trás** — nem quando o `powercfg` ou a leitura falham                                                                                                  |
+| `maintenance-history.test.cjs` | Limites, saúde diária e classificação de comandos do histórico                                                                                                                                                                                                                                                                                                      |
+| `alerts.test.cjs`              | Regras dos alertas da bandeja (histerese, lembretes, silenciar) com dias simulados                                                                                                                                                                                                                                                                                  |
+| `slow-check.test.cjs`          | "Por que meu PC está lento?": a medição sai da conta, a 1ª amostra zerada do Windows é descartada, PID reaproveitado não conta, causas na ordem do impacto, PC tranquilo sem causa inventada                                                                                                                                                                        |
+| `background-budget.test.cjs`   | Orçamento de processos por hora do monitor na bandeja (sem GPU, NVIDIA, AMD) e os alertas de temperatura e Windows Update lidos do PowerShell compartilhado                                                                                                                                                                                                         |
+| `tray-panel.test.cjs`          | Painel da bandeja: não é pré-carregado, nasce com o mouse no ícone, espera desenhar para aparecer e sai da memória 10 min depois de esconder                                                                                                                                                                                                                        |
+| `idle-release.test.cjs`        | Liberar janela escondida: tempo, cancelamento ao mostrar e espera enquanto algo roda                                                                                                                                                                                                                                                                                |
+| `program-updates.test.cjs`     | Fila de atualizações: só ids da última lista (texto com argumentos é recusado), argumentos fixos do `winget`, um por vez, cancelar os que faltam sem parar o instalador, resumo com o motivo de cada falha. Tabela do `winget` com nomes em chinês/japonês/emoji (largura na tela), linhas cortadas com "…" fora da lista, ignorar versão/todas, salvo e restaurado |
+| `window-ui.test.cjs`           | Tamanho inicial da janela, atalhos de zoom e de página                                                                                                                                                                                                                                                                                                              |
+| `i18n.test.cjs`                | Idiomas: roda o `npm run i18n:check` (toda frase traduzida em inglês e espanhol, mesmas variáveis, nada em português fora de `t()`), detecção pelo idioma do Windows na primeira vez, escolha salva vale mais, plural e números no formato do idioma                                                                                                                |
 
 As amostras de bateria (`electron/tests/fixtures/battery-*.xml`) seguem o formato real do
 Windows 11 (CRLF, namespace, atributos do `HistoryEntry`) sem dados pessoais. Para
@@ -52,13 +58,15 @@ Start/nitro). Ambiente comum em `src/test/setup.ts`: matchers do jest-dom, limpe
 `recommendations` (inclui a regra de bateria muito desgastada), `history`, `runner`
 (execução, UAC, ponto de restauração antes da ação, sem execução dupla), `store`
 (persistência, limites, dados corrompidos), `commandFeed` (interpretação da saída do
-SFC/DISM/chkdsk) e `report` (relatório de diagnóstico).
+SFC/DISM/chkdsk), `report` (relatório de diagnóstico) e `src/lib/i18n.test.ts` (idioma
+detectado pelo navegador, escolha salva, idioma vindo do app, frases/plurais/datas em
+inglês e espanhol).
 
 **Componentes** (`src/components/wincare/*.test.tsx`): `ModalShell`/`ConfirmModal` (Esc,
 clique fora, bloqueio, foco preso e devolvido, app inerte), `ChoiceChips` (radiogroup,
 setas), `ToolCard` (confirmação, ponto de restauração marcado/desmarcado), `BrowserCleaner`
-e `ProgramUninstaller` em modo demonstração, `BatteryCard`, `BatteryCapacityChart` e
-`HealthRing`.
+e `ProgramUninstaller` em modo demonstração, `BatteryCard`, `BatteryCapacityChart`,
+`HealthRing` e `LanguagePicker` (troca de idioma redesenha na hora e fica salva).
 
 Como testar o app para Windows sem Windows: instale um `window.wincare` falso no teste
 (veja `installNative` em `BatteryCard.test.tsx` e `runner.test.ts`). Sem ele, o componente
@@ -89,10 +97,18 @@ Fluxos cobertos:
 - `maintenance.spec.ts` — limpeza de navegadores (com confirmação) entra no Histórico;
   desinstalação + remoção de sobras; ferramenta segura (DISM CheckHealth) até "Concluído"
   com a saída técnica; cancelar a confirmação não executa nada.
+- `program-updates.spec.ts` — "Atualizar todos", sai de Programas no meio da fila, recebe o
+  aviso com o resumo e volta para ver o motivo da falha.
+- `slow-check.spec.ts` — "Por que meu PC está lento?": mede, lista as causas e encerra o app
+  depois da confirmação.
 - `battery.spec.ts` — card da bateria, gráfico (dica ao passar o mouse e tabela), dicas e
   relatório completo.
+- `language.spec.ts` — trocar para inglês em Configurações muda a interface e o título,
+  continua depois de recarregar; primeira abertura com o navegador em espanhol já abre em
+  espanhol.
 
-`e2e/fixtures.ts` fixa o ambiente: relógio em 18/11/2026 12:00 (Brasília), `pt-BR`,
+`e2e/fixtures.ts` fixa o ambiente: relógio em 18/11/2026 12:00 (Brasília), `pt-BR` (o app
+detecta o idioma pelo navegador, então os testes abrem em português),
 `Math.random` com semente, introdução já vista e checagem automática desligada.
 
 ## 4. Regressão visual (`e2e/visual/`)
@@ -132,6 +148,65 @@ referência, a captura atual e a imagem de diferença (também no `playwright-re
 
 Ao atualizar `@playwright/test`, troque a tag da imagem em `.github/workflows/test.yml`
 (o script local lê a versão instalada) e regrave a linha de base.
+
+## Só no Windows (manuais)
+
+- `npm run test:update` — depois de `npm run wincare:package`. Três cenários com o app
+  empacotado: versão nova abre, versão nova quebrada volta sozinha e atualização pequena
+  (só o `app.asar`). **Feche o WinCare antes** (inclusive na bandeja): a versão nova que o
+  teste abre usa o perfil padrão e, com outro WinCare aberto, fecharia sozinha pela trava
+  de instância única — o teste recusa começar nesse caso. Entre cenários ele espera os
+  processos do anterior fecharem de verdade; em falha, mostra os processos abertos e os
+  logs do app no período.
+- `npm run test:winget-codes` — roda `winget error` para cada código de
+  `electron/program-updates.cjs` e avisa se algum nome não bate com o do winget.
+
+## Consumo na bandeja
+
+Com a janela fechada, o WinCare deve gastar pouco. Duas medições:
+
+**Processos que o monitor abre por hora** (`electron/tests/background-budget.test.cjs`,
+roda em `npm test`): executa o `background.cjs` de verdade com Electron e `child_process`
+falsos e um relógio simulado, e falha se o monitor passar do orçamento.
+
+| PC                               | Antes | Depois |
+| -------------------------------- | ----- | ------ |
+| Sem sensor de temperatura na GPU | 88/h  | 28/h   |
+| NVIDIA                           | 68/h  | 48/h   |
+| AMD                              | 88/h  | 28/h   |
+
+Antes, cada leitura de 3 min abria um PowerShell para a temperatura da CPU, o `nvidia-smi`
+e, sem NVIDIA, outro PowerShell com o `collect-gpu.ps1` (que compila C# com `Add-Type` toda
+vez), mais um PowerShell listando todos os processos para achar o TiWorker. Agora é um
+PowerShell por leitura (mais o `nvidia-smi` só em PC com NVIDIA).
+
+**Memória e CPU de verdade, no Windows** (`npm run measure:tray`): abre o app empacotado num
+perfil limpo, manda para a bandeja e mede por N minutos a memória privada de cada processo
+do WinCare (principal, GPU, janelas), a CPU e os processos abertos, sem os 2 primeiros
+minutos:
+
+```powershell
+npm run wincare:package
+npm run measure:tray -- --scenario closed --minutes 20 --out antes.json
+# muda o código, empacota de novo
+npm run measure:tray -- --scenario closed --minutes 20 --out depois.json
+npm run measure:tray -- --compare antes.json depois.json
+```
+
+`--scenario hidden` mede o "Abrir com o Windows" (só o ícone); `--release-after 60` encurta
+os 10 minutos para liberar janelas escondidas. Memória das janelas escondidas medida no
+build da interface (Chromium, memória privada do processo da página): painel da bandeja
+~70 MB, janela principal ~100 MB depois de usar algumas telas.
+
+## Segurança das dependências
+
+`npm run audit:app` roda o `npm audit` (ou lê um `npm audit --json` salvo:
+`npm run audit:app -- audit.json`) e diz, para cada pacote vulnerável, se ele **vai no
+app** ou é **só desenvolvimento/CI**. O empacotamento ignora `node_modules`; para o usuário
+chegam só o Electron (o `WinCare.exe`) e os pacotes que o Vite põe no bundle da interface —
+o script compila a interface em memória e confere exatamente quais são. Sai com erro se
+algum vulnerável vai no app ou se o audit aponta malware (que roda na instalação, inclusive
+no CI que gera o release).
 
 ## CI
 

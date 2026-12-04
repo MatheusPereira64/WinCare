@@ -8,6 +8,7 @@ import type { Resource } from "@/lib/wincare/useResource";
 import type { Tone } from "@/lib/wincare/tone";
 import { IconChip } from "./IconChip";
 
+import { t } from "@/lib/i18n";
 /*
  * Estados padrão de conteúdo (docs/design-system.md → "Estados"):
  *   carregando → LoadingState (esqueleto no formato do conteúdo + frase curta)
@@ -63,7 +64,7 @@ export function LoadingState({
 
 /** Falha ao carregar algo que ainda não tinha dados na tela. */
 export function ErrorState({
-  title = "Não foi possível carregar",
+  title = t("Não foi possível carregar"),
   description,
   onRetry,
   retrying,
@@ -107,7 +108,7 @@ export function ErrorState({
               disabled={retrying}
             >
               {retrying ? <Loader2 className="animate-spin" /> : <RefreshCw />}
-              Tentar novamente
+              {t("Tentar novamente")}
             </Button>
           )}
           {secondaryAction}

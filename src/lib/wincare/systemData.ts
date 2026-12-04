@@ -12,6 +12,7 @@ import {
 import type {
   BatteryReport,
   DiskDrive,
+  DiskHealthResult,
   DiskUsageFolder,
   ScheduleEntry,
   StartupItem,
@@ -44,7 +45,7 @@ function cached<T>(key: string, load: () => Promise<T>): Promise<T> {
   return promise;
 }
 
-type DataKey = "startup" | "folders" | "schedules" | "disks" | "battery";
+type DataKey = "startup" | "folders" | "schedules" | "disks" | "battery" | "diskHealth";
 
 let version = 0;
 const versionListeners = new Set<() => void>();
@@ -104,6 +105,20 @@ export function loadSchedules(): Promise<ScheduleEntry[]> {
 }
 
 /** Relatório de bateria (gerar o do Windows leva ~1 s; Sistema, Dashboard e recomendações dividem). */
+/**
+ * Saúde dos discos como na tela Disco (status do Windows, sem pedir
+ * administrador). null quando não há leitura: demonstração, versão sem a
+ * função ou falha — a regra de recomendação só não roda.
+ */
+export function loadDiskHealth(): Promise<DiskHealthResult | null> {
+  return cached("diskHealth", async () => {
+    const native = getNative();
+    if (!native?.diskHealth) return null;
+    const out = await native.diskHealth(false);
+    return out?.ok ? out : null;
+  });
+}
+
 export function loadBattery(): Promise<BatteryReport> {
   return cached("battery", loadBatteryReport);
 }

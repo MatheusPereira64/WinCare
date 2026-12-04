@@ -30,16 +30,50 @@ import { TONE_CALLOUT } from "@/lib/wincare/tone";
 import type { ScheduleConfig, ScheduleEntry } from "@/lib/wincare/types";
 import { useAdmin } from "@/lib/wincare/useAdmin";
 import { ChoiceChips } from "./ChoiceChips";
+import { LanguagePicker } from "./LanguagePicker";
 import { ModalShell } from "./ConfirmModal";
 import { PreferenceSwitches } from "./Preferences";
 import { ErrorState, LoadingState } from "./States";
 import { StatusBadge } from "./StatusBadge";
 
+import { t } from "@/lib/i18n";
 const STEPS = [
-  { id: "welcome", short: "Boas-vindas", title: "Boas-vindas ao WinCare" },
-  { id: "preferences", short: "Preferências", title: "Suas preferências" },
-  { id: "cleanup", short: "Limpeza semanal", title: "Limpeza automática toda semana" },
-  { id: "admin", short: "Administrador", title: "O que é o modo administrador" },
+  {
+    id: "welcome",
+    get short() {
+      return t("Boas-vindas");
+    },
+    get title() {
+      return t("Boas-vindas ao WinCare");
+    },
+  },
+  {
+    id: "preferences",
+    get short() {
+      return t("Preferências");
+    },
+    get title() {
+      return t("Suas preferências");
+    },
+  },
+  {
+    id: "cleanup",
+    get short() {
+      return t("Limpeza semanal");
+    },
+    get title() {
+      return t("Limpeza automática toda semana");
+    },
+  },
+  {
+    id: "admin",
+    get short() {
+      return t("Administrador");
+    },
+    get title() {
+      return t("O que é o modo administrador");
+    },
+  },
 ] as const;
 
 /**
@@ -105,30 +139,30 @@ export function FirstRunWizard() {
             className="sm:mr-auto"
             onClick={() => {
               finish(false);
-              toast.info("Introdução pulada", {
-                description: "Você pode rever quando quiser em Configurações.",
+              toast.info(t("Introdução pulada"), {
+                description: t("Você pode rever quando quiser em Configurações."),
               });
             }}
           >
-            Pular introdução
+            {t("Pular introdução")}
           </Button>
           {step > 0 && (
             <Button type="button" variant="outline" onClick={() => setStep((s) => s - 1)}>
-              Voltar
+              {t("Voltar")}
             </Button>
           )}
           {last ? (
             <>
               <Button type="button" variant="outline" onClick={() => finish(false)}>
-                Concluir
+                {t("Concluir")}
               </Button>
               <Button type="button" onClick={() => finish(true)}>
-                <ScanSearch /> Concluir e fazer checkup rápido
+                <ScanSearch /> {t("Concluir e fazer checkup rápido")}
               </Button>
             </>
           ) : (
             <Button type="button" onClick={() => setStep((s) => s + 1)}>
-              Continuar
+              {t("Continuar")}
             </Button>
           )}
         </>
@@ -150,7 +184,11 @@ function StepIndicator({ step }: { step: number }) {
   return (
     <div>
       <p className="sr-only">
-        Passo {step + 1} de {STEPS.length}: {STEPS[step].short}
+        {t("Passo {step} de {total}: {name}", {
+          step: step + 1,
+          total: STEPS.length,
+          name: STEPS[step].short,
+        })}
       </p>
       <ol aria-hidden className="grid grid-cols-4 gap-2">
         {STEPS.map((s, i) => (
@@ -201,45 +239,55 @@ function Bullets({
 function WelcomeStep() {
   return (
     <>
+      {/* Detectado pelo idioma do Windows; dá para trocar aqui mesmo. */}
+      <LanguagePicker showHint={false} />
       <p>
-        O WinCare cuida da manutenção do Windows num lugar só: mostra o que está pesando, limpa o
-        que sobra e repara o sistema com as ferramentas do próprio Windows.
+        {t(
+          "O WinCare cuida da manutenção do Windows num lugar só: mostra o que está pesando, limpa o que sobra e repara o sistema com as ferramentas do próprio Windows.",
+        )}
       </p>
       <div className="grid gap-3 sm:grid-cols-2">
         <section aria-labelledby="wizard-does" className="surface-inset space-y-2 p-3">
           <h3 id="wizard-does" className="font-medium text-foreground">
-            O que ele faz
+            {t("O que ele faz")}
           </h3>
           <Bullets
             icon="check"
             tone="text-success"
             items={[
-              "Mostra a saúde do PC: processador, memória, discos, temperatura e inicialização.",
-              "Limpa temporários, caches de navegadores e restos de programas desinstalados.",
-              "Repara o Windows com SFC, DISM e a verificação de disco.",
-              "Sugere o que fazer, com um clique para resolver.",
+              t("Mostra a saúde do PC: processador, memória, discos, temperatura e inicialização."),
+              t("Limpa temporários, caches de navegadores e restos de programas desinstalados."),
+              t("Repara o Windows com SFC, DISM e a verificação de disco."),
+              t("Sugere o que fazer, com um clique para resolver."),
             ]}
           />
         </section>
         <section aria-labelledby="wizard-never" className="surface-inset space-y-2 p-3">
           <h3 id="wizard-never" className="font-medium text-foreground">
-            O que ele nunca faz
+            {t("O que ele nunca faz")}
           </h3>
           <Bullets
             icon="ban"
             tone="text-destructive"
             items={[
-              "Apagar algo sem mostrar antes e pedir sua confirmação. Senhas, favoritos e extensões dos navegadores nunca são tocados.",
-              "Mudar algo sozinho: toda ação começa com um clique seu ou com uma rotina que você agendou.",
-              "Enviar seus dados para a internet. A única consulta automática é a de novas versões, no GitHub — dá para desligar no próximo passo.",
-              "Instalar outros programas ou mexer em serviços escondidos do Windows.",
+              t(
+                "Apagar algo sem mostrar antes e pedir sua confirmação. Senhas, favoritos e extensões dos navegadores nunca são tocados.",
+              ),
+              t(
+                "Mudar algo sozinho: toda ação começa com um clique seu ou com uma rotina que você agendou.",
+              ),
+              t(
+                "Enviar seus dados para a internet. A única consulta automática é a de novas versões, no GitHub — dá para desligar no próximo passo.",
+              ),
+              t("Instalar outros programas ou mexer em serviços escondidos do Windows."),
             ]}
           />
         </section>
       </div>
       <p className="text-xs">
-        Ações de risco mostram um aviso antes e podem criar um ponto de restauração para desfazer.
-        Você pode rever esta introdução em Configurações.
+        {t(
+          "Ações de risco mostram um aviso antes e podem criar um ponto de restauração para desfazer. Você pode rever esta introdução em Configurações.",
+        )}
       </p>
     </>
   );
@@ -249,7 +297,9 @@ function PreferencesStep() {
   return (
     <>
       <p>
-        Elas valem na hora e ficam salvas neste computador. Dá para mudar depois em Configurações.
+        {t(
+          "Elas valem na hora e ficam salvas neste computador. Dá para mudar depois em Configurações.",
+        )}
       </p>
       <div className="text-foreground">
         <PreferenceSwitches
@@ -290,11 +340,11 @@ function CleanupStep() {
     try {
       const out = await saveSchedule("cleanup", config);
       if (!out.ok) {
-        toast.error("Não foi possível agendar a limpeza.", { description: out.reason });
+        toast.error(t("Não foi possível agendar a limpeza."), { description: out.reason });
         return;
       }
       invalidateSystemData("schedules");
-      toast.success("Limpeza semanal agendada", { description: describeConfig(config) });
+      toast.success(t("Limpeza semanal agendada"), { description: describeConfig(config) });
       await load();
     } finally {
       setSaving(false);
@@ -306,8 +356,9 @@ function CleanupStep() {
   return (
     <>
       <p>
-        O Agendador de Tarefas do Windows roda a limpeza do WinCare sozinho, mesmo com o app
-        fechado. Leva poucos minutos e não pede nada.
+        {t(
+          "O Agendador de Tarefas do Windows roda a limpeza do WinCare sozinho, mesmo com o app fechado. Leva poucos minutos e não pede nada.",
+        )}
       </p>
       <ul className="space-y-1 text-xs">
         {JOB_TEXT.cleanup.includes.map((line) => (
@@ -319,12 +370,12 @@ function CleanupStep() {
       </ul>
 
       {status.kind === "loading" && (
-        <LoadingState label="Consultando o Agendador de Tarefas…" variant="block" />
+        <LoadingState label={t("Consultando o Agendador de Tarefas…")} variant="block" />
       )}
       {status.kind === "error" && (
         <ErrorState
           size="sm"
-          title="Não foi possível consultar o Agendador de Tarefas"
+          title={t("Não foi possível consultar o Agendador de Tarefas")}
           description={status.message}
           onRetry={() => void load()}
         />
@@ -337,18 +388,20 @@ function CleanupStep() {
           <CalendarCheck aria-hidden className="mt-0.5 size-4 shrink-0" />
           <span>
             <span className="font-medium">
-              Limpeza agendada: {describeConfig(status.entry.config)}.
+              {t("Limpeza agendada: {describeConfig}.", {
+                describeConfig: describeConfig(status.entry.config),
+              })}
             </span>{" "}
-            <span className="text-muted-foreground">Dá para mudar em Agendamento.</span>
+            <span className="text-muted-foreground">{t("Dá para mudar em Agendamento.")}</span>
           </span>
         </p>
       )}
       {status.kind === "ready" && !scheduled && (
         <div className="surface-inset @container space-y-3 p-3.5 text-foreground">
           <div className="grid gap-1.5 @xs:grid-cols-[5.5rem_1fr] @xs:items-center">
-            <span className="text-xs font-medium text-muted-foreground">Dia</span>
+            <span className="text-xs font-medium text-muted-foreground">{t("Dia")}</span>
             <ChoiceChips
-              label="Dia da limpeza"
+              label={t("Dia da limpeza")}
               value={config.weekDay}
               options={WEEK_DAYS}
               disabled={saving}
@@ -356,9 +409,9 @@ function CleanupStep() {
             />
           </div>
           <div className="grid gap-1.5 @xs:grid-cols-[5.5rem_1fr] @xs:items-center">
-            <span className="text-xs font-medium text-muted-foreground">Horário</span>
+            <span className="text-xs font-medium text-muted-foreground">{t("Horário")}</span>
             <ChoiceChips
-              label="Horário da limpeza"
+              label={t("Horário da limpeza")}
               value={config.time}
               options={TIMES}
               disabled={saving}
@@ -373,10 +426,12 @@ function CleanupStep() {
               onClick={() => void schedule()}
             >
               {saving ? <Loader2 className="animate-spin" /> : <Brush />}
-              {saving ? "Agendando…" : "Agendar limpeza semanal"}
+              {saving ? t("Agendando…") : t("Agendar limpeza semanal")}
             </Button>
             <span className="text-xs text-muted-foreground">
-              {describeConfig(config)}. Se preferir, continue sem agendar.
+              {t("{describeConfig}. Se preferir, continue sem agendar.", {
+                describeConfig: describeConfig(config),
+              })}
             </span>
           </div>
         </div>
@@ -392,11 +447,11 @@ function AdminStep({ onRestart }: { onRestart: () => void }) {
     onRestart();
     const out = await restartAsAdmin();
     if (out.ok && out.reason === "already-elevated") {
-      toast.info("O WinCare já está em modo administrador.");
+      toast.info(t("O WinCare já está em modo administrador."));
     } else if (out.ok) {
-      toast.info("Reabrindo como administrador…");
+      toast.info(t("Reabrindo como administrador…"));
     } else {
-      toast.error("Não foi possível pedir permissão de administrador.", {
+      toast.error(t("Não foi possível pedir permissão de administrador."), {
         description: out.reason,
       });
     }
@@ -405,45 +460,49 @@ function AdminStep({ onRestart }: { onRestart: () => void }) {
   return (
     <>
       <p>
-        Algumas ferramentas mexem em partes protegidas do Windows — SFC, DISM, a limpeza do Prefetch
-        e programas que abrem para todos os usuários. Para elas, o Windows pede sua permissão (a
-        janela do Controle de Conta de Usuário).
+        {t(
+          "Algumas ferramentas mexem em partes protegidas do Windows — SFC, DISM, a limpeza do Prefetch e programas que abrem para todos os usuários. Para elas, o Windows pede sua permissão (a janela do Controle de Conta de Usuário).",
+        )}
       </p>
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="surface-inset space-y-1 p-3">
-          <p className="font-medium text-foreground">Aprovar quando pedir (recomendado)</p>
+          <p className="font-medium text-foreground">{t("Aprovar quando pedir (recomendado)")}</p>
           <p className="text-xs">
-            O WinCare abre normalmente. O Windows pergunta só quando você usar uma dessas
-            ferramentas.
+            {t(
+              "O WinCare abre normalmente. O Windows pergunta só quando você usar uma dessas ferramentas.",
+            )}
           </p>
         </div>
         <div className="surface-inset space-y-1 p-3">
-          <p className="font-medium text-foreground">Abrir sempre como administrador</p>
+          <p className="font-medium text-foreground">{t("Abrir sempre como administrador")}</p>
           <p className="text-xs">
-            Sem perguntas a cada comando — bom para quem faz muita manutenção. Clique com o botão
-            direito no WinCare e escolha “Executar como administrador”.
+            {t(
+              "Sem perguntas a cada comando — bom para quem faz muita manutenção. Clique com o botão direito no WinCare e escolha “Executar como administrador”.",
+            )}
           </p>
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <span>Agora:</span>
+        <span>{t("Agora:")}</span>
         {native ? (
           <StatusBadge tone={elevated ? "success" : "neutral"}>
             <ShieldCheck aria-hidden className="size-3" />
-            {elevated ? "Executando como administrador" : "Executando como usuário padrão"}
+            {elevated ? t("Executando como administrador") : t("Executando como usuário padrão")}
           </StatusBadge>
         ) : (
-          <StatusBadge tone="primary">Modo demonstração — nada é executado de verdade</StatusBadge>
+          <StatusBadge tone="primary">
+            {t("Modo demonstração — nada é executado de verdade")}
+          </StatusBadge>
         )}
         {native && elevated === false && (
           <Button type="button" variant="secondary" size="sm" onClick={() => void restart()}>
-            <ShieldCheck /> Reabrir como administrador agora
+            <ShieldCheck /> {t("Reabrir como administrador agora")}
           </Button>
         )}
       </div>
       {!isNative() && (
         <p className="text-xs">
-          No app desktop, o botão para reabrir como administrador aparece aqui.
+          {t("No app desktop, o botão para reabrir como administrador aparece aqui.")}
         </p>
       )}
     </>

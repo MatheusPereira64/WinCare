@@ -67,9 +67,16 @@ export interface SystemInfo {
   memoryUsedGb?: number | null;
   diskUsage: number;
   diskTotalGb: number;
+  /** Texto pronto (legado, em português); prefira uptimeSeconds com systemText.ts. */
   uptime: string;
   defenderStatus: string;
   lastUpdate: string;
+  /** Valores estruturados: a tela formata no idioma atual (systemText.ts). */
+  uptimeSeconds?: number;
+  /** Proteção em tempo real do Defender (null = não deu para ler). */
+  defenderOn?: boolean | null;
+  /** Última atualização instalada, "AAAA-MM-DD" (null = desconhecida). */
+  lastUpdateAt?: string | null;
   health: number;
   simulated: boolean;
   /** °C via zona térmica ACPI — nem sempre disponível. */
@@ -87,11 +94,45 @@ export interface SystemInfo {
 export interface DiskDrive {
   letter: string;
   model: string;
-  type: "SSD" | "HDD";
-  smart: string;
+  /** null: a letra não pôde ser ligada a um disco físico (rede, disco virtual…). */
+  type: "SSD" | "HDD" | null;
+  /** Status do disco no Windows ("OK", "Pred Fail"…); null quando não foi lido. */
+  smart: string | null;
   freeGb: number;
   totalGb: number;
   temperature?: number;
+}
+
+/** Avaliação de um disco físico (electron/disk-health.cjs): Saudável, Atenção, Risco de falha. */
+export type DiskHealthLevel = "good" | "warn" | "bad" | "unknown";
+
+export interface PhysicalDiskHealth {
+  id: string;
+  model: string;
+  media: "SSD" | "HDD" | null;
+  bus: string | null;
+  health: string;
+  sizeBytes: number;
+  letters: string[];
+  /** Contadores SMART: só depois de "Ver detalhes" (administrador). */
+  smart?: {
+    temperature: number | null;
+    temperatureMax: number | null;
+    wear: number | null;
+    powerOnHours: number | null;
+    readErrors: number | null;
+    writeErrors: number | null;
+  };
+  assessment: { level: DiskHealthLevel; notes: { level: DiskHealthLevel; text: string }[] };
+}
+
+export interface DiskHealthResult {
+  ok: boolean;
+  reason?: string;
+  hasDetails?: boolean;
+  cancelled?: boolean;
+  detailsFailed?: boolean;
+  disks: PhysicalDiskHealth[];
 }
 
 export type StartupLocation = "hkcu-run" | "hklm-run" | "startup-folder";
@@ -318,6 +359,7 @@ export interface MaintenanceHistory {
 /* Segundo plano: bandeja e alertas (electron/background.cjs + alerts.cjs). */
 
 export type AlertType =
+  | "diskHealth"
   | "disk"
   | "temperature"
   | "defender"

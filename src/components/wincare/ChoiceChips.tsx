@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import { cn } from "@/lib/utils";
 import { handleRovingKeyDown } from "@/lib/wincare/roving";
 
@@ -6,6 +8,8 @@ interface Option<T> {
   label: string;
   /** Nome acessível quando o texto visível é curto demais (ex.: "#"). */
   ariaLabel?: string;
+  /** Ícone decorativo antes do texto (ex.: bandeira do idioma). */
+  icon?: ReactNode;
 }
 
 interface Props<T> {
@@ -61,6 +65,7 @@ export function ChoiceChips<T extends string | number>({
             }}
             className={cn(
               "border text-xs font-medium transition-colors disabled:opacity-50",
+              option.icon && "inline-flex items-center gap-1.5",
               "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-hidden",
               variant === "letter" ? "h-7 min-w-7 rounded-md px-1.5" : "rounded-full px-3 py-1",
               active
@@ -70,6 +75,7 @@ export function ChoiceChips<T extends string | number>({
                   : "border-input/70 text-muted-foreground hover:border-input hover:bg-muted/50 hover:text-foreground",
             )}
           >
+            {option.icon}
             {option.label}
           </button>
         );

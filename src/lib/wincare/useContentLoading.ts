@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 
 import { useAwaitingFirstSystemSample } from "./useSystem";
 
+import { t } from "@/lib/i18n";
 const SPLASH_MS = 900;
 const BOOT_FAILSAFE_MS = 8000;
 
@@ -28,5 +29,5 @@ export function useContentLoading() {
   }, [awaitingSystem]);
 
   const visible = splash || (awaitingSystem && !bootStuck);
-  return { visible, label: "Lendo informações do sistema…" };
+  return { visible, label: t("Lendo informações do sistema…") };
 }

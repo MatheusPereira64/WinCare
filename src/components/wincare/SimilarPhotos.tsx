@@ -6,12 +6,13 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
 import { photosStart, photosStatus, trashItems, type PhotosState } from "@/lib/wincare/explorer";
-import { formatAge, plural } from "@/lib/wincare/format";
+import { formatAge } from "@/lib/wincare/format";
 import { formatBytes } from "@/lib/wincare/report";
 import { useJobPolling } from "@/lib/wincare/useJobPolling";
 import { ConfirmModal } from "./ConfirmModal";
 import { EmptyState, ErrorState } from "./States";
 
+import { t, tn, intlLocale } from "@/lib/i18n";
 /**
  * Fotos parecidas (mesma cena em sequência, editada ou redimensionada):
  * mostra as miniaturas lado a lado para escolher quais guardar. Por padrão
@@ -38,7 +39,7 @@ export function SimilarPhotos({ version, onChanged }: { version: number; onChang
   const start = async () => {
     const out = await photosStart();
     if (out.ok === false) {
-      toast.error("Não foi possível comparar as fotos.", { description: out.reason });
+      toast.error(t("Não foi possível comparar as fotos."), { description: out.reason });
       return;
     }
     setRemove(new Set());
@@ -52,7 +53,7 @@ export function SimilarPhotos({ version, onChanged }: { version: number; onChang
       if (next.has(id)) next.delete(id);
       else {
         if (groupPhotos.filter((p) => p.id !== id).every((p) => next.has(p.id))) {
-          toast.info("Guarde pelo menos uma foto de cada grupo.");
+          toast.info(t("Guarde pelo menos uma foto de cada grupo."));
           return prev;
         }
         next.add(id);
@@ -66,9 +67,14 @@ export function SimilarPhotos({ version, onChanged }: { version: number; onChang
     try {
       const out = await trashItems([...remove], "photos");
       if (out.removed) {
-        toast.success(`${plural(out.removed, "foto enviada", "fotos enviadas")} para a Lixeira.`, {
-          description: `${formatBytes(out.freedBytes)} liberados.`,
-        });
+        toast.success(
+          t("{plural} para a Lixeira.", {
+            plural: tn(out.removed, "{n} foto enviada", "{n} fotos enviadas"),
+          }),
+          {
+            description: t("{size} liberados.", { size: formatBytes(out.freedBytes) }),
+          },
+        );
       }
       if (out.failed.length) toast.warning(out.failed[0].reason);
       setRemove(new Set());
@@ -85,12 +91,13 @@ export function SimilarPhotos({ version, onChanged }: { version: number; onChang
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="max-w-xl text-sm text-muted-foreground">
-          Compara as fotos (JPG, PNG, WebP…) da análise atual pela imagem, não pelo nome. Clique
-          numa miniatura para marcar a foto que quer tirar.
+          {t(
+            "Compara as fotos (JPG, PNG, WebP…) da análise atual pela imagem, não pelo nome. Clique numa miniatura para marcar a foto que quer tirar.",
+          )}
         </p>
         <Button type="button" onClick={() => void start()} disabled={running}>
           {running ? <Loader2 className="animate-spin" /> : <Play />}
-          {state?.state === "done" ? "Comparar de novo" : "Comparar fotos"}
+          {state?.state === "done" ? t("Comparar de novo") : t("Comparar fotos")}
         </Button>
       </div>
 
@@ -99,11 +106,13 @@ export function SimilarPhotos({ version, onChanged }: { version: number; onChang
           <Progress
             value={state.progress.total ? (state.progress.done / state.progress.total) * 100 : 0}
             className="h-2"
-            aria-label="Progresso da comparação de fotos"
+            aria-label={t("Progresso da comparação de fotos")}
           />
           <p className="text-xs text-muted-foreground">
-            {state.progress.done.toLocaleString("pt-BR")} de{" "}
-            {plural(state.progress.total, "foto", "fotos")} comparadas…
+            {state.progress.done.toLocaleString(intlLocale())}{" "}
+            {t("de {plural} comparadas…", {
+              plural: tn(state.progress.total, "{n} foto", "{n} fotos"),
+            })}
           </p>
         </div>
       )}
@@ -115,26 +124,28 @@ export function SimilarPhotos({ version, onChanged }: { version: number; onChang
       {state?.state === "idle" && (
         <EmptyState
           icon={Images}
-          title="Revise fotos repetidas"
-          description="Sequências da mesma cena e cópias editadas aparecem juntas para você escolher a melhor."
+          title={t("Revise fotos repetidas")}
+          description={t(
+            "Sequências da mesma cena e cópias editadas aparecem juntas para você escolher a melhor.",
+          )}
         />
       )}
 
       {state?.state === "done" && groups.length === 0 && (
         <EmptyState
           icon={Images}
-          title="Nenhuma foto parecida"
-          description="Não encontramos fotos quase iguais na pasta analisada."
+          title={t("Nenhuma foto parecida")}
+          description={t("Não encontramos fotos quase iguais na pasta analisada.")}
         />
       )}
 
       {groups.length > 0 && (
         <>
-          <ul aria-label="Grupos de fotos parecidas" className="space-y-3">
+          <ul aria-label={t("Grupos de fotos parecidas")} className="space-y-3">
             {groups.map((group) => (
               <li key={group.id} className="rounded-2xl border border-border/60 bg-card/60 p-3">
                 <p className="mb-2 text-xs text-muted-foreground">
-                  {plural(group.photos.length, "foto parecida", "fotos parecidas")}
+                  {tn(group.photos.length, "{n} foto parecida", "{n} fotos parecidas")}
                 </p>
                 <div className="flex flex-wrap gap-3">
                   {group.photos.map((photo) => {
@@ -144,7 +155,7 @@ export function SimilarPhotos({ version, onChanged }: { version: number; onChang
                         key={photo.id}
                         type="button"
                         aria-pressed={marked}
-                        aria-label={`${photo.name}, ${formatBytes(photo.sizeBytes)}. ${marked ? "Marcada para remover" : "Guardar"}`}
+                        aria-label={`${photo.name}, ${formatBytes(photo.sizeBytes)}. ${marked ? t("Marcada para remover") : t("Guardar")}`}
                         onClick={() => toggle(group.photos, photo.id)}
                         className={cn(
                           "group relative w-32 overflow-hidden rounded-xl border-2 text-left transition focus-visible:outline-2 focus-visible:outline-ring",
@@ -197,7 +208,10 @@ export function SimilarPhotos({ version, onChanged }: { version: number; onChang
               onClick={() => setConfirm(true)}
             >
               {trashing ? <Loader2 className="animate-spin" /> : <Trash2 />}
-              Tirar {plural(remove.size, "foto", "fotos")} ({formatBytes(removeBytes)})
+              {t("Tirar {plural} ({removeBytes})", {
+                plural: tn(remove.size, "{n} foto", "{n} fotos"),
+                removeBytes: formatBytes(removeBytes),
+              })}
             </Button>
           </div>
         </>
@@ -205,14 +219,16 @@ export function SimilarPhotos({ version, onChanged }: { version: number; onChang
 
       <ConfirmModal
         open={confirm}
-        title="Tirar as fotos marcadas?"
-        confirmLabel="Mover para a Lixeira"
+        title={t("Tirar as fotos marcadas?")}
+        confirmLabel={t("Mover para a Lixeira")}
         onConfirm={() => void doTrash()}
         onCancel={() => setConfirm(false)}
       >
         <p className="text-sm text-muted-foreground">
-          {plural(remove.size, "foto vai", "fotos vão")} para a Lixeira ({formatBytes(removeBytes)}
-          ). As outras continuam onde estão.
+          {tn(remove.size, "{n} foto vai", "{n} fotos vão")}{" "}
+          {t("para a Lixeira ({removeBytes} ). As outras continuam onde estão.", {
+            removeBytes: formatBytes(removeBytes),
+          })}
         </p>
       </ConfirmModal>
     </div>

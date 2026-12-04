@@ -12,7 +12,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { openWindowsTarget } from "@/lib/wincare/bridge";
-import { plural } from "@/lib/wincare/format";
+
 import {
   browserExtensions,
   securityStatus,
@@ -25,6 +25,7 @@ import { ListPanel, Panel, PanelHeader } from "./Panel";
 import { EmptyState, LoadingState, ResourceView } from "./States";
 import { StatusBadge } from "./StatusBadge";
 
+import { t, tn } from "@/lib/i18n";
 interface Check {
   id: string;
   label: string;
@@ -42,44 +43,48 @@ function buildChecks(s: SecurityStatus): Check[] {
     const protectedByOther = !s.defender.realtime && thirdParty.length > 0;
     checks.push({
       id: "realtime",
-      label: "Proteção em tempo real",
+      label: t("Proteção em tempo real"),
       ok: s.defender.realtime || protectedByOther,
       detail: s.defender.realtime
-        ? "Microsoft Defender ligado"
+        ? t("Microsoft Defender ligado")
         : protectedByOther
-          ? `Feita por ${thirdParty.map((a) => a.name).join(", ")}`
-          : "Desligada: arquivos novos não são verificados",
+          ? t("Feita por {join}", { join: thirdParty.map((a) => a.name).join(", ") })
+          : t("Desligada: arquivos novos não são verificados"),
       open: "start windowsdefender://threat",
     });
     if (s.defender.realtime) {
       checks.push({
         id: "signatures",
-        label: "Definições de vírus",
+        label: t("Definições de vírus"),
         ok: s.defender.signatureAgeDays <= 3,
         detail:
           s.defender.signatureAgeDays <= 0
-            ? "Atualizadas hoje"
-            : `Atualizadas há ${plural(s.defender.signatureAgeDays, "dia", "dias")}`,
+            ? t("Atualizadas hoje")
+            : t("Atualizadas há {plural}", {
+                plural: tn(s.defender.signatureAgeDays, "{n} dia", "{n} dias"),
+              }),
         open: "start windowsdefender://threat",
       });
       checks.push({
         id: "tamper",
-        label: "Proteção contra adulteração",
+        label: t("Proteção contra adulteração"),
         ok: s.defender.tamper,
         detail: s.defender.tamper
-          ? "Impede que programas desliguem o Defender"
-          : "Desligada: outro programa pode desativar o Defender",
+          ? t("Impede que programas desliguem o Defender")
+          : t("Desligada: outro programa pode desativar o Defender"),
         open: "start windowsdefender://threatsettings",
       });
       if (s.defender.quickScanAgeDays !== null) {
         checks.push({
           id: "scan",
-          label: "Última verificação",
+          label: t("Última verificação"),
           ok: s.defender.quickScanAgeDays <= 14,
           detail:
             s.defender.quickScanAgeDays <= 0
-              ? "Hoje"
-              : `Há ${plural(s.defender.quickScanAgeDays, "dia", "dias")}`,
+              ? t("Hoje")
+              : t("Há {plural}", {
+                  plural: tn(s.defender.quickScanAgeDays, "{n} dia", "{n} dias"),
+                }),
           open: "start windowsdefender://threat",
         });
       }
@@ -87,7 +92,7 @@ function buildChecks(s: SecurityStatus): Check[] {
   } else if (thirdParty.length) {
     checks.push({
       id: "realtime",
-      label: "Antivírus",
+      label: t("Antivírus"),
       ok: true,
       detail: thirdParty.map((a) => a.name).join(", "),
     });
@@ -95,20 +100,20 @@ function buildChecks(s: SecurityStatus): Check[] {
   for (const profile of s.firewall) {
     checks.push({
       id: `fw-${profile.id}`,
-      label: `Firewall · ${profile.name}`,
+      label: t("Firewall · {name}", { name: profile.name }),
       ok: profile.enabled,
-      detail: profile.enabled ? "Ligado" : "Desligado: conexões de fora não são filtradas",
+      detail: profile.enabled ? t("Ligado") : t("Desligado: conexões de fora não são filtradas"),
       open: "start windowsdefender://network",
     });
   }
   if (s.uacEnabled !== null) {
     checks.push({
       id: "uac",
-      label: "Controle de Conta de Usuário (UAC)",
+      label: t("Controle de Conta de Usuário (UAC)"),
       ok: s.uacEnabled,
       detail: s.uacEnabled
-        ? "Pede confirmação antes de mudanças de administrador"
-        : "Desligado: programas viram administrador sem perguntar",
+        ? t("Pede confirmação antes de mudanças de administrador")
+        : t("Desligado: programas viram administrador sem perguntar"),
       open: "start useraccountcontrolsettings",
     });
   }
@@ -116,9 +121,9 @@ function buildChecks(s: SecurityStatus): Check[] {
     const on = !/^off$/i.test(s.smartScreen);
     checks.push({
       id: "smartscreen",
-      label: "SmartScreen para apps e arquivos",
+      label: t("SmartScreen para apps e arquivos"),
       ok: on,
-      detail: on ? "Avisa antes de abrir programas desconhecidos" : "Desligado",
+      detail: on ? t("Avisa antes de abrir programas desconhecidos") : t("Desligado"),
       open: "start windowsdefender://appbrowser",
     });
   }
@@ -129,9 +134,24 @@ const LEVEL: Record<
   BrowserExtension["level"],
   { label: string; tone: "danger" | "warning" | "neutral" }
 > = {
-  high: { label: "Acesso amplo + dados pessoais", tone: "danger" },
-  medium: { label: "Acesso amplo", tone: "warning" },
-  low: { label: "Acesso limitado", tone: "neutral" },
+  high: {
+    get label() {
+      return t("Acesso amplo + dados pessoais");
+    },
+    tone: "danger",
+  },
+  medium: {
+    get label() {
+      return t("Acesso amplo");
+    },
+    tone: "warning",
+  },
+  low: {
+    get label() {
+      return t("Acesso limitado");
+    },
+    tone: "neutral",
+  },
 };
 
 /**
@@ -141,10 +161,10 @@ const LEVEL: Record<
  */
 export function SecurityOverview() {
   const security = useResource(securityStatus, {
-    errorMessage: "Não foi possível ler a proteção do Windows.",
+    errorMessage: t("Não foi possível ler a proteção do Windows."),
   });
   const extensions = useResource(browserExtensions, {
-    errorMessage: "Não foi possível ler as extensões dos navegadores.",
+    errorMessage: t("Não foi possível ler as extensões dos navegadores."),
     delayMs: 300,
   });
   const [extFilter, setExtFilter] = useState<"review" | "all">("review");
@@ -166,17 +186,17 @@ export function SecurityOverview() {
         <PanelHeader
           icon={problems ? ShieldHalf : ShieldCheck}
           tone={problems ? "warning" : "success"}
-          title="Proteção do Windows"
+          title={t("Proteção do Windows")}
           badges={
             security.status === "ready" && (
               <StatusBadge tone={problems ? "warning" : "success"}>
                 {problems
-                  ? plural(problems, "ponto de atenção", "pontos de atenção")
-                  : "Tudo ligado"}
+                  ? tn(problems, "{n} ponto de atenção", "{n} pontos de atenção")
+                  : t("Tudo ligado")}
               </StatusBadge>
             )
           }
-          description="Consulta as defesas do próprio Windows. Nada é alterado daqui."
+          description={t("Consulta as defesas do próprio Windows. Nada é alterado daqui.")}
           actions={
             <Button
               type="button"
@@ -186,20 +206,21 @@ export function SecurityOverview() {
               disabled={security.refreshing}
               onClick={() => void security.reload()}
             >
-              <RefreshCw className={security.refreshing ? "animate-spin" : undefined} /> Verificar
+              <RefreshCw className={security.refreshing ? "animate-spin" : undefined} />{" "}
+              {t("Verificar")}
             </Button>
           }
         />
         <ResourceView
           resource={security}
-          errorTitle="Não foi possível ler a proteção"
-          loading={<LoadingState label="Consultando Defender, firewall e UAC…" rows={4} />}
+          errorTitle={t("Não foi possível ler a proteção")}
+          loading={<LoadingState label={t("Consultando Defender, firewall e UAC…")} rows={4} />}
         >
           {(data) =>
             !data.ok ? (
-              <EmptyState icon={ShieldHalf} title="Indisponível" description={data.reason} />
+              <EmptyState icon={ShieldHalf} title={t("Indisponível")} description={data.reason} />
             ) : (
-              <ul className="space-y-2" aria-label="Itens de proteção">
+              <ul className="space-y-2" aria-label={t("Itens de proteção")}>
                 {checks.map((check) => (
                   <li
                     key={check.id}
@@ -227,7 +248,7 @@ export function SecurityOverview() {
                         className="shrink-0 rounded-full"
                         onClick={() => void openWindowsTarget(check.open!)}
                       >
-                        <ExternalLink /> Abrir
+                        <ExternalLink /> {t("Abrir")}
                       </Button>
                     )}
                   </li>
@@ -241,32 +262,36 @@ export function SecurityOverview() {
       <Panel>
         <PanelHeader
           icon={Puzzle}
-          title="Extensões de navegador"
-          description="Extensões que leem todos os sites ou dados pessoais. Vale revisar as que você não reconhece."
+          title={t("Extensões de navegador")}
+          description={t(
+            "Extensões que leem todos os sites ou dados pessoais. Vale revisar as que você não reconhece.",
+          )}
         />
         <ChoiceChips
-          label="Quais extensões mostrar"
+          label={t("Quais extensões mostrar")}
           value={extFilter}
           options={[
-            { value: "review", label: "Para revisar" },
-            { value: "all", label: "Todas" },
+            { value: "review", label: t("Para revisar") },
+            { value: "all", label: t("Todas") },
           ]}
           onChange={setExtFilter}
         />
         <ResourceView
           resource={extensions}
-          errorTitle="Não foi possível ler as extensões"
-          loading={<LoadingState label="Lendo Chrome, Edge, Brave e Firefox…" rows={3} />}
+          errorTitle={t("Não foi possível ler as extensões")}
+          loading={<LoadingState label={t("Lendo Chrome, Edge, Brave e Firefox…")} rows={3} />}
         >
           {() =>
             extList.length === 0 ? (
               <EmptyState
                 icon={Puzzle}
-                title={extFilter === "review" ? "Nada para revisar" : "Nenhuma extensão encontrada"}
-                description="Nenhuma extensão instalada pede acesso amplo."
+                title={
+                  extFilter === "review" ? t("Nada para revisar") : t("Nenhuma extensão encontrada")
+                }
+                description={t("Nenhuma extensão instalada pede acesso amplo.")}
               />
             ) : (
-              <ListPanel label="Extensões" className="max-h-[420px] overflow-y-auto">
+              <ListPanel label={t("Extensões")} className="max-h-[420px] overflow-y-auto">
                 {extList.map((ext) => (
                   <li key={ext.id} className="space-y-1 px-4 py-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -279,12 +304,14 @@ export function SecurityOverview() {
                     </div>
                     <p className="text-xs text-muted-foreground">
                       {ext.browser}
-                      {ext.profile !== "Padrão" && ` · perfil ${ext.profile}`} · v{ext.version}
-                      {ext.enabled === false && " · desativada"}
+                      {ext.profile !== t("Padrão") &&
+                        t(" · perfil {profile}", { profile: ext.profile })}{" "}
+                      {t("· v{version}", { version: ext.version })}
+                      {ext.enabled === false && t(" · desativada")}
                     </p>
                     {ext.reasons.length > 0 && (
                       <p className="text-xs">
-                        <span className="text-muted-foreground">Pode: </span>
+                        <span className="text-muted-foreground">{t("Pode:")} </span>
                         {ext.reasons.join(", ")}.
                       </p>
                     )}
@@ -295,8 +322,9 @@ export function SecurityOverview() {
           }
         </ResourceView>
         <p className="text-xs text-muted-foreground">
-          Para remover, abra a página de extensões do navegador (chrome://extensions,
-          edge://extensions ou about:addons).
+          {t(
+            "Para remover, abra a página de extensões do navegador (chrome://extensions, edge://extensions ou about:addons).",
+          )}
         </p>
       </Panel>
     </div>

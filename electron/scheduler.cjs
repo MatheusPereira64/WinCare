@@ -15,6 +15,7 @@ const {
 const { createRestorePoint } = require("./restore-point.cjs");
 const history = require("./maintenance-history.cjs");
 
+const { t } = require("./i18n.cjs");
 const JOB_ARG = "--wincare-job=";
 const REPAIR_STEP_TIMEOUT_MS = 30 * 60 * 1000;
 const MAX_HISTORY = 40;
@@ -22,24 +23,57 @@ const MAX_HISTORY = 40;
 const JOBS = {
   cleanup: {
     taskName: "WinCare-Limpeza",
-    label: "Limpeza agendada",
+    get label() {
+      return t("Limpeza agendada");
+    },
     runLevel: "LeastPrivilege",
-    description: "WinCare: remove temporários antigos e caches de navegadores e apps fechados.",
+    get description() {
+      return t("WinCare: remove temporários antigos e caches de navegadores e apps fechados.");
+    },
   },
   "full-check": {
     taskName: "WinCare-Verificacao",
-    label: "Verificação completa agendada",
+    get label() {
+      return t("Verificação completa agendada");
+    },
     runLevel: "HighestAvailable",
-    description: "WinCare: ponto de restauração, SFC, DISM e verificação de disco.",
+    get description() {
+      return t("WinCare: ponto de restauração, SFC, DISM e verificação de disco.");
+    },
   },
 };
 
 const FULL_CHECK_STEPS = [
-  { name: "Verificar arquivos do sistema", command: "sfc /scannow" },
-  { name: "DISM CheckHealth", command: "DISM /Online /Cleanup-Image /CheckHealth" },
-  { name: "DISM ScanHealth", command: "DISM /Online /Cleanup-Image /ScanHealth" },
-  { name: "Restaurar imagem do Windows", command: "DISM /Online /Cleanup-Image /RestoreHealth" },
-  { name: "Verificar disco", command: "chkdsk C:" },
+  {
+    get name() {
+      return t("Verificar arquivos do sistema");
+    },
+    command: "sfc /scannow",
+  },
+  {
+    get name() {
+      return t("DISM CheckHealth");
+    },
+    command: "DISM /Online /Cleanup-Image /CheckHealth",
+  },
+  {
+    get name() {
+      return t("DISM ScanHealth");
+    },
+    command: "DISM /Online /Cleanup-Image /ScanHealth",
+  },
+  {
+    get name() {
+      return t("Restaurar imagem do Windows");
+    },
+    command: "DISM /Online /Cleanup-Image /RestoreHealth",
+  },
+  {
+    get name() {
+      return t("Verificar disco");
+    },
+    command: "chkdsk C:",
+  },
 ];
 
 const WEEK_DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -260,7 +294,7 @@ foreach ($name in @(${names.map((n) => psQuote(n.taskName)).join(",")})) {
 
 async function setSchedule(job, rawConfig) {
   const def = JOBS[job];
-  if (!def) return { ok: false, reason: "Rotina desconhecida." };
+  if (!def) return { ok: false, reason: t("Rotina desconhecida.") };
   const config = normalizeConfig(rawConfig);
   const launch = resolveSelfLaunch();
   const xmlPath = path.join(os.tmpdir(), `wincare-task-${Date.now()}.xml`);
@@ -280,7 +314,7 @@ async function setSchedule(job, rawConfig) {
         ok: false,
         reason:
           out?.reason === "cancelled"
-            ? "Permissão de administrador negada ou cancelada."
+            ? t("Permissão de administrador negada ou cancelada.")
             : out?.reason,
       };
     }
@@ -290,7 +324,7 @@ async function setSchedule(job, rawConfig) {
     logger.log("schedule", "Rotina agendada", { job, config });
     return { ok: true };
   } catch (error) {
-    return { ok: false, reason: error instanceof Error ? error.message : "Falha ao agendar." };
+    return { ok: false, reason: error instanceof Error ? error.message : t("Falha ao agendar.") };
   } finally {
     try {
       fs.unlinkSync(xmlPath);
@@ -302,7 +336,7 @@ async function setSchedule(job, rawConfig) {
 
 async function removeSchedule(job) {
   const def = JOBS[job];
-  if (!def) return { ok: false, reason: "Rotina desconhecida." };
+  if (!def) return { ok: false, reason: t("Rotina desconhecida.") };
   const direct = await runSchtasks(`/Delete /TN "${def.taskName}" /F`);
   if (direct.ok) return { ok: true };
   if (await isWindowsAdmin()) return { ok: false, reason: direct.output };
@@ -313,12 +347,12 @@ async function removeSchedule(job) {
   );
   return out?.ok
     ? { ok: true }
-    : { ok: false, reason: "Permissão de administrador negada ou cancelada." };
+    : { ok: false, reason: t("Permissão de administrador negada ou cancelada.") };
 }
 
 async function runScheduleNow(job) {
   const def = JOBS[job];
-  if (!def) return { ok: false, reason: "Rotina desconhecida." };
+  if (!def) return { ok: false, reason: t("Rotina desconhecida.") };
   const direct = await runSchtasks(`/Run /TN "${def.taskName}"`);
   return direct.ok ? { ok: true } : { ok: false, reason: direct.output };
 }
@@ -367,22 +401,28 @@ async function trashForgottenInstallers(dryRun) {
 async function runCleanupJob(dryRun) {
   const totals = await runScheduledCleanup(process.env, { dryRun });
   const config = normalizeConfig(readJson(configFile(), {}).cleanup);
-  const steps = [{ name: "Temporários e caches", ok: true }];
-  let summary = `${totals.removed} arquivos removidos, ${totals.skipped} mantidos (recentes ou em uso).`;
+  const steps = [{ name: t("Temporários e caches"), ok: true }];
+  let summary = t("{removed} arquivos removidos, {skipped} mantidos (recentes ou em uso).", {
+    removed: totals.removed,
+    skipped: totals.skipped,
+  });
   let freedBytes = totals.freedBytes || 0;
   if (config.includeInstallers) {
     try {
       const inst = await trashForgottenInstallers(dryRun);
       freedBytes += inst.freedBytes;
       steps.push({
-        name: "Instaladores esquecidos",
+        name: t("Instaladores esquecidos"),
         ok: true,
-        detail: `${inst.removed} na Lixeira`,
+        detail: t("{removed} na Lixeira", { removed: inst.removed }),
       });
-      if (inst.removed) summary += ` ${inst.removed} instaladores antigos foram para a Lixeira.`;
+      if (inst.removed)
+        summary += t(" {removed} instaladores antigos foram para a Lixeira.", {
+          removed: inst.removed,
+        });
     } catch (error) {
       steps.push({
-        name: "Instaladores esquecidos",
+        name: t("Instaladores esquecidos"),
         ok: false,
         detail: error instanceof Error ? error.message : "falhou",
       });
@@ -396,18 +436,20 @@ async function runFullCheckJob(dryRun) {
   if (dryRun) {
     return {
       ok: true,
-      summary: "Execução de teste: nenhum comando foi executado.",
+      summary: t("Execução de teste: nenhum comando foi executado."),
       steps: FULL_CHECK_STEPS.map((s) => ({ name: s.name, ok: true })),
     };
   }
 
-  const restore = await createRestorePoint("verificação agendada");
-  steps.push({ name: "Ponto de restauração", ok: !!restore.ok, detail: restore.message });
+  const restore = await createRestorePoint(t("verificação agendada"));
+  steps.push({ name: t("Ponto de restauração"), ok: !!restore.ok, detail: restore.message });
   /* Sem ponto de restauração os reparos não rodam sem ninguém olhando. */
   if (!restore.ok) {
     return {
       ok: false,
-      summary: `Verificação não executada: ${restore.message || "sem ponto de restauração."}`,
+      summary: t("Verificação não executada: {message}", {
+        message: restore.message || t("sem ponto de restauração."),
+      }),
       steps,
     };
   }
@@ -417,15 +459,15 @@ async function runFullCheckJob(dryRun) {
     steps.push({
       name: step.name,
       ok: code === 0,
-      detail: code === 0 ? undefined : `Código ${code}`,
+      detail: code === 0 ? undefined : t("Código {code}", { code }),
     });
   }
   const failures = steps.filter((s) => !s.ok).length;
   return {
     ok: failures === 0,
     summary: failures
-      ? `${failures} etapa(s) com erro. Abra o WinCare para detalhes.`
-      : "Todas as etapas concluídas.",
+      ? t("{failures} etapa(s) com erro. Abra o WinCare para detalhes.", { failures })
+      : t("Todas as etapas concluídas."),
     steps,
   };
 }
@@ -443,7 +485,7 @@ async function runScheduledJob(job) {
   } catch (error) {
     outcome = {
       ok: false,
-      summary: error instanceof Error ? error.message : "Falha na rotina agendada.",
+      summary: error instanceof Error ? error.message : t("Falha na rotina agendada."),
       steps: [],
     };
   }
@@ -474,7 +516,10 @@ async function runScheduledJob(job) {
   logger.log("schedule", "Rotina concluída", { job, ok: outcome.ok, summary: outcome.summary });
 
   if (Notification.isSupported() && !dryRun) {
-    new Notification({ title: `WinCare: ${def.label}`, body: outcome.summary }).show();
+    new Notification({
+      title: t("WinCare: {label}", { label: def.label }),
+      body: outcome.summary,
+    }).show();
     await new Promise((resolve) => setTimeout(resolve, 4000));
   }
   return outcome.ok ? 0 : 1;

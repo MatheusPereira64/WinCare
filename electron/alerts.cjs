@@ -1,4 +1,4 @@
-/*
+const { intlLocale, t } = require("./i18n.cjs"); /*
  * Alertas em segundo plano — regras puras (sem Electron), testadas em
  * electron/tests/alerts.test.cjs. Quem lê o sistema, mostra a notificação e
  * monta a bandeja é electron/background.cjs.
@@ -11,6 +11,10 @@
  * - no máximo uma notificação a cada 10 minutos (várias viram uma só);
  * - nada nos primeiros minutos depois de ligar o PC, nem com alertas silenciados,
  *   nem com a janela do WinCare em foco (o painel de recomendações já mostra).
+ *
+ * Exceção de propósito: disco falhando (diskHealth) avisa de novo na hora se
+ * piorar (Atenção → Risco de falha) ou se outro disco entrar na lista — é o
+ * aviso que pode salvar os arquivos de alguém.
  */
 
 const GB = 1024 ** 3;
@@ -19,6 +23,7 @@ const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
 const ALERT_TYPES = [
+  "diskHealth",
   "disk",
   "temperature",
   "defender",
@@ -51,10 +56,17 @@ const THRESHOLDS = Object.freeze({
   wuClearPct: 5,
   /** Avisos de "evento" (salto no disco, programa novo) ficam visíveis por 30 min. */
   eventHoldMs: 30 * MINUTE,
+  /**
+   * Disco marcado pelo Windows ("Atenção"/"Risco de falha"): o aviso só some
+   * depois de 3 leituras seguidas sem problema (~1h30) — um status oscilando
+   * não liga e desliga o alerta.
+   */
+  diskHealthClearReadings: 3,
 });
 
 /** De quanto em quanto tempo cada verificação roda (leve: quase tudo é raro). */
 const CHECK_EVERY_MS = Object.freeze({
+  diskHealth: 30 * MINUTE,
   disk: 5 * MINUTE,
   temperature: 3 * MINUTE,
   defender: 30 * MINUTE,
@@ -66,6 +78,7 @@ const CHECK_EVERY_MS = Object.freeze({
 
 /** Com o problema ainda ativo, lembra depois de… */
 const REMIND_MS = Object.freeze({
+  diskHealth: DAY,
   disk: DAY,
   temperature: 2 * HOUR,
   defender: DAY,
@@ -77,6 +90,8 @@ const REMIND_MS = Object.freeze({
 
 /** Problema que some e volta: novo aviso só depois de… (evita pisca-pisca). */
 const REARM_MS = Object.freeze({
+  // Episódio novo só quando piora ou depois de ~1h30 sem problema (histerese acima).
+  diskHealth: 0,
   disk: 6 * HOUR,
   temperature: HOUR,
   defender: HOUR,
@@ -92,6 +107,7 @@ const LOGIN_GRACE_MS = 5 * MINUTE;
 
 /** Página do WinCare que resolve cada alerta (clique na notificação / no menu). */
 const ALERT_ROUTE = Object.freeze({
+  diskHealth: "/disco",
   disk: "/limpeza",
   temperature: "/monitoramento",
   defender: "/",
@@ -103,7 +119,7 @@ const ALERT_ROUTE = Object.freeze({
 
 const pct = (n) => `${Math.round(n)}%`;
 const gbText = (bytes) =>
-  `${(Math.round((bytes / GB) * 10) / 10).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} GB`;
+  `${(Math.round((bytes / GB) * 10) / 10).toLocaleString(intlLocale(), { maximumFractionDigits: 1 })} GB`;
 
 /* ------------------------------ Avaliação ------------------------------ */
 
@@ -237,6 +253,52 @@ function evaluateNewProgram(reading, prev = {}, now) {
   };
 }
 
+const DISK_LEVEL_RANK = { good: 0, unknown: 0, warn: 1, bad: 2 };
+
+/**
+ * Saúde dos discos pelo status do próprio Windows (sem administrador).
+ * `reading.disks`: [{ id, model, letters, level }] com level da mesma avaliação
+ * da tela Disco (disk-health.cjs: "warn" = Atenção, "bad" = Risco de falha).
+ * - liga com qualquer disco em "warn" ou "bad";
+ * - `fresh` (avisa de novo na hora) quando, com o alerta já ligado, um disco
+ *   piora ou outro disco entra — `worst` guarda o pior nível já avisado;
+ * - desliga só depois de `diskHealthClearReadings` leituras seguidas sem problema.
+ */
+function evaluateDiskHealth(reading, prev = {}) {
+  if (!reading || !Array.isArray(reading.disks) || !reading.disks.length) return null;
+  const old = prev.detail || {};
+  const cleared = { active: false, streak: 0, detail: { disks: [], worst: {} } };
+  const flagged = reading.disks
+    .filter((d) => d && (d.level === "warn" || d.level === "bad"))
+    .map((d) => ({
+      key: `${d.id}|${d.model}`,
+      model: String(d.model || t("Disco")),
+      letters: Array.isArray(d.letters) ? d.letters.map(String) : [],
+      level: d.level,
+    }))
+    .sort((a, b) => DISK_LEVEL_RANK[b.level] - DISK_LEVEL_RANK[a.level]);
+  if (!flagged.length) {
+    if (!prev.active) return cleared;
+    const healthy = (prev.streak || 0) + 1;
+    if (healthy >= THRESHOLDS.diskHealthClearReadings) return cleared;
+    // Ainda dentro da histerese: continua ligado com o último texto.
+    return {
+      active: true,
+      streak: healthy,
+      detail: { disks: old.disks || [], worst: old.worst || {} },
+    };
+  }
+  const worst = prev.active && old.worst && typeof old.worst === "object" ? { ...old.worst } : {};
+  let fresh = false;
+  for (const d of flagged) {
+    if (DISK_LEVEL_RANK[d.level] > (DISK_LEVEL_RANK[worst[d.key]] ?? 0)) {
+      if (prev.active) fresh = true;
+      worst[d.key] = d.level;
+    }
+  }
+  return { active: true, fresh, streak: 0, detail: { disks: flagged, worst } };
+}
+
 /**
  * Estado do alerta depois de uma leitura. Um problema que aparece abre um
  * "episódio" novo (ainda não avisado); leitura que falhou (null) não muda nada.
@@ -264,56 +326,127 @@ function nextAlertState(prev = {}, result, now) {
 
 /* ------------------------------ Textos ------------------------------ */
 
+/** "Samsung SSD 980 (C: D:)" */
+const diskName = (d) =>
+  `${d.model || t("Disco")}${Array.isArray(d.letters) && d.letters.length ? ` (${d.letters.join(" ")})` : ""}`;
+
 function describeAlert(type, detail = {}) {
   switch (type) {
+    case "diskHealth": {
+      const disks = Array.isArray(detail.disks) ? detail.disks : [];
+      const bad = disks.some((d) => d.level === "bad");
+      const advice = bad
+        ? t("Copie seus arquivos importantes para outro lugar agora.")
+        : t("Faça backup dos seus arquivos e veja os detalhes em Disco.");
+      if (disks.length > 1) {
+        const list = disks
+          .map((d) => `${diskName(d)}: ${d.level === "bad" ? t("risco de falha") : t("atenção")}`)
+          .join("; ");
+        return {
+          title: bad
+            ? t("{length} discos com problema, um pode estar falhando", { length: disks.length })
+            : t("{length} discos precisam de atenção", { length: disks.length }),
+          body: t("O Windows encontrou problemas em {list}. {advice}", { list, advice }),
+          short: t("{length} discos com problema", { length: disks.length }),
+        };
+      }
+      const d = disks[0] || {};
+      const label = d.letters?.length
+        ? t("Disco {letters}", { letters: d.letters.join(" ") })
+        : d.model || t("Disco");
+      return bad
+        ? {
+            title: t("Um disco pode estar falhando"),
+            body: t("O Windows marcou {diskName} como com defeito. {advice}", {
+              diskName: diskName(d),
+              advice,
+            }),
+            short: t("{label} com risco de falha", { label }),
+          }
+        : {
+            title: t("Um disco precisa de atenção"),
+            body: t("O Windows encontrou problemas em {diskName}. {advice}", {
+              diskName: diskName(d),
+              advice,
+            }),
+            short: t("{label} precisa de atenção", { label }),
+          };
+    }
     case "disk":
       return {
-        title: `Disco ${detail.drive || "C:"} quase cheio`,
-        body: `Restam ${gbText(detail.freeBytes || 0)} livres (${pct(detail.usedPct || 0)} usado). Com pouco espaço o Windows fica lento e as atualizações falham.`,
-        short: `Disco ${detail.drive || "C:"} quase cheio (${gbText(detail.freeBytes || 0)} livres)`,
+        title: t("Disco {drive} quase cheio", { drive: detail.drive || "C:" }),
+        body: t(
+          "Restam {gbText} livres ({pct} usado). Com pouco espaço o Windows fica lento e as atualizações falham.",
+          { gbText: gbText(detail.freeBytes || 0), pct: pct(detail.usedPct || 0) },
+        ),
+        short: t("Disco {drive} quase cheio ({gbText} livres)", {
+          drive: detail.drive || "C:",
+          gbText: gbText(detail.freeBytes || 0),
+        }),
       };
     case "temperature":
       return {
-        title: `Temperatura alta: ${detail.source || "CPU"} a ${Math.round(detail.max || 0)} °C`,
-        body: `Acima de ${THRESHOLDS.tempHotC} °C há alguns minutos. Verifique a ventilação e a poeira e feche programas pesados.`,
-        short: `${detail.source || "CPU"} a ${Math.round(detail.max || 0)} °C`,
+        title: t("Temperatura alta: {source} a {max} °C", {
+          source: detail.source || "CPU",
+          max: Math.round(detail.max || 0),
+        }),
+        body: t(
+          "Acima de {tempHotC} °C há alguns minutos. Verifique a ventilação e a poeira e feche programas pesados.",
+          { tempHotC: THRESHOLDS.tempHotC },
+        ),
+        short: t("{source} a {max} °C", {
+          source: detail.source || "CPU",
+          max: Math.round(detail.max || 0),
+        }),
       };
     case "defender":
       return {
-        title: "Proteção em tempo real desligada",
-        body: "O Windows Defender está desligado e nenhum outro antivírus está ativo.",
-        short: "Antivírus desligado",
+        title: t("Proteção em tempo real desligada"),
+        body: t("O Windows Defender está desligado e nenhum outro antivírus está ativo."),
+        short: t("Antivírus desligado"),
       };
     case "windowsUpdate":
       return {
-        title: `Windows sem atualizar há ${detail.days} dias`,
-        body: "Atualizações corrigem falhas de segurança. Abra o Windows Update para ficar em dia.",
-        short: `Windows sem atualizar há ${detail.days} dias`,
+        title: t("Windows sem atualizar há {days} dias", { days: detail.days }),
+        body: t(
+          "Atualizações corrigem falhas de segurança. Abra o Windows Update para ficar em dia.",
+        ),
+        short: t("Windows sem atualizar há {days} dias", { days: detail.days }),
       };
     case "diskGrowth": {
       const grown = Array.isArray(detail.grown) ? detail.grown : [];
       const first = grown[0] || { drive: "C:", bytes: 0 };
       const where = grown.map((g) => g.drive).join(", ") || first.drive;
       return {
-        title: `Disco ${where} cresceu ${gbText(first.bytes)} em pouco tempo`,
-        body: "Pode ser um download ou uma instalação grande, ou algo enchendo o disco. Veja no mapa do disco o que cresceu.",
-        short: `Disco ${where} cresceu ${gbText(first.bytes)}`,
+        title: t("Disco {where} cresceu {gbText} em pouco tempo", {
+          where,
+          gbText: gbText(first.bytes),
+        }),
+        body: t(
+          "Pode ser um download ou uma instalação grande, ou algo enchendo o disco. Veja no mapa do disco o que cresceu.",
+        ),
+        short: t("Disco {where} cresceu {gbText}", { where, gbText: gbText(first.bytes) }),
       };
     }
     case "windowsUpdateBusy":
       return {
-        title: "O Windows Update está pesando o PC",
-        body: `${detail.name || "TiWorker"} usa ${detail.cpuPct || 0}% do processador há uns 20 minutos. É normal ao instalar atualizações; se passar de 1 hora, o WinCare mostra como destravar.`,
-        short: `Windows Update usando ${detail.cpuPct || 0}% da CPU`,
+        title: t("O Windows Update está pesando o PC"),
+        body: t(
+          "{name} usa {cpuPct}% do processador há uns 20 minutos. É normal ao instalar atualizações; se passar de 1 hora, o WinCare mostra como destravar.",
+          { name: detail.name || t("TiWorker"), cpuPct: detail.cpuPct || 0 },
+        ),
+        short: t("Windows Update usando {cpuPct}% da CPU", { cpuPct: detail.cpuPct || 0 }),
       };
     case "newProgram": {
       const names = Array.isArray(detail.names) ? detail.names : [];
       const label =
-        names.length > 1 ? `${names[0]} e mais ${names.length - 1}` : names[0] || "Um programa";
+        names.length > 1
+          ? t("{names} e mais {length}", { names: names[0], length: names.length - 1 })
+          : names[0] || t("Um programa");
       return {
-        title: names.length > 1 ? "Programas novos instalados" : "Programa novo instalado",
-        body: `${label} foi instalado neste PC. Se não foi você, revise em Programas.`,
-        short: `${label} instalado`,
+        title: names.length > 1 ? t("Programas novos instalados") : t("Programa novo instalado"),
+        body: t("{label} foi instalado neste PC. Se não foi você, revise em Programas.", { label }),
+        short: t("{label} instalado", { label }),
       };
     }
     default:
@@ -355,7 +488,7 @@ function composeNotification(types, details) {
   }
   const lines = types.map((t) => `• ${describeAlert(t, details[t]).short}`);
   return {
-    title: `${types.length} problemas precisam de atenção`,
+    title: t("{length} problemas precisam de atenção", { length: types.length }),
     body: lines.join("\n"),
     route: "/",
     types,
@@ -368,10 +501,10 @@ function composeNotification(types, details) {
  * Menu da bandeja como dados (o background.cjs liga cada `command` a uma ação).
  */
 function trayMenuModel({ active = [], monitorEnabled, snoozeUntil = 0, now, lastCheckAt }) {
-  const items = [{ label: "Abrir o WinCare", command: { type: "open" }, bold: true }];
+  const items = [{ label: t("Abrir o WinCare"), command: { type: "open" }, bold: true }];
   items.push({ type: "separator" });
   if (!monitorEnabled) {
-    items.push({ label: "Alertas desligados", enabled: false });
+    items.push({ label: t("Alertas desligados"), enabled: false });
   } else if (active.length) {
     for (const alert of active) {
       items.push({
@@ -381,43 +514,46 @@ function trayMenuModel({ active = [], monitorEnabled, snoozeUntil = 0, now, last
     }
   } else {
     items.push({
-      label: lastCheckAt ? "Nenhum problema encontrado" : "Verificando em segundo plano…",
+      label: lastCheckAt ? t("Nenhum problema encontrado") : t("Verificando em segundo plano…"),
       enabled: false,
     });
   }
   items.push({ type: "separator" });
-  items.push({ label: "Checkup rápido", command: { type: "quick-checkup" } });
-  items.push({ label: "Liberar espaço", command: { type: "open", to: "/limpeza" } });
-  items.push({ label: "Histórico", command: { type: "open", to: "/historico" } });
-  items.push({ label: "Configurações", command: { type: "open", to: "/configuracoes" } });
+  items.push({ label: t("Checkup rápido"), command: { type: "quick-checkup" } });
+  items.push({ label: t("Liberar espaço"), command: { type: "open", to: "/limpeza" } });
+  items.push({ label: t("Histórico"), command: { type: "open", to: "/historico" } });
+  items.push({ label: t("Configurações"), command: { type: "open", to: "/configuracoes" } });
   items.push({ type: "separator" });
   items.push({
-    label: "Avisar sobre problemas",
+    label: t("Avisar sobre problemas"),
     type: "checkbox",
     checked: !!monitorEnabled,
     command: { type: "toggle-monitor" },
   });
   if (monitorEnabled) {
     if (snoozeUntil > now) {
-      const until = new Date(snoozeUntil).toLocaleString("pt-BR", {
+      const until = new Date(snoozeUntil).toLocaleString(intlLocale(), {
         weekday: "short",
         hour: "2-digit",
         minute: "2-digit",
       });
-      items.push({ label: `Silenciado até ${until} — reativar`, command: { type: "unsnooze" } });
+      items.push({
+        label: t("Silenciado até {until} — reativar", { until }),
+        command: { type: "unsnooze" },
+      });
     } else {
-      items.push({ label: "Silenciar por 24 horas", command: { type: "snooze" } });
+      items.push({ label: t("Silenciar por 24 horas"), command: { type: "snooze" } });
     }
   }
   items.push({ type: "separator" });
-  items.push({ label: "Sair do WinCare", command: { type: "quit" } });
+  items.push({ label: t("Sair do WinCare"), command: { type: "quit" } });
   return items;
 }
 
 function trayTooltip(active) {
   if (!active.length) return "WinCare";
   if (active.length === 1) return `WinCare — ${active[0].short}`;
-  return `WinCare — ${active.length} alertas`;
+  return t("WinCare — {n} alertas", { n: active.length });
 }
 
 /**
@@ -468,6 +604,7 @@ module.exports = {
   evaluateDefender,
   evaluateDisk,
   evaluateDiskGrowth,
+  evaluateDiskHealth,
   evaluateNewProgram,
   evaluateWindowsUpdateBusy,
   evaluateTemperature,

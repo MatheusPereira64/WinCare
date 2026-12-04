@@ -15,6 +15,7 @@ const path = require("path");
 const zlib = require("zlib");
 const { pipeline } = require("stream/promises");
 
+const { t } = require("./i18n.cjs");
 const MANIFEST_ASSET = "WinCare-manifest.json";
 const ASAR_ASSET = "WinCare-app.asar.gz";
 const ASAR_PATH = "resources/app.asar";
@@ -88,7 +89,7 @@ async function unpackAsar(gzPath, destPath, expectedSha256) {
   );
   const got = await withNoAsar(() => sha256File(destPath));
   if (got !== expectedSha256) {
-    throw new Error("O arquivo baixado não confere com o release (hash diferente).");
+    throw new Error(t("O arquivo baixado não confere com o release (hash diferente)."));
   }
 }
 

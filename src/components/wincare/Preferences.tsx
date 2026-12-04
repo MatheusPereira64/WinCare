@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { actions, useStore } from "@/lib/wincare/store";
 import { TONE_TEXT, type Tone } from "@/lib/wincare/tone";
 
+import { t } from "@/lib/i18n";
 /** Linha de preferência: ícone, rótulo, explicação e interruptor (nome + descrição acessíveis). */
 export function SettingSwitch({
   icon: Icon,
@@ -78,41 +79,46 @@ export function PreferenceSwitches({ keys }: { keys: PreferenceKey[] }) {
   const rows: Record<PreferenceKey, Parameters<typeof SettingSwitch>[0]> = {
     theme: {
       icon: theme === "dark" ? Moon : Sun,
-      label: "Tema claro",
-      description: "Alterna entre o tema escuro padrão e o tema claro.",
+      label: t("Tema claro"),
+      description: t("Alterna entre o tema escuro padrão e o tema claro."),
       checked: theme === "light",
       onCheckedChange: (v) => actions.setTheme(v ? "light" : "dark"),
     },
     confirmCritical: {
       icon: ShieldAlert,
       tone: "warning",
-      label: "Confirmar comandos críticos",
-      description: "Mostra um aviso de risco antes de executar ações de nível Atenção ou Avançado.",
+      label: t("Confirmar comandos críticos"),
+      description: t(
+        "Mostra um aviso de risco antes de executar ações de nível Atenção ou Avançado.",
+      ),
       checked: confirmCritical,
       onCheckedChange: actions.setConfirmCritical,
     },
     autoRestorePoint: {
       icon: History,
       tone: "success",
-      label: "Ponto de restauração antes de ações avançadas",
-      description:
+      label: t("Ponto de restauração antes de ações avançadas"),
+      description: t(
         "Cria um ponto antes de DISM RestoreHealth, chkdsk /f e resets de rede. Se falhar, a ação não é executada sem você confirmar.",
+      ),
       checked: autoRestorePoint,
       onCheckedChange: actions.setAutoRestorePoint,
     },
     autoCheck: {
       icon: Zap,
-      label: "Avisar sobre problemas ao abrir",
-      description:
+      label: t("Avisar sobre problemas ao abrir"),
+      description: t(
         "Ao abrir o WinCare, mostra um aviso se algo medido precisar de atenção. Rotinas em horário fixo ficam na página Agendamento.",
+      ),
       checked: autoCheck,
       onCheckedChange: actions.setAutoCheck,
     },
     autoCheckUpdates: {
       icon: Download,
-      label: "Verificar atualizações ao abrir",
-      description:
+      label: t("Verificar atualizações ao abrir"),
+      description: t(
         "Ao abrir o WinCare (e a cada 6 horas com ele aberto, inclusive na bandeja), confere no GitHub se há uma versão mais nova e avisa. É a única consulta automática à internet.",
+      ),
       checked: autoCheckUpdates,
       onCheckedChange: actions.setAutoCheckUpdates,
     },

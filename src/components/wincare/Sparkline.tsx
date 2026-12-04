@@ -2,6 +2,8 @@
  * Mini gráfico de linha. Com `label`, vira uma imagem com resumo em texto
  * (mín., máx. e valor atual) para o Narrador; sem ele, é decorativo.
  */
+import { t } from "@/lib/i18n";
+
 export function Sparkline({
   values,
   className = "",
@@ -25,7 +27,15 @@ export function Sparkline({
     return `${x},${y}`;
   });
   const summary = label
-    ? `${label}: de ${Math.min(...values)}${suffix} a ${Math.max(...values)}${suffix}, agora ${values[values.length - 1]}${suffix}`
+    ? t("{label}: de {v}{suffix} a {v2}{suffix2}, agora {values}{suffix3}", {
+        label,
+        v: Math.min(...values),
+        suffix,
+        v2: Math.max(...values),
+        suffix2: suffix,
+        values: values[values.length - 1],
+        suffix3: suffix,
+      })
     : undefined;
   return (
     <svg

@@ -15,13 +15,22 @@ import { Panel, PanelHeader } from "./Panel";
 import { CheckboxCard } from "./CheckboxCard";
 import { ConfirmModal } from "./ConfirmModal";
 
+import { intlLocale, t } from "@/lib/i18n";
 const now = () =>
-  new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  new Date().toLocaleTimeString(intlLocale(), {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  });
 
 const FULL_CHECK_TOOL: Tool = {
   id: "full-check",
-  name: "Verificação completa",
-  description: "SFC, DISM e verificação de disco em sequência.",
+  get name() {
+    return t("Verificação completa");
+  },
+  get description() {
+    return t("SFC, DISM e verificação de disco em sequência.");
+  },
   command: "",
   category: "repair",
   risk: "warning",
@@ -66,22 +75,29 @@ export function FullCheckCard() {
   const start = async () => {
     updateCheck({ running: true, progress: 0, lines: [], current: null });
     setExternalRunActive(FULL_CHECK_TOOL, true);
-    push("Iniciando a verificação completa do sistema…", "info");
+    push(t("Iniciando a verificação completa do sistema…"), "info");
 
     if (withRestorePoint) {
-      updateCheck({ current: "Ponto de restauração" });
-      push("Criando ponto de restauração…", "info");
-      const point = await createRestorePoint("verificação completa");
+      updateCheck({ current: t("Ponto de restauração") });
+      push(t("Criando ponto de restauração…"), "info");
+      const point = await createRestorePoint(t("verificação completa"));
       if (!point.ok) {
-        push(`Verificação não iniciada: ${point.message ?? "falha no ponto."}`, "error");
-        toast.error("Ponto de restauração não criado", {
-          description: "Por segurança, nada foi executado. Desmarque a opção para seguir sem ele.",
+        push(
+          t("Verificação não iniciada: {message}", {
+            message: point.message ?? t("falha no ponto."),
+          }),
+          "error",
+        );
+        toast.error(t("Ponto de restauração não criado"), {
+          description: t(
+            "Por segurança, nada foi executado. Desmarque a opção para seguir sem ele.",
+          ),
         });
         updateCheck({ current: null, running: false });
         setExternalRunActive(FULL_CHECK_TOOL, false);
         return;
       }
-      push(point.message ?? "Ponto de restauração criado.", "success");
+      push(point.message ?? t("Ponto de restauração criado."), "success");
     }
 
     const tools = FULL_CHECK_IDS.map(getTool).filter(Boolean);
@@ -90,14 +106,14 @@ export function FullCheckCard() {
     for (let i = 0; i < tools.length; i++) {
       const tool = tools[i]!;
       updateCheck({ current: tool.name });
-      push(`Executando: ${tool.command}`, "info");
+      push(t("Executando: {command}", { command: tool.command }), "info");
       try {
         let elevated = false;
         if (native && tool.requiresAdmin) {
           const isAdmin = await native.isElevated();
           elevated = !isAdmin;
           if (elevated) {
-            push("Pedindo permissão de administrador (UAC)…", "warn");
+            push(t("Pedindo permissão de administrador (UAC)…"), "warn");
           }
         }
         const out = native
@@ -111,7 +127,10 @@ export function FullCheckCard() {
               { elevated, timeoutMs: tool.timeoutMs },
             )
           : await simulateRun(tool, (l) => push(l));
-        push(`Resultado: ${out.result}`, out.code === 0 ? "success" : "error");
+        push(
+          t("Resultado: {result}", { result: out.result }),
+          out.code === 0 ? "success" : "error",
+        );
         actions.upsertRun({
           id: `${tool.id}-${Date.now()}`,
           toolId: tool.id,
@@ -124,28 +143,30 @@ export function FullCheckCard() {
           result: out.result,
         });
       } catch (err) {
-        push(err instanceof Error ? err.message : "Etapa não concluída.", "error");
+        push(err instanceof Error ? err.message : t("Etapa não concluída."), "error");
       }
       updateCheck({ progress: ((i + 1) / tools.length) * 100 });
     }
 
-    push("Verificação completa finalizada.", "success");
+    push(t("Verificação completa finalizada."), "success");
     updateCheck({ current: null, running: false });
     setExternalRunActive(FULL_CHECK_TOOL, false);
-    toast.success("Verificação completa finalizada");
+    toast.success(t("Verificação completa finalizada"));
   };
 
   return (
     <Panel padding="lg">
       <PanelHeader
         icon={ShieldCheck}
-        title="Verificação completa"
-        description="Executa em sequência SFC, DISM CheckHealth, ScanHealth, RestoreHealth e a verificação de disco, com uma única barra de progresso."
+        title={t("Verificação completa")}
+        description={t(
+          "Executa em sequência SFC, DISM CheckHealth, ScanHealth, RestoreHealth e a verificação de disco, com uma única barra de progresso.",
+        )}
         actions={
           <>
             <Button onClick={() => setConfirming(true)} disabled={running} className="rounded-full">
               {running ? <Loader2 className="animate-spin" /> : <ShieldCheck />}
-              {running ? "Verificando…" : "Iniciar verificação"}
+              {running ? t("Verificando…") : t("Iniciar verificação")}
             </Button>
             {lines.length > 0 && (
               <Button
@@ -153,10 +174,10 @@ export function FullCheckCard() {
                 className="rounded-full"
                 onClick={async () => {
                   await navigator.clipboard.writeText(formatLog(lines));
-                  toast.success("Log copiado para a área de transferência");
+                  toast.success(t("Log copiado para a área de transferência"));
                 }}
               >
-                <Copy /> Copiar log
+                <Copy /> {t("Copiar log")}
               </Button>
             )}
           </>
@@ -168,23 +189,28 @@ export function FullCheckCard() {
           <Progress
             value={progress}
             className="h-2"
-            aria-label="Progresso da verificação completa"
-            aria-valuetext={`${Math.round(progress)}%${current ? `, etapa: ${current}` : ""}`}
+            aria-label={t("Progresso da verificação completa")}
+            aria-valuetext={`${Math.round(progress)}%${current ? t(", etapa: {current}", { current }) : ""}`}
           />
           <p className="text-xs text-muted-foreground">
-            {current ? `Etapa atual: ${current}` : "Concluído"} — {Math.round(progress)}%
+            {current ? t("Etapa atual: {current}", { current }) : t("Concluído")} —{" "}
+            {Math.round(progress)}%
           </p>
         </div>
       )}
 
       {lines.length > 0 && (
-        <CommandFeed lines={lines} running={running} toolName={current || "Verificação completa"} />
+        <CommandFeed
+          lines={lines}
+          running={running}
+          toolName={current || t("Verificação completa")}
+        />
       )}
 
       <ConfirmModal
         open={confirming}
-        title="Iniciar verificação completa?"
-        confirmLabel="Iniciar"
+        title={t("Iniciar verificação completa?")}
+        confirmLabel={t("Iniciar")}
         onCancel={() => setConfirming(false)}
         onConfirm={() => {
           setConfirming(false);
@@ -192,16 +218,17 @@ export function FullCheckCard() {
         }}
       >
         <p>
-          Roda SFC, DISM (incluindo o reparo da imagem) e verificação de disco, em sequência. Pode
-          levar de 30 minutos a mais de 1 hora; dá para continuar usando o PC.
+          {t(
+            "Roda SFC, DISM (incluindo o reparo da imagem) e verificação de disco, em sequência. Pode levar de 30 minutos a mais de 1 hora; dá para continuar usando o PC.",
+          )}
         </p>
-        <p>O Windows pode pedir permissão de administrador em cada etapa.</p>
+        <p>{t("O Windows pode pedir permissão de administrador em cada etapa.")}</p>
         <CheckboxCard
           checked={withRestorePoint}
           onCheckedChange={setWithRestorePoint}
           icon={ShieldCheck}
-          title="Criar ponto de restauração antes"
-          description="Permite desfazer pelo Restaurar Sistema caso algo dê errado."
+          title={t("Criar ponto de restauração antes")}
+          description={t("Permite desfazer pelo Restaurar Sistema caso algo dê errado.")}
         />
       </ConfirmModal>
     </Panel>

@@ -6,6 +6,7 @@ const { measurePaths } = require("./file-walker.cjs");
 const { isWindowsAdmin, psElevatedJson, psFileJson, psQuote } = require("./powershell.cjs");
 const { lastUsedFor, readUsageEntries } = require("./app-usage.cjs");
 
+const { t, intlLocale } = require("./i18n.cjs");
 const UNINSTALL_TIMEOUT_MS = 30 * 60 * 1000;
 
 /* Nomes genéricos demais para concluir que a pasta pertence ao programa removido. */
@@ -198,14 +199,14 @@ function buildLeftoverCandidates(program, env) {
       folders.set(direct.toLowerCase(), {
         path: direct,
         requiresAdmin: root.admin,
-        reason: "Pasta com o nome do programa",
+        reason: t("Pasta com o nome do programa"),
       });
       for (const publisher of publishers) {
         const nested = path.win32.join(root.base, publisher, name);
         folders.set(nested.toLowerCase(), {
           path: nested,
           requiresAdmin: root.admin,
-          reason: "Pasta do fabricante",
+          reason: t("Pasta do fabricante"),
         });
       }
     }
@@ -222,7 +223,7 @@ function buildLeftoverCandidates(program, env) {
       folders.set(location.toLowerCase().replace(/\\+$/, ""), {
         path: location.replace(/\\+$/, ""),
         requiresAdmin: isAdminFolder(location, env),
-        reason: "Pasta de instalação informada pelo programa",
+        reason: t("Pasta de instalação informada pelo programa"),
       });
     }
   }
@@ -234,14 +235,14 @@ function buildLeftoverCandidates(program, env) {
       keys.set(direct.toLowerCase(), {
         path: direct,
         requiresAdmin: hive.startsWith("HKLM"),
-        reason: "Configurações do programa",
+        reason: t("Configurações do programa"),
       });
       for (const publisher of publishers) {
         const nested = `${hive}\\${publisher}\\${name}`;
         keys.set(nested.toLowerCase(), {
           path: nested,
           requiresAdmin: hive.startsWith("HKLM"),
-          reason: "Configurações do programa",
+          reason: t("Configurações do programa"),
         });
       }
     }
@@ -365,7 +366,7 @@ async function listInstalledPrograms() {
     const icons = await Promise.all(batch.map((p) => loadIcon(p.displayIcon)));
     batch.forEach((program, index) => publicList.push(toPublicProgram(program, icons[index])));
   }
-  return publicList.sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+  return publicList.sort((a, b) => a.name.localeCompare(b.name, intlLocale()));
 }
 
 function toPublicProgram(program, icon) {
@@ -426,7 +427,7 @@ try {
   const out = await psFileJson(script, UNINSTALL_TIMEOUT_MS).catch((error) => ({
     ok: false,
     reason: "failed",
-    message: error instanceof Error ? error.message : "Falha ao abrir o desinstalador.",
+    message: error instanceof Error ? error.message : t("Falha ao abrir o desinstalador."),
   }));
   return {
     ...out,
@@ -484,7 +485,7 @@ async function scanLeftovers(id, env = process.env) {
       kind: "registry",
       path: program.registryKey,
       requiresAdmin: program.registryKey.startsWith("HKLM"),
-      reason: "Entrada órfã na lista de programas",
+      reason: t("Entrada órfã na lista de programas"),
       sizeBytes: 0,
       fileCount: 0,
     });
@@ -522,7 +523,7 @@ async function removeLeftovers(ids, env = process.env) {
     index += 1;
     if (item.kind === "folder") {
       if (isProtectedPath(item.path, env)) {
-        result.failed.push({ path: item.path, reason: "Pasta protegida" });
+        result.failed.push({ path: item.path, reason: t("Pasta protegida") });
         continue;
       }
       if (item.requiresAdmin && !admin) {
@@ -538,14 +539,14 @@ async function removeLeftovers(ids, env = process.env) {
       } catch (error) {
         result.failed.push({
           path: item.path,
-          reason: error instanceof Error ? error.message : "Falha",
+          reason: error instanceof Error ? error.message : t("Falha"),
         });
       }
       continue;
     }
 
     if (isProtectedRegistryKey(item.path)) {
-      result.failed.push({ path: item.path, reason: "Chave protegida" });
+      result.failed.push({ path: item.path, reason: t("Chave protegida") });
       continue;
     }
     const backup = psQuote(backupFile(index));
@@ -557,7 +558,10 @@ async function removeLeftovers(ids, env = process.env) {
       const out = await psFileJson(
         `$done = @(); $fail = @(); ${deletion}\r\n@{ done = $done.Count; fail = @($fail) } | ConvertTo-Json -Compress -Depth 3`,
         30000,
-      ).catch(() => ({ done: 0, fail: [{ path: item.path, reason: "Falha ao remover a chave" }] }));
+      ).catch(() => ({
+        done: 0,
+        fail: [{ path: item.path, reason: t("Falha ao remover a chave") }],
+      }));
       result.removed += Number(out.done) || 0;
       result.failed.push(...(Array.isArray(out.fail) ? out.fail : out.fail ? [out.fail] : []));
     }
@@ -576,8 +580,8 @@ async function removeLeftovers(ids, env = process.env) {
       result.failed.push(...(Array.isArray(out.fail) ? out.fail : out.fail ? [out.fail] : []));
     } else {
       result.failed.push({
-        path: "Itens de sistema",
-        reason: "Permissão de administrador negada ou cancelada.",
+        path: t("Itens de sistema"),
+        reason: t("Permissão de administrador negada ou cancelada."),
       });
     }
   }

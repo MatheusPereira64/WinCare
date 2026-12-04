@@ -31,7 +31,7 @@ const info = (overrides = {}) => ({
   gpuTemperature: 50,
   ...overrides,
 });
-const disk = (letter: string, totalGb: number, freeGb: number, smart = "OK") => ({
+const disk = (letter: string, totalGb: number, freeGb: number, smart: string | null = "OK") => ({
   letter,
   model: "SSD",
   type: "SSD",
@@ -49,6 +49,65 @@ test("sistema saudável não gera recomendação (nem um falso 'tudo certo')", (
     build({ info: info(), disks: [disk("C:", 500, 250)], schedules: [{ enabled: true }] }),
     [],
   );
+});
+
+test("disco marcado pelo Windows: um aviso por disco, crítico em Risco de falha", () => {
+  const physical = (
+    id: string,
+    model: string,
+    level: string,
+    notes: { level: string; text: string }[] = [],
+  ) => ({
+    id,
+    model,
+    media: "HDD",
+    bus: "SATA",
+    health: "Healthy",
+    sizeBytes: 1,
+    letters: id === "1" ? ["D:"] : [],
+    assessment: { level, notes },
+  });
+  const recs = build({
+    info: info(),
+    disks: [disk("C:", 500, 250)],
+    schedules: [{ enabled: true }],
+    diskHealth: [
+      physical("0", "Samsung SSD", "good"),
+      physical("1", "WDC WD10EZEX", "bad", [
+        { level: "warn", text: "HD com mais de 40 mil horas ligado: já é um disco antigo." },
+        { level: "bad", text: "O Windows marcou este disco como com defeito. Faça backup agora." },
+      ]),
+      physical("2", "Kingston USB", "warn"),
+      physical("3", "Disco virtual", "unknown"),
+    ],
+  });
+  const health = recs.filter((r) => r.id.startsWith("disk-health:"));
+  assert.equal(health.length, 2);
+  const [bad, warn] = health;
+  assert.equal(bad.severity, "critical");
+  assert.equal(bad.title, "Um disco pode estar falhando");
+  // O motivo mais grave, não o primeiro da lista.
+  assert.equal(
+    bad.detail,
+    "WDC WD10EZEX (D:): O Windows marcou este disco como com defeito. Faça backup agora.",
+  );
+  assert.equal(bad.action.to, "/disco");
+  assert.equal(warn.severity, "warning");
+  assert.match(warn.detail, /^Kingston USB: o Windows encontrou problemas/);
+  assert.notEqual(bad.id, warn.id);
+  // Sem leitura (demonstração, falha): a regra não roda.
+  assert.ok(
+    !ids(build({ info: info(), diskHealth: null })).some((id) => id.startsWith("disk-health:")),
+  );
+});
+
+test("SMART não lido (unidade sem disco identificado) não vira alerta", () => {
+  const recs = build({
+    info: info(),
+    disks: [disk("C:", 500, 250), disk("Z:", 500, 250, null)],
+    schedules: [{ enabled: true }],
+  });
+  assert.ok(!ids(recs).includes("smart"));
 });
 
 test("espaço: por unidade, crítico >= 90% e atenção entre 80% e 89%", () => {

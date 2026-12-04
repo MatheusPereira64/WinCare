@@ -18,7 +18,7 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { plural } from "@/lib/wincare/format";
+
 import {
   formatDuration,
   formatHealthDelta,
@@ -43,6 +43,7 @@ import { Sparkline } from "./Sparkline";
 import { EmptyState } from "./States";
 import { StatusBadge } from "./StatusBadge";
 
+import { intlLocale, t, tn } from "@/lib/i18n";
 const KIND_ICON: Record<MaintenanceKind, ComponentType<{ className?: string }>> = {
   cleanup: Brush,
   uninstall: PackageX,
@@ -110,17 +111,19 @@ export function HistoryTotals({
       <TotalCard
         icon={HardDrive}
         tone="success"
-        label="Espaço liberado"
+        label={t("Espaço liberado")}
         value={summary.freedBytes > 0 ? formatBytes(summary.freedBytes) : "0 GB"}
         hint={
           <>
             {summary.cleanups
-              ? `Em ${plural(summary.cleanups, "limpeza", "limpezas")}`
-              : "Nenhuma limpeza no período"}
+              ? t("Em {plural}", { plural: tn(summary.cleanups, "{n} limpeza", "{n} limpezas") })
+              : t("Nenhuma limpeza no período")}
             {summary.estimatedBytes > 0 && (
               <>
                 {" "}
-                · inclui ≈ {formatBytes(summary.estimatedBytes)} estimados dos programas removidos
+                {t("· inclui ≈ {estimatedBytes} estimados dos programas removidos", {
+                  estimatedBytes: formatBytes(summary.estimatedBytes),
+                })}
               </>
             )}
           </>
@@ -128,46 +131,51 @@ export function HistoryTotals({
       />
       <TotalCard
         icon={PackageX}
-        label="Programas removidos"
-        value={names.length.toLocaleString("pt-BR")}
+        label={t("Programas removidos")}
+        value={names.length.toLocaleString(intlLocale())}
         hint={
           names.length ? (
             <span className="line-clamp-2" title={names.join(", ")}>
               {names.slice(0, 3).join(", ")}
-              {names.length > 3 ? ` e mais ${names.length - 3}` : ""}
+              {names.length > 3 ? t(" e mais {length}", { length: names.length - 3 }) : ""}
             </span>
           ) : (
-            "Nenhum no período"
+            t("Nenhum no período")
           )
         }
       />
       <TotalCard
         icon={Wrench}
-        label="Reparos feitos"
-        value={summary.repairs.toLocaleString("pt-BR")}
+        label={t("Reparos feitos")}
+        value={summary.repairs.toLocaleString(intlLocale())}
         hint={
           [
-            summary.checks ? `+ ${plural(summary.checks, "verificação", "verificações")}` : null,
-            summary.failed ? plural(summary.failed, "ação falhou", "ações falharam") : null,
+            summary.checks
+              ? `+ ${tn(summary.checks, "{n} verificação", "{n} verificações")}`
+              : null,
+            summary.failed ? tn(summary.failed, "{n} ação falhou", "{n} ações falharam") : null,
           ]
             .filter(Boolean)
-            .join(" · ") || "Nenhum reparo no período"
+            .join(" · ") || t("Nenhum reparo no período")
         }
       />
       <TotalCard
         icon={HeartPulse}
         tone={h ? healthTone(h.current) : "neutral"}
-        label="Saúde do PC"
+        label={t("Saúde do PC")}
         value={h ? `${h.current}%` : "—"}
         hint={
           !h ? (
-            "Sem leituras no período. A saúde é registrada enquanto o WinCare está aberto."
+            t("Sem leituras no período. A saúde é registrada enquanto o WinCare está aberto.")
           ) : h.start == null || h.startDay == null ? (
-            "Só uma leitura diária no período"
+            t("Só uma leitura diária no período")
           ) : (
             <span className="flex flex-wrap items-center gap-x-1.5">
               <span>
-                Era {h.start}% em {formatShortDate(h.startDay)}
+                {t("Era {start}% em {startDay}", {
+                  start: h.start,
+                  startDay: formatShortDate(h.startDay),
+                })}
               </span>
               <span
                 className={cn("inline-flex items-center gap-1 font-medium", TONE_TEXT[trendTone])}
@@ -184,7 +192,7 @@ export function HistoryTotals({
             <Sparkline
               className="h-8"
               values={healthDays.map((d) => Math.round(d.avg))}
-              label="Saúde média por dia"
+              label={t("Saúde média por dia")}
             />
           </div>
         )}
@@ -198,9 +206,24 @@ export function HistoryTotals({
 type ChartMetric = "freed" | "actions" | "health";
 
 const METRICS: { value: ChartMetric; label: string }[] = [
-  { value: "freed", label: "Espaço liberado" },
-  { value: "actions", label: "Manutenções" },
-  { value: "health", label: "Saúde" },
+  {
+    value: "freed",
+    get label() {
+      return t("Espaço liberado");
+    },
+  },
+  {
+    value: "actions",
+    get label() {
+      return t("Manutenções");
+    },
+  },
+  {
+    value: "health",
+    get label() {
+      return t("Saúde");
+    },
+  },
 ];
 
 const metricValue = (week: WeekBucket, metric: ChartMetric) =>
@@ -210,30 +233,41 @@ function formatMetric(value: number | null, metric: ChartMetric) {
   if (value == null) return "—";
   if (metric === "freed") return value > 0 ? formatBytes(value) : "0";
   if (metric === "health") return `${value}%`;
-  return value.toLocaleString("pt-BR");
+  return value.toLocaleString(intlLocale());
 }
 
 /** Frase que o Narrador lê no lugar do gráfico. */
 function describeChart(weeks: WeekBucket[], metric: ChartMetric) {
   const label = METRICS.find((m) => m.value === metric)!.label;
   const values = weeks.map((w) => metricValue(w, metric));
-  const intro = `${label} por semana, nas últimas ${weeks.length} semanas.`;
+  const intro = t("{label} por semana, nas últimas {length} semanas.", {
+    label,
+    length: weeks.length,
+  });
   if (metric === "health") {
     const known = weeks.filter((w) => w.health != null);
-    if (!known.length) return `${intro} Sem leituras de saúde.`;
+    if (!known.length) return t("{intro} Sem leituras de saúde.", { intro });
     const first = known[0];
     const last = known[known.length - 1];
-    return `${intro} Semana de ${first.label}: ${first.health}%. Semana de ${last.label}: ${last.health}%.`;
+    return t("{intro} Semana de {label}: {health}%. Semana de {label2}: {health2}%.", {
+      intro,
+      label: first.label,
+      health: first.health,
+      label2: last.label,
+      health2: last.health,
+    });
   }
   const total = values.reduce<number>((sum, v) => sum + (v ?? 0), 0);
-  if (!total) return `${intro} Nada registrado.`;
+  if (!total) return t("{intro} Nada registrado.", { intro });
   const best = weeks.reduce((a, b) =>
     (metricValue(b, metric) ?? 0) > (metricValue(a, metric) ?? 0) ? b : a,
   );
-  return `${intro} Total: ${formatMetric(total, metric)}. Semana com mais: ${best.label}, ${formatMetric(
-    metricValue(best, metric),
-    metric,
-  )}.`;
+  return t("{intro} Total: {total}. Semana com mais: {label}, {metricValue}.", {
+    intro,
+    total: formatMetric(total, metric),
+    label: best.label,
+    metricValue: formatMetric(metricValue(best, metric), metric),
+  });
 }
 
 export function WeeklyChart({ weeks }: { weeks: WeekBucket[] }) {
@@ -252,9 +286,11 @@ export function WeeklyChart({ weeks }: { weeks: WeekBucket[] }) {
     <Panel className="@container" role="region" aria-labelledby={titleId}>
       <PanelHeader
         icon={BarChart3}
-        title="Semana a semana"
+        title={t("Semana a semana")}
         titleId={titleId}
-        description={`Últimas ${weeks.length} semanas (de segunda a domingo).`}
+        description={t("Últimas {length} semanas (de segunda a domingo).", {
+          length: weeks.length,
+        })}
         actions={
           // Botão de alternar: o nome fica fixo e o estado vem de aria-pressed.
           <Button
@@ -264,7 +300,7 @@ export function WeeklyChart({ weeks }: { weeks: WeekBucket[] }) {
             aria-pressed={asTable}
             onClick={() => setAsTable((v) => !v)}
           >
-            <Table2 /> Ver como tabela
+            <Table2 /> {t("Ver como tabela")}
           </Button>
         }
       />
@@ -274,7 +310,7 @@ export function WeeklyChart({ weeks }: { weeks: WeekBucket[] }) {
       ) : (
         <>
           <ChoiceChips
-            label="O que mostrar no gráfico"
+            label={t("O que mostrar no gráfico")}
             value={metric}
             options={METRICS}
             onChange={setMetric}
@@ -285,13 +321,13 @@ export function WeeklyChart({ weeks }: { weeks: WeekBucket[] }) {
               icon={BarChart3}
               title={
                 metric === "health"
-                  ? "Sem leituras de saúde nessas semanas"
-                  : "Nenhuma manutenção nessas semanas"
+                  ? t("Sem leituras de saúde nessas semanas")
+                  : t("Nenhuma manutenção nessas semanas")
               }
               description={
                 metric === "health"
-                  ? "A nota é registrada enquanto o WinCare fica aberto."
-                  : "Limpezas, reparos e remoções aparecem aqui por semana."
+                  ? t("A nota é registrada enquanto o WinCare fica aberto.")
+                  : t("Limpezas, reparos e remoções aparecem aqui por semana.")
               }
             />
           ) : (
@@ -334,7 +370,10 @@ export function WeeklyChart({ weeks }: { weeks: WeekBucket[] }) {
                               value === 0 && "opacity-100 bg-muted",
                             )}
                             style={{ height: value === 0 ? "2px" : `max(4px, ${pct}%)` }}
-                            title={`Semana de ${week.label}: ${formatMetric(value, metric)}`}
+                            title={t("Semana de {label}: {value}", {
+                              label: week.label,
+                              value: formatMetric(value, metric),
+                            })}
                           />
                         )}
                       </div>
@@ -345,7 +384,7 @@ export function WeeklyChart({ weeks }: { weeks: WeekBucket[] }) {
                           hideLabel && "invisible @2xl:visible",
                         )}
                       >
-                        {week.current ? "Esta" : dense ? week.shortLabel : week.label}
+                        {week.current ? t("Esta") : dense ? week.shortLabel : week.label}
                       </span>
                     </div>
                   );
@@ -353,11 +392,17 @@ export function WeeklyChart({ weeks }: { weeks: WeekBucket[] }) {
               </div>
               <figcaption className="mt-3 text-xs text-muted-foreground">
                 {metric === "freed" &&
-                  `Maior semana: ${formatMetric(max, metric)}. Inclui o tamanho estimado dos programas removidos.`}
+                  t("Maior semana: {max}. Inclui o tamanho estimado dos programas removidos.", {
+                    max: formatMetric(max, metric),
+                  })}
                 {metric === "actions" &&
-                  "Limpezas, programas removidos, reparos, verificações e otimizações concluídos."}
+                  t(
+                    "Limpezas, programas removidos, reparos, verificações e otimizações concluídos.",
+                  )}
                 {metric === "health" &&
-                  "Média das leituras da semana (0–100). Semanas tracejadas: o WinCare não ficou aberto."}
+                  t(
+                    "Média das leituras da semana (0–100). Semanas tracejadas: o WinCare não ficou aberto.",
+                  )}
               </figcaption>
             </figure>
           )}
@@ -371,20 +416,20 @@ function WeeklyTable({ weeks }: { weeks: WeekBucket[] }) {
   return (
     <div className="overflow-x-auto rounded-xl border border-border/60">
       <table className="w-full min-w-[28rem] text-sm">
-        <caption className="sr-only">Manutenção por semana</caption>
+        <caption className="sr-only">{t("Manutenção por semana")}</caption>
         <thead className="bg-muted/40 text-left text-xs text-muted-foreground">
           <tr>
             <th scope="col" className="px-3 py-2 font-medium">
-              Semana de
+              {t("Semana de")}
             </th>
             <th scope="col" className="px-3 py-2 text-right font-medium">
-              Espaço liberado
+              {t("Espaço liberado")}
             </th>
             <th scope="col" className="px-3 py-2 text-right font-medium">
-              Manutenções
+              {t("Manutenções")}
             </th>
             <th scope="col" className="px-3 py-2 text-right font-medium">
-              Saúde média
+              {t("Saúde média")}
             </th>
           </tr>
         </thead>
@@ -393,7 +438,9 @@ function WeeklyTable({ weeks }: { weeks: WeekBucket[] }) {
             <tr key={week.start}>
               <th scope="row" className="px-3 py-2 text-left font-normal">
                 {week.label}
-                {week.current && <span className="text-muted-foreground"> (esta semana)</span>}
+                {week.current && (
+                  <span className="text-muted-foreground"> {t("(esta semana)")}</span>
+                )}
               </th>
               <td className="px-3 py-2 text-right">{formatMetric(week.freedBytes, "freed")}</td>
               <td className="px-3 py-2 text-right">{formatMetric(week.actions, "actions")}</td>
@@ -452,24 +499,30 @@ export function HistoryTimeline({
     <Panel className="@container" role="region" aria-labelledby={titleId}>
       <PanelHeader
         icon={ListChecks}
-        title="Linha do tempo"
+        title={t("Linha do tempo")}
         titleId={titleId}
-        description={`${plural(events.length, "registro", "registros")} nos últimos ${days} dias, do mais recente para o mais antigo.`}
+        description={t("{plural} nos últimos {days} dias, do mais recente para o mais antigo.", {
+          plural: tn(events.length, "{n} registro", "{n} registros"),
+          days,
+        })}
       />
 
       <ChoiceChips
-        label="Filtrar a linha do tempo"
+        label={t("Filtrar a linha do tempo")}
         value={filter}
         onChange={(next) => {
           setFilter(next);
           setVisible(PAGE_SIZE);
         }}
         options={[
-          { value: "all", label: `Tudo (${counts.all})` },
-          { value: "cleanup", label: `Limpezas (${counts.cleanup})` },
-          { value: "uninstall", label: `Programas (${counts.uninstall})` },
-          { value: "repair", label: `Reparos (${counts.repair})` },
-          { value: "other", label: `Outros (${counts.other})` },
+          { value: "all", label: t("Tudo ({all})", { all: counts.all }) },
+          { value: "cleanup", label: t("Limpezas ({cleanup})", { cleanup: counts.cleanup }) },
+          {
+            value: "uninstall",
+            label: t("Programas ({uninstall})", { uninstall: counts.uninstall }),
+          },
+          { value: "repair", label: t("Reparos ({repair})", { repair: counts.repair }) },
+          { value: "other", label: t("Outros ({other})", { other: counts.other }) },
         ]}
       />
 
@@ -477,8 +530,8 @@ export function HistoryTimeline({
         <EmptyState
           size="sm"
           icon={ListChecks}
-          title="Nada deste tipo no período"
-          description="Escolha outro filtro ou um período maior."
+          title={t("Nada deste tipo no período")}
+          description={t("Escolha outro filtro ou um período maior.")}
         />
       ) : (
         <div className="space-y-4">
@@ -487,7 +540,7 @@ export function HistoryTimeline({
               <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase first-letter:uppercase">
                 {group.label}
               </h3>
-              <ListPanel label={`Registros de ${group.label.toLowerCase()}`}>
+              <ListPanel label={t("Registros de {label}", { label: group.label.toLowerCase() })}>
                 {group.events.map((event) => (
                   <TimelineRow key={event.id} event={event} />
                 ))}
@@ -502,7 +555,9 @@ export function HistoryTimeline({
                 size="sm"
                 onClick={() => setVisible((v) => v + PAGE_SIZE)}
               >
-                Mostrar mais ({plural(remaining, "restante", "restantes")})
+                {t("Mostrar mais ({plural})", {
+                  plural: tn(remaining, "{n} restante", "{n} restantes"),
+                })}
               </Button>
             </div>
           )}
@@ -531,8 +586,10 @@ function TimelineRow({ event }: { event: MaintenanceEvent }) {
         {/* div, não p: o selo (Badge) é um div. */}
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium">
           <span className="min-w-0 break-words">{event.title}</span>
-          {!event.ok && <StatusBadge tone="danger">Falhou</StatusBadge>}
-          {event.source === "scheduled" && <StatusBadge tone="primary">Agendada</StatusBadge>}
+          {!event.ok && <StatusBadge tone="danger">{t("Falhou")}</StatusBadge>}
+          {event.source === "scheduled" && (
+            <StatusBadge tone="primary">{t("Agendada")}</StatusBadge>
+          )}
         </div>
         <p className="mt-0.5 text-xs text-muted-foreground">
           <span className="sr-only">{KIND_META[event.kind].label}. </span>
@@ -543,15 +600,15 @@ function TimelineRow({ event }: { event: MaintenanceEvent }) {
         {freed && (
           <span
             className="font-semibold text-success"
-            title={event.estimated ? "Tamanho informado pelo programa (estimativa)" : undefined}
+            title={event.estimated ? t("Tamanho informado pelo programa (estimativa)") : undefined}
           >
             {freed}
-            {event.estimated && <span className="sr-only"> (estimativa)</span>}
+            {event.estimated && <span className="sr-only"> {t("(estimativa)")}</span>}
           </span>
         )}
         <span className="text-muted-foreground">
           {formatTime(event.ts)}
-          {duration && <> · levou {duration}</>}
+          {duration && <> {t("· levou {duration}", { duration })}</>}
         </span>
       </div>
     </li>
@@ -571,11 +628,13 @@ export function LifetimeLine({
 }) {
   return (
     <p className="text-sm text-muted-foreground">
-      Desde {formatShortDate(since, true)}:{" "}
+      {t("Desde {since}:", { since: formatShortDate(since, true) })}{" "}
       <span className="font-medium text-foreground">
-        {freedBytes > 0 ? `${formatBytes(freedBytes)} liberados` : "nenhum espaço liberado"}
+        {freedBytes > 0
+          ? t("{size} liberados", { size: formatBytes(freedBytes) })
+          : t("nenhum espaço liberado")}
       </span>{" "}
-      em {plural(count, "manutenção", "manutenções")}.
+      {t("em {count}.", { count: tn(count, "{n} manutenção", "{n} manutenções") })}
     </p>
   );
 }

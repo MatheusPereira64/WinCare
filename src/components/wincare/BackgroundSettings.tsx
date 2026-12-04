@@ -5,6 +5,7 @@ import {
   BellOff,
   BellRing,
   HardDrive,
+  HeartPulse,
   Loader2,
   CalendarDays,
   Minimize2,
@@ -34,46 +35,73 @@ import { SettingSwitch } from "./Preferences";
 import { ErrorState, LoadingState } from "./States";
 import { StatusBadge } from "./StatusBadge";
 
+import { intlLocale, t, tn } from "@/lib/i18n";
 /** O que cada alerta vigia (limites iguais aos de electron/alerts.cjs). */
 const ALERT_TEXT: Record<AlertType, { icon: typeof HardDrive; title: string; rule: string }> = {
-  disk: {
-    icon: HardDrive,
-    title: "Disco do sistema quase cheio",
-    rule: "Menos de 10 GB livres ou 95% usado.",
+  get diskHealth() {
+    return {
+      icon: HeartPulse,
+      title: t("Disco com problema"),
+      rule: t(
+        "O Windows marcou um disco como Atenção ou Risco de falha. Verificado a cada 30 min, sem pedir administrador.",
+      ),
+    };
   },
-  temperature: {
-    icon: Thermometer,
-    title: "Temperatura alta",
-    rule: "CPU ou GPU a 90 °C ou mais por alguns minutos (picos curtos não contam).",
+  get disk() {
+    return {
+      icon: HardDrive,
+      title: t("Disco do sistema quase cheio"),
+      rule: t("Menos de 10 GB livres ou 95% usado."),
+    };
   },
-  defender: {
-    icon: ShieldAlert,
-    title: "Antivírus desligado",
-    rule: "Proteção em tempo real do Defender desligada e nenhum outro antivírus ativo.",
+  get temperature() {
+    return {
+      icon: Thermometer,
+      title: t("Temperatura alta"),
+      rule: t("CPU ou GPU a 90 °C ou mais por alguns minutos (picos curtos não contam)."),
+    };
   },
-  windowsUpdate: {
-    icon: RefreshCw,
-    title: "Windows Update atrasado",
-    rule: "45 dias ou mais sem instalar atualizações.",
+  get defender() {
+    return {
+      icon: ShieldAlert,
+      title: t("Antivírus desligado"),
+      rule: t("Proteção em tempo real do Defender desligada e nenhum outro antivírus ativo."),
+    };
   },
-  diskGrowth: {
-    icon: HardDrive,
-    title: "Disco crescendo rápido",
-    rule: "Qualquer unidade ganhou 1 GB ou mais em até 30 minutos.",
+  get windowsUpdate() {
+    return {
+      icon: RefreshCw,
+      title: t("Windows Update atrasado"),
+      rule: t("45 dias ou mais sem instalar atualizações."),
+    };
   },
-  windowsUpdateBusy: {
-    icon: RefreshCw,
-    title: "Windows Update pesando o PC",
-    rule: "TiWorker (instalação de atualizações) acima de 15% do processador por uns 20 minutos.",
+  get diskGrowth() {
+    return {
+      icon: HardDrive,
+      title: t("Disco crescendo rápido"),
+      rule: t("Qualquer unidade ganhou 1 GB ou mais em até 30 minutos."),
+    };
   },
-  newProgram: {
-    icon: ShieldAlert,
-    title: "Programa novo instalado",
-    rule: "Um programa apareceu na lista de instalados desde a última verificação.",
+  get windowsUpdateBusy() {
+    return {
+      icon: RefreshCw,
+      title: t("Windows Update pesando o PC"),
+      rule: t(
+        "TiWorker (instalação de atualizações) acima de 15% do processador por uns 20 minutos.",
+      ),
+    };
+  },
+  get newProgram() {
+    return {
+      icon: ShieldAlert,
+      title: t("Programa novo instalado"),
+      rule: t("Um programa apareceu na lista de instalados desde a última verificação."),
+    };
   },
 };
 
 const ALERT_ORDER: AlertType[] = [
+  "diskHealth",
   "disk",
   "diskGrowth",
   "temperature",
@@ -84,31 +112,37 @@ const ALERT_ORDER: AlertType[] = [
 ];
 
 const time = (ts: number) =>
-  new Date(ts).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+  new Date(ts).toLocaleTimeString(intlLocale(), { hour: "2-digit", minute: "2-digit" });
 
 const dateTime = (ts: number) =>
-  new Date(ts).toLocaleString("pt-BR", { weekday: "short", hour: "2-digit", minute: "2-digit" });
+  new Date(ts).toLocaleString(intlLocale(), {
+    weekday: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 
 function statusBadge(state: BackgroundState) {
   const { monitor } = state;
-  if (!monitor.enabled) return <StatusBadge>Alertas desligados</StatusBadge>;
+  if (!monitor.enabled) return <StatusBadge>{t("Alertas desligados")}</StatusBadge>;
   if (monitor.snoozeUntil) {
     return (
       <StatusBadge tone="warning" dot>
-        Silenciado até {dateTime(monitor.snoozeUntil)}
+        {t("Silenciado até {dateTime}", { dateTime: dateTime(monitor.snoozeUntil) })}
       </StatusBadge>
     );
   }
   if (monitor.active.length) {
     return (
       <StatusBadge tone="warning" dot>
-        {monitor.active.length === 1 ? "1 alerta ativo" : `${monitor.active.length} alertas ativos`}
+        {monitor.active.length === 1
+          ? t("1 alerta ativo")
+          : t("{length} alertas ativos", { length: monitor.active.length })}
       </StatusBadge>
     );
   }
   return (
     <StatusBadge tone="success" dot>
-      Vigiando
+      {t("Vigiando")}
     </StatusBadge>
   );
 }
@@ -123,7 +157,7 @@ export function BackgroundSettings() {
       await resource.update(patch);
       if (success) toast.success(success);
     } catch (error) {
-      toast.error("Não foi possível salvar a opção.", {
+      toast.error(t("Não foi possível salvar a opção."), {
         description: error instanceof Error ? error.message : undefined,
       });
     }
@@ -137,11 +171,11 @@ export function BackgroundSettings() {
       const n = state.monitor.active.length;
       toast.success(
         n
-          ? `${n === 1 ? "1 problema" : `${n} problemas`} encontrado${n === 1 ? "" : "s"}`
-          : "Nenhum problema encontrado",
+          ? tn(n, "{n} problema encontrado", "{n} problemas encontrados")
+          : t("Nenhum problema encontrado"),
       );
     } catch (error) {
-      toast.error("Não foi possível verificar agora.", {
+      toast.error(t("Não foi possível verificar agora."), {
         description: error instanceof Error ? error.message : undefined,
       });
     } finally {
@@ -154,16 +188,17 @@ export function BackgroundSettings() {
     try {
       const out = await sendTestNotification();
       if (out.demo) {
-        toast.info("No app para Windows, a notificação aparece no canto da tela", {
-          description: "Aqui no navegador (demonstração) ela não é enviada.",
+        toast.info(t("No app para Windows, a notificação aparece no canto da tela"), {
+          description: t("Aqui no navegador (demonstração) ela não é enviada."),
         });
       } else if (out.ok) {
-        toast.success("Notificação de teste enviada", {
-          description:
+        toast.success(t("Notificação de teste enviada"), {
+          description: t(
             "Se não apareceu, confira se as notificações do WinCare estão ligadas em Configurações do Windows → Sistema → Notificações.",
+          ),
         });
       } else {
-        toast.error("Este Windows não aceitou a notificação.");
+        toast.error(t("Este Windows não aceitou a notificação."));
       }
     } finally {
       setBusy(null);
@@ -173,7 +208,7 @@ export function BackgroundSettings() {
   const snooze = async (hours: number) => {
     const state = await snoozeAlerts(hours);
     resource.setData(state);
-    toast.success(hours ? "Alertas silenciados por 24 horas" : "Alertas reativados");
+    toast.success(hours ? t("Alertas silenciados por 24 horas") : t("Alertas reativados"));
   };
 
   return (
@@ -181,17 +216,19 @@ export function BackgroundSettings() {
       <PanelHeader
         icon={BellRing}
         size="sm"
-        title="Bandeja e alertas"
+        title={t("Bandeja e alertas")}
         badges={resource.data && statusBadge(resource.data)}
-        description="O WinCare pode ficar no canto da barra de tarefas e avisar com uma notificação do Windows quando algo importante acontecer — uma vez por problema, sem repetir a cada minuto."
+        description={t(
+          "O WinCare pode ficar no canto da barra de tarefas e avisar com uma notificação do Windows quando algo importante acontecer — uma vez por problema, sem repetir a cada minuto.",
+        )}
       />
 
       {resource.status === "loading" || (!resource.data && resource.status !== "error") ? (
-        <LoadingState label="Lendo as opções de segundo plano…" variant="block" />
+        <LoadingState label={t("Lendo as opções de segundo plano…")} variant="block" />
       ) : resource.status === "error" || !resource.data ? (
         <ErrorState
           size="sm"
-          title="Não foi possível ler as opções de segundo plano"
+          title={t("Não foi possível ler as opções de segundo plano")}
           description={resource.error ?? undefined}
           onRetry={() => void resource.reload()}
         />
@@ -234,38 +271,48 @@ function BackgroundOptions({
     <>
       {demo && (
         <p className={cn("rounded-xl border p-3 text-xs", TONE_CALLOUT.neutral)}>
-          Demonstração: no navegador não há bandeja nem notificações do Windows. As opções abaixo
-          funcionam só nesta sessão; no app para Windows ficam salvas.
+          {t(
+            "Demonstração: no navegador não há bandeja nem notificações do Windows. As opções abaixo funcionam só nesta sessão; no app para Windows ficam salvas.",
+          )}
         </p>
       )}
 
       <div className="space-y-5">
         <SettingSwitch
           icon={Minimize2}
-          label="Manter na bandeja ao fechar a janela"
-          description="Fechar a janela deixa o WinCare no canto da barra de tarefas, vigiando os problemas abaixo. Para sair de vez, clique com o botão direito no ícone e escolha Sair."
+          label={t("Manter na bandeja ao fechar a janela")}
+          description={t(
+            "Fechar a janela deixa o WinCare no canto da barra de tarefas, vigiando os problemas abaixo. Para sair de vez, clique com o botão direito no ícone e escolha Sair.",
+          )}
           checked={state.closeToTray}
           onCheckedChange={(v) =>
-            void onApply({ closeToTray: v }, v ? "Ao fechar, o WinCare fica na bandeja" : undefined)
+            void onApply(
+              { closeToTray: v },
+              v ? t("Ao fechar, o WinCare fica na bandeja") : undefined,
+            )
           }
         />
         <SettingSwitch
           icon={CalendarDays}
-          label="Resumo semanal de saúde"
-          description="Toda segunda de manhã, uma notificação com o que foi feito na semana: espaço liberado, manutenções e a saúde média comparada com a semana anterior."
+          label={t("Resumo semanal de saúde")}
+          description={t(
+            "Toda segunda de manhã, uma notificação com o que foi feito na semana: espaço liberado, manutenções e a saúde média comparada com a semana anterior.",
+          )}
           checked={state.weeklyReport !== false}
           onCheckedChange={(v) => void onApply({ weeklyReport: v })}
         />
         <div className="space-y-2">
           <SettingSwitch
             icon={Power}
-            label="Abrir com o Windows, minimizado na bandeja"
-            description="Começa junto com o Windows sem abrir a janela (leve: só o ícone e os alertas). Aberto assim, fechar a janela também o mantém na bandeja."
+            label={t("Abrir com o Windows, minimizado na bandeja")}
+            description={t(
+              "Começa junto com o Windows sem abrir a janela (leve: só o ícone e os alertas). Aberto assim, fechar a janela também o mantém na bandeja.",
+            )}
             checked={state.openAtLogin.enabled}
             onCheckedChange={(v) =>
               void onApply(
                 { openAtLogin: v },
-                v ? "O WinCare vai abrir com o Windows, na bandeja" : undefined,
+                v ? t("O WinCare vai abrir com o Windows, na bandeja") : undefined,
               )
             }
           />
@@ -278,8 +325,9 @@ function BackgroundOptions({
             >
               <TriangleAlert aria-hidden className="size-4 shrink-0" />
               <span className="min-w-0 flex-1">
-                O Windows está bloqueando a abertura automática. Reative o WinCare em Aplicativos de
-                inicialização.
+                {t(
+                  "O Windows está bloqueando a abertura automática. Reative o WinCare em Aplicativos de inicialização.",
+                )}
               </span>
               <Button
                 type="button"
@@ -287,15 +335,17 @@ function BackgroundOptions({
                 variant="secondary"
                 onClick={() => void openWindowsTarget("start ms-settings:startupapps")}
               >
-                Abrir
+                {t("Abrir")}
               </Button>
             </div>
           )}
         </div>
         <SettingSwitch
           icon={monitor.enabled ? Bell : BellOff}
-          label="Avisar sobre problemas importantes"
-          description="Enquanto o WinCare estiver aberto ou na bandeja. Com a janela em foco não há notificação: o painel de recomendações já mostra."
+          label={t("Avisar sobre problemas importantes")}
+          description={t(
+            "Enquanto o WinCare estiver aberto ou na bandeja. Com a janela em foco não há notificação: o painel de recomendações já mostra.",
+          )}
           checked={monitor.enabled}
           onCheckedChange={(v) => void onApply({ monitorEnabled: v })}
         />
@@ -303,7 +353,7 @@ function BackgroundOptions({
 
       {monitor.enabled && (
         <fieldset className="space-y-2 pl-8">
-          <legend className="mb-2 text-sm font-medium">Avisar quando</legend>
+          <legend className="mb-2 text-sm font-medium">{t("Avisar quando")}</legend>
           <div className="grid gap-2 @2xl/main:grid-cols-2">
             {ALERT_ORDER.map((type) => {
               const info = ALERT_TEXT[type];
@@ -325,7 +375,7 @@ function BackgroundOptions({
                             active ? "text-warning" : "text-foreground/80",
                           )}
                         >
-                          {active ? "Agora: " : "Última leitura: "}
+                          {active ? t("Agora: ") : t("Última leitura: ")}
                           {check.summary}
                         </span>
                       )}
@@ -346,8 +396,8 @@ function BackgroundOptions({
           <p className="flex items-center gap-2 font-medium">
             <TriangleAlert aria-hidden className="size-4 shrink-0" />
             {monitor.active.length === 1
-              ? "1 problema precisa de atenção"
-              : `${monitor.active.length} problemas precisam de atenção`}
+              ? t("1 problema precisa de atenção")
+              : t("{length} problemas precisam de atenção", { length: monitor.active.length })}
           </p>
           <ul className="space-y-2">
             {monitor.active.map((alert) => (
@@ -360,7 +410,7 @@ function BackgroundOptions({
                   <span className="block text-xs text-muted-foreground">{alert.body}</span>
                 </span>
                 <Button asChild size="sm" variant="secondary">
-                  <Link to={alert.route as "/"}>Resolver</Link>
+                  <Link to={alert.route as "/"}>{t("Resolver")}</Link>
                 </Button>
               </li>
             ))}
@@ -371,10 +421,13 @@ function BackgroundOptions({
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-4">
         <p className="text-xs text-muted-foreground">
           {!monitor.enabled
-            ? "Nenhuma verificação em segundo plano."
+            ? t("Nenhuma verificação em segundo plano.")
             : monitor.lastCheckAt
-              ? `Última verificação às ${time(monitor.lastCheckAt)}. Disco a cada 5 min, temperatura a cada 3 min, antivírus a cada 30 min e Windows Update a cada 6 h.`
-              : "A primeira verificação roda alguns segundos depois de abrir o app."}
+              ? t(
+                  "Última verificação às {time}. Espaço em disco a cada 5 min, temperatura a cada 3 min, saúde dos discos e antivírus a cada 30 min e Windows Update a cada 6 h.",
+                  { time: time(monitor.lastCheckAt) },
+                )
+              : t("A primeira verificação roda alguns segundos depois de abrir o app.")}
         </p>
         <div className="flex flex-wrap gap-2">
           {monitor.enabled && (
@@ -386,7 +439,7 @@ function BackgroundOptions({
               onClick={() => void onCheckNow()}
             >
               {busy === "check" ? <Loader2 className="animate-spin" /> : <RefreshCw />}
-              {busy === "check" ? "Verificando…" : "Verificar agora"}
+              {busy === "check" ? t("Verificando…") : t("Verificar agora")}
             </Button>
           )}
           <Button
@@ -397,7 +450,7 @@ function BackgroundOptions({
             onClick={() => void onTest()}
           >
             {busy === "test" ? <Loader2 className="animate-spin" /> : <Send />}
-            Testar notificação
+            {t("Testar notificação")}
           </Button>
           {monitor.enabled && (
             <Button
@@ -407,15 +460,15 @@ function BackgroundOptions({
               onClick={() => void onSnooze(monitor.snoozeUntil ? 0 : 24)}
             >
               {monitor.snoozeUntil ? <Bell /> : <BellOff />}
-              {monitor.snoozeUntil ? "Reativar alertas" : "Silenciar por 24 h"}
+              {monitor.snoozeUntil ? t("Reativar alertas") : t("Silenciar por 24 h")}
             </Button>
           )}
         </div>
       </div>
       <p className="text-xs text-muted-foreground">
-        Se o Windows estiver em “Não perturbe”, os avisos vão direto para a central de notificações.
-        Lembretes: disco e antivírus depois de 1 dia, temperatura depois de 2 horas, Windows Update
-        depois de 7 dias — e nunca mais de um aviso a cada 10 minutos.
+        {t(
+          "Se o Windows estiver em “Não perturbe”, os avisos vão direto para a central de notificações. Lembretes: disco e antivírus depois de 1 dia, temperatura depois de 2 horas, Windows Update depois de 7 dias — e nunca mais de um aviso a cada 10 minutos.",
+        )}
       </p>
     </>
   );

@@ -12,6 +12,7 @@ import { TONE_TEXT, usageTone } from "@/lib/wincare/tone";
 import { Panel, PanelHeader } from "./Panel";
 import { StatusBadge } from "./StatusBadge";
 
+import { t } from "@/lib/i18n";
 function formatGbFromMb(mb: number) {
   if (mb >= 1024) return `${formatDecimal(mb / 1024)} GB`;
   return `${Math.round(mb)} MB`;
@@ -42,7 +43,7 @@ function simulateOptimize(usedPct: number, totalGb: number): Promise<MemoryOptim
           freeMb: totalMb - afterUsed,
           usagePct: Math.round((afterUsed / totalMb) * 100),
         },
-        message: `Liberou cerca de ${freedMb} MB de RAM.`,
+        message: t("Liberou cerca de {freedMb} MB de RAM.", { freedMb }),
       });
     }, 1100);
   });
@@ -64,9 +65,9 @@ export function MemoryOptimizerCard({ compact = false }: { compact?: boolean }) 
   const tone = TONE_TEXT[usageTone(usedPct)];
 
   const hint = useMemo(() => {
-    if (!native) return "Demonstração — no app desktop isso libera memória de verdade.";
-    if (!elevated) return "Como administrador, também limpa a lista de espera do Windows.";
-    return "Reduz a memória reservada pelos processos e a lista de espera. Não fecha programas.";
+    if (!native) return t("Demonstração — no app desktop isso libera memória de verdade.");
+    if (!elevated) return t("Como administrador, também limpa a lista de espera do Windows.");
+    return t("Reduz a memória reservada pelos processos e a lista de espera. Não fecha programas.");
   }, [elevated, native]);
 
   const run = async () => {
@@ -79,17 +80,17 @@ export function MemoryOptimizerCard({ compact = false }: { compact?: boolean }) 
         : await simulateOptimize(info.memoryUsage, info.memoryTotalGb || 16);
       setLast(result);
       if (result.ok) {
-        toast.success(result.message || "Memória otimizada.", {
+        toast.success(result.message || t("Memória otimizada."), {
           description:
             result.freedMb && result.freedMb > 0
-              ? `${formatGbFromMb(result.freedMb)} a menos em uso`
+              ? t("{freedMb} a menos em uso", { freedMb: formatGbFromMb(result.freedMb) })
               : undefined,
         });
       } else {
-        toast.error(result.message || "Não foi possível otimizar a memória.");
+        toast.error(result.message || t("Não foi possível otimizar a memória."));
       }
     } catch (error) {
-      toast.error("Não foi possível otimizar a memória.", {
+      toast.error(t("Não foi possível otimizar a memória."), {
         description: error instanceof Error ? error.message : undefined,
       });
     } finally {
@@ -102,12 +103,12 @@ export function MemoryOptimizerCard({ compact = false }: { compact?: boolean }) 
       <PanelHeader
         icon={MemoryStick}
         size="sm"
-        title="Otimizar memória"
+        title={t("Otimizar memória")}
         badges={
           native &&
           elevated && (
             <StatusBadge tone="success">
-              <Shield aria-hidden className="size-3" /> Administrador
+              <Shield aria-hidden className="size-3" /> {t("Administrador")}
             </StatusBadge>
           )
         }
@@ -121,7 +122,10 @@ export function MemoryOptimizerCard({ compact = false }: { compact?: boolean }) 
             <span className="text-lg text-muted-foreground">%</span>
           </p>
           <p className="text-xs text-muted-foreground">
-            {formatGb(usedGb)} de {info.memoryTotalGb || "—"} GB em uso
+            {t("{used} de {total} GB em uso", {
+              used: formatGb(usedGb),
+              total: info.memoryTotalGb || "—",
+            })}
           </p>
         </div>
         <Button
@@ -131,7 +135,7 @@ export function MemoryOptimizerCard({ compact = false }: { compact?: boolean }) 
           onClick={() => void run()}
         >
           {busy ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />}
-          {busy ? "Otimizando…" : "Otimizar agora"}
+          {busy ? t("Otimizando…") : t("Otimizar agora")}
         </Button>
       </div>
 
@@ -139,10 +143,12 @@ export function MemoryOptimizerCard({ compact = false }: { compact?: boolean }) 
         <p className="text-xs text-muted-foreground">
           {last.freedMb && last.freedMb > 0 ? (
             <>
-              Liberou{" "}
+              {t("Liberou")}{" "}
               <span className="font-medium text-foreground">{formatGbFromMb(last.freedMb)}</span>
-              {typeof last.trimmed === "number" ? ` · ${last.trimmed} processos` : null}
-              {last.standbyPurged ? " · lista de espera limpa" : null}
+              {typeof last.trimmed === "number"
+                ? t(" · {trimmed} processos", { trimmed: last.trimmed })
+                : null}
+              {last.standbyPurged ? t(" · lista de espera limpa") : null}
             </>
           ) : (
             last.message

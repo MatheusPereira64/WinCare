@@ -18,6 +18,7 @@ import { getNative, isNative } from "@/lib/wincare/bridge";
 import { NAV_GROUPS, pageShortcutLabel, type NavItem } from "@/lib/wincare/navigation";
 import appLogo from "@/assets/wincare-icon.png";
 
+import { t } from "@/lib/i18n";
 export function AppSidebar() {
   const { state, setOpenMobile, isMobile, openOverlay, setOpenOverlay } = useSidebar();
   const collapsed = state === "collapsed";
@@ -29,7 +30,7 @@ export function AppSidebar() {
   }, []);
 
   return (
-    <Sidebar collapsible="icon" role="navigation" aria-label="Navegação principal">
+    <Sidebar collapsible="icon" role="navigation" aria-label={t("Navegação principal")}>
       {/* Recolhida em janela baixa (1024×640 a 125%), os 14 ícones cabem sem rolar. */}
       <SidebarContent className="pt-4 short:pt-2.5 short:group-data-[collapsible=icon]:gap-1">
         <div
@@ -51,7 +52,7 @@ export function AppSidebar() {
           {!collapsed && (
             <div className="leading-tight">
               <p className="text-sm font-semibold tracking-tight">WinCare</p>
-              <p className="text-[11px] text-muted-foreground">Central de manutenção</p>
+              <p className="text-[11px] text-muted-foreground">{t("Central de manutenção")}</p>
             </div>
           )}
         </div>
@@ -76,10 +77,12 @@ export function AppSidebar() {
         <SidebarFooter className="px-3 pb-3 short:hidden">
           <div className="rounded-xl border border-sidebar-border bg-sidebar-accent/40 px-3 py-2">
             <p className="text-[11px] font-medium text-sidebar-foreground/80">
-              {isNative() ? `WinCare ${version ? `v${version}` : ""}` : "Modo demonstração"}
+              {isNative() ? `WinCare ${version ? `v${version}` : ""}` : t("Modo demonstração")}
             </p>
             <p className="text-[10px] text-muted-foreground">
-              {isNative() ? "Executa comandos reais do Windows" : "Saídas simuladas no navegador"}
+              {isNative()
+                ? t("Executa comandos reais do Windows")
+                : t("Saídas simuladas no navegador")}
             </p>
           </div>
         </SidebarFooter>

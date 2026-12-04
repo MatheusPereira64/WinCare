@@ -11,6 +11,7 @@ import { Panel, PanelHeader } from "./Panel";
 import { EmptyState } from "./States";
 import { StatusBadge } from "./StatusBadge";
 
+import { t, intlLocale } from "@/lib/i18n";
 const ICONS: Record<ProfileId, typeof Gamepad2> = {
   balanced: Scale,
   gaming: Gamepad2,
@@ -23,7 +24,7 @@ function durationLabel(ms: number) {
   if (!Number.isFinite(min)) return "—";
   if (min < 60) return `${min} min`;
   const h = Math.floor(min / 60);
-  return `${h} h ${min % 60} min`;
+  return t("{h} h {min} min", { h, min: min % 60 });
 }
 
 export function SystemProfilesCard() {
@@ -64,18 +65,20 @@ export function SystemProfilesCard() {
       if (native?.powerPlan) {
         const out = await native.powerPlan({ action: "set", profile: id });
         if (!out.ok) {
-          toast.error("Não foi possível mudar o plano de energia.", { description: out.reason });
+          toast.error(t("Não foi possível mudar o plano de energia."), { description: out.reason });
           return;
         }
-        toast.success(`${PROFILE_META[id].title} ativado`, {
-          description: out.active ? `Windows: ${out.active.name}` : PROFILE_META[id].planHint,
+        toast.success(t("{title} ativado", { title: PROFILE_META[id].title }), {
+          description: out.active
+            ? t("Windows: {name}", { name: out.active.name })
+            : PROFILE_META[id].planHint,
         });
       } else {
-        toast.success(`${PROFILE_META[id].title} ativado (demonstração)`);
+        toast.success(t("{title} ativado (demonstração)", { title: PROFILE_META[id].title }));
       }
       intelActions.setProfile(id);
     } catch (err) {
-      toast.error("Não foi possível aplicar o perfil.", {
+      toast.error(t("Não foi possível aplicar o perfil."), {
         description: err instanceof Error ? err.message : undefined,
       });
     } finally {
@@ -88,8 +91,10 @@ export function SystemProfilesCard() {
     <Panel className="@container">
       <PanelHeader
         icon={Gauge}
-        title="Perfis"
-        description="Ajusta o plano de energia do Windows para jogos, trabalho ou bateria — sem mexer em serviços escondidos."
+        title={t("Perfis")}
+        description={t(
+          "Ajusta o plano de energia do Windows para jogos, trabalho ou bateria — sem mexer em serviços escondidos.",
+        )}
       />
       <div className="grid gap-3 @lg:grid-cols-2">
         {(Object.keys(PROFILE_META) as ProfileId[]).map((id) => {
@@ -117,7 +122,7 @@ export function SystemProfilesCard() {
                 <span id={`${baseId}-${id}-title`} className="min-w-0 font-medium">
                   {meta.title}
                 </span>
-                {active && <span className="ml-auto text-[10px] font-semibold">Ativo</span>}
+                {active && <span className="ml-auto text-[10px] font-semibold">{t("Ativo")}</span>}
               </span>
               <span id={`${baseId}-${id}-detail`} className="flex flex-col gap-1">
                 <span className="text-xs font-normal leading-relaxed">{meta.detail}</span>
@@ -137,22 +142,24 @@ export function SystemProfilesCard() {
           }}
         >
           <p id={questionId} className="min-w-0 flex-1 text-sm text-muted-foreground">
-            Ativar{" "}
-            <span className="font-medium text-foreground">{PROFILE_META[pending].title}</span>? O
-            Windows muda o plano para {PROFILE_META[pending].planHint}.
-            {!isNative() ? " No navegador só fica registrado localmente." : ""}
+            {t("Ativar")}{" "}
+            <span className="font-medium text-foreground">{PROFILE_META[pending].title}</span>
+            {t("? O Windows muda o plano para {planHint}.", {
+              planHint: PROFILE_META[pending].planHint,
+            })}
+            {!isNative() ? t(" No navegador só fica registrado localmente.") : ""}
           </p>
           <Button type="button" size="sm" variant="outline" onClick={cancel}>
-            Cancelar
+            {t("Cancelar")}
           </Button>
           <Button ref={confirmRef} type="button" size="sm" onClick={() => void apply(pending)}>
-            Ativar
+            {t("Ativar")}
           </Button>
         </div>
       )}
       {busy && (
         <p role="status" className="flex items-center gap-2 text-xs text-muted-foreground">
-          <Loader2 className="size-3.5 animate-spin" /> Aplicando plano de energia…
+          <Loader2 className="size-3.5 animate-spin" /> {t("Aplicando plano de energia…")}
         </p>
       )}
     </Panel>
@@ -173,18 +180,23 @@ export function GamingSessionCard() {
     <Panel>
       <PanelHeader
         icon={Gamepad2}
-        title="Sessões de jogo"
-        description="Quando um jogo conhecido (ou uso alto de GPU) aparece, o WinCare registra CPU, memória e GPU."
+        title={t("Sessões de jogo")}
+        description={t(
+          "Quando um jogo conhecido (ou uso alto de GPU) aparece, o WinCare registra CPU, memória e GPU.",
+        )}
       />
 
       {active && (
         <div className="rounded-xl border border-primary/30 bg-primary/10 p-4">
           <StatusBadge tone="primary" dot>
-            Em andamento
+            {t("Em andamento")}
           </StatusBadge>
           <p className="mt-1 font-semibold">{active.game}</p>
           <p className="mt-1 text-sm text-muted-foreground">
-            CPU {Math.round(active.avgCpu)}% · memória {Math.round(active.avgRam)}%
+            {t("CPU {avgCpu}% · memória {avgRam}%", {
+              avgCpu: Math.round(active.avgCpu),
+              avgRam: Math.round(active.avgRam),
+            })}
             {typeof active.avgGpu === "number" ? ` · GPU ${Math.round(active.avgGpu)}%` : ""} ·{" "}
             {durationLabel(Date.now() - active.startedAt)}
           </p>
@@ -195,8 +207,8 @@ export function GamingSessionCard() {
         <EmptyState
           size="sm"
           icon={Gamepad2}
-          title="Nenhuma sessão ainda"
-          description="Deixe o WinCare aberto enquanto joga para registrar a sessão."
+          title={t("Nenhuma sessão ainda")}
+          description={t("Deixe o WinCare aberto enquanto joga para registrar a sessão.")}
         />
       )}
 
@@ -206,14 +218,17 @@ export function GamingSessionCard() {
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <p className="font-medium">{s.game}</p>
               <p className="text-xs text-muted-foreground">
-                {new Date(s.startedAt).toLocaleString("pt-BR")} ·{" "}
+                {new Date(s.startedAt).toLocaleString(intlLocale())} ·{" "}
                 {durationLabel((s.endedAt || Date.now()) - s.startedAt)}
               </p>
             </div>
             <p className="mt-1 text-xs text-muted-foreground">
-              Média: CPU {Math.round(s.avgCpu)}% · memória {Math.round(s.avgRam)}%
-              {typeof s.avgGpu === "number" ? ` · GPU ${Math.round(s.avgGpu)}%` : ""} · pico CPU{" "}
-              {Math.round(s.maxCpu)}%
+              {t("Média: CPU {avgCpu}% · memória {avgRam}%", {
+                avgCpu: Math.round(s.avgCpu),
+                avgRam: Math.round(s.avgRam),
+              })}
+              {typeof s.avgGpu === "number" ? ` · GPU ${Math.round(s.avgGpu)}%` : ""}{" "}
+              {t("· pico CPU {maxCpu}%", { maxCpu: Math.round(s.maxCpu) })}
             </p>
             <p className="mt-1 text-xs text-foreground/80">{sessionNote(s)}</p>
           </li>

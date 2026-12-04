@@ -4,6 +4,7 @@ import { loadMaintenanceHistory, onMaintenanceHistoryChanged } from "./bridge";
 import type { MaintenanceHistory } from "./types";
 import { useResource } from "./useResource";
 
+import { t } from "@/lib/i18n";
 export interface LoadedHistory extends MaintenanceHistory {
   /** Quando foi lido: base de "hoje", "últimos 7 dias" etc. */
   loadedAt: number;
@@ -23,7 +24,7 @@ async function load(): Promise<LoadedHistory> {
  */
 export function useMaintenanceHistory() {
   const resource = useResource(load, {
-    errorMessage: "Não foi possível ler o histórico de manutenção.",
+    errorMessage: t("Não foi possível ler o histórico de manutenção."),
   });
   const { reload } = resource;
 

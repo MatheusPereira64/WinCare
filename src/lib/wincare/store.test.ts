@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { RunRecord } from "./types";
 
@@ -29,6 +29,12 @@ const run = (i: number, overrides: Partial<RunRecord> = {}): RunRecord => ({
 
 beforeEach(() => {
   document.documentElement.classList.remove("light");
+});
+
+// Gravação adiada de um teste (setTimeout 0) não pode cair no localStorage do próximo.
+afterEach(async () => {
+  await flush();
+  localStorage.clear();
 });
 
 describe("hydrateStore", () => {

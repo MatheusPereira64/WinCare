@@ -26,8 +26,9 @@ import { ChoiceChips } from "./ChoiceChips";
 import { ExportButtons } from "./ExportButtons";
 import { EmptyState, ErrorState } from "./States";
 
+import { t, intlLocale } from "@/lib/i18n";
 const dateLabel = (ms: number) =>
-  new Date(ms).toLocaleDateString("pt-BR", {
+  new Date(ms).toLocaleDateString(intlLocale(), {
     day: "2-digit",
     month: "short",
     hour: "2-digit",
@@ -72,7 +73,7 @@ export function SnapshotCompare({ version, hasScan }: { version: number; hasScan
     try {
       const out = await compareSnapshots(before, after);
       if (!out.ok) {
-        setError(out.reason || "Não foi possível comparar.");
+        setError(out.reason || t("Não foi possível comparar."));
         setResult(null);
       } else {
         setError(null);
@@ -92,9 +93,11 @@ export function SnapshotCompare({ version, hasScan }: { version: number; hasScan
     try {
       const out = await saveSnapshot();
       if (out.ok) {
-        toast.success("Análise salva.", { description: "Compare com ela daqui a alguns dias." });
+        toast.success(t("Análise salva."), {
+          description: t("Compare com ela daqui a alguns dias."),
+        });
         await load();
-      } else toast.error("Não foi possível salvar.", { description: out.reason });
+      } else toast.error(t("Não foi possível salvar."), { description: out.reason });
     } finally {
       setSaving(false);
     }
@@ -107,7 +110,7 @@ export function SnapshotCompare({ version, hasScan }: { version: number; hasScan
 
   const options = items.map((s) => ({ value: s.id, label: dateLabel(s.createdAt) }));
   const afterOptions = [
-    ...(hasScan ? [{ value: "current", label: "Análise atual" }] : []),
+    ...(hasScan ? [{ value: "current", label: t("Análise atual") }] : []),
     ...options,
   ];
 
@@ -120,40 +123,41 @@ export function SnapshotCompare({ version, hasScan }: { version: number; hasScan
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="max-w-xl text-sm text-muted-foreground">
-          Salve a análise atual e, depois de alguns dias, compare: dá para ver para onde foram os
-          gigabytes que sumiram.
+          {t(
+            "Salve a análise atual e, depois de alguns dias, compare: dá para ver para onde foram os gigabytes que sumiram.",
+          )}
         </p>
         <Button type="button" onClick={() => void save()} disabled={!hasScan || saving}>
-          {saving ? <Loader2 className="animate-spin" /> : <Save />} Salvar análise atual
+          {saving ? <Loader2 className="animate-spin" /> : <Save />} {t("Salvar análise atual")}
         </Button>
       </div>
 
       {items.length === 0 ? (
         <EmptyState
           icon={GitCompareArrows}
-          title="Nenhuma análise salva ainda"
+          title={t("Nenhuma análise salva ainda")}
           description={
             hasScan
-              ? "Salve esta análise. Na próxima, você compara as duas."
-              : "Analise uma unidade ou pasta e salve o resultado para comparar depois."
+              ? t("Salve esta análise. Na próxima, você compara as duas.")
+              : t("Analise uma unidade ou pasta e salve o resultado para comparar depois.")
           }
         />
       ) : (
         <>
           <div className="grid gap-3 @3xl/main:grid-cols-2">
             <div className="space-y-1.5">
-              <p className="text-xs font-medium text-muted-foreground">Antes</p>
+              <p className="text-xs font-medium text-muted-foreground">{t("Antes")}</p>
               <ChoiceChips
-                label="Análise de antes"
+                label={t("Análise de antes")}
                 value={before}
                 options={options}
                 onChange={setBefore}
               />
             </div>
             <div className="space-y-1.5">
-              <p className="text-xs font-medium text-muted-foreground">Depois</p>
+              <p className="text-xs font-medium text-muted-foreground">{t("Depois")}</p>
               <ChoiceChips
-                label="Análise de depois"
+                label={t("Análise de depois")}
                 value={after}
                 options={afterOptions}
                 onChange={setAfter}
@@ -162,7 +166,9 @@ export function SnapshotCompare({ version, hasScan }: { version: number; hasScan
           </div>
 
           {before === after && (
-            <p className="text-sm text-muted-foreground">Escolha duas análises diferentes.</p>
+            <p className="text-sm text-muted-foreground">
+              {t("Escolha duas análises diferentes.")}
+            </p>
           )}
           {error && <ErrorState size="sm" description={error} onRetry={() => void compare()} />}
 
@@ -170,37 +176,44 @@ export function SnapshotCompare({ version, hasScan }: { version: number; hasScan
             <div className={cn("space-y-5 transition-opacity", busy && "opacity-60")}>
               {!result.sameRoot && (
                 <p className="rounded-xl border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-warning">
-                  As duas análises são de lugares diferentes ({result.before.label} e{" "}
-                  {result.after.label}). A comparação só faz sentido para pastas em comum.
+                  {t(
+                    "As duas análises são de lugares diferentes ({label} e {label2}). A comparação só faz sentido para pastas em comum.",
+                    { label: result.before.label, label2: result.after.label },
+                  )}
                 </p>
               )}
               <div className="grid gap-3 @2xl/main:grid-cols-3">
                 <SummaryTile
-                  label="Antes"
+                  label={t("Antes")}
                   value={formatBytes(result.before.totalBytes)}
                   hint={dateLabel(result.before.createdAt)}
                 />
                 <SummaryTile
-                  label="Depois"
+                  label={t("Depois")}
                   value={formatBytes(result.after.totalBytes)}
                   hint={
                     result.after.id === "current"
-                      ? "Análise atual"
+                      ? t("Análise atual")
                       : dateLabel(result.after.createdAt)
                   }
                 />
                 <SummaryTile
-                  label="Diferença"
+                  label={t("Diferença")}
                   value={signed(result.deltaBytes)}
-                  hint={result.deltaBytes >= 0 ? "a mais ocupado" : "liberado"}
+                  hint={result.deltaBytes >= 0 ? t("a mais ocupado") : "liberado"}
                   tone={result.deltaBytes > 0 ? "warning" : "success"}
                 />
               </div>
 
               <div className="grid gap-4 @4xl/main:grid-cols-2">
-                <DeltaList title="O que cresceu" rows={result.grew} max={maxDelta} tone="warning" />
                 <DeltaList
-                  title="O que diminuiu"
+                  title={t("O que cresceu")}
+                  rows={result.grew}
+                  max={maxDelta}
+                  tone="warning"
+                />
+                <DeltaList
+                  title={t("O que diminuiu")}
                   rows={result.shrank}
                   max={maxDelta}
                   tone="success"
@@ -209,21 +222,27 @@ export function SnapshotCompare({ version, hasScan }: { version: number; hasScan
 
               <ExportButtons
                 build={() => ({
-                  title: `Comparação de análises — ${dateLabel(result.before.createdAt)} × ${result.after.id === "current" ? "atual" : dateLabel(result.after.createdAt)}`,
+                  title: t("Comparação de análises — {dateLabel} × {v}", {
+                    dateLabel: dateLabel(result.before.createdAt),
+                    v:
+                      result.after.id === "current"
+                        ? t("atual")
+                        : dateLabel(result.after.createdAt),
+                  }),
                   fileName: "WinCare-comparacao-disco",
                   columns: [
-                    { key: "path", label: "Pasta" },
-                    { key: "before", label: "Antes", type: "bytes" },
-                    { key: "after", label: "Depois", type: "bytes" },
-                    { key: "delta", label: "Diferença", type: "bytes" },
-                    { key: "trend", label: "Mudança" },
+                    { key: "path", label: t("Pasta") },
+                    { key: "before", label: t("Antes"), type: "bytes" },
+                    { key: "after", label: t("Depois"), type: "bytes" },
+                    { key: "delta", label: t("Diferença"), type: "bytes" },
+                    { key: "trend", label: t("Mudança") },
                   ],
                   rows: [...result.grew, ...result.shrank].map((r) => ({
                     path: r.path,
                     before: r.before,
                     after: r.after,
                     delta: Math.abs(r.delta),
-                    trend: r.delta > 0 ? "Cresceu" : "Diminuiu",
+                    trend: r.delta > 0 ? t("Cresceu") : t("Diminuiu"),
                   })),
                 })}
               />
@@ -232,7 +251,7 @@ export function SnapshotCompare({ version, hasScan }: { version: number; hasScan
 
           <details className="rounded-xl border border-border/60 bg-card/40 px-4 py-2">
             <summary className="cursor-pointer text-sm font-medium">
-              Análises salvas ({items.length})
+              {t("Análises salvas ({length})", { length: items.length })}
             </summary>
             <ul className="mt-2 divide-y divide-border/50">
               {items.map((s) => (
@@ -250,7 +269,9 @@ export function SnapshotCompare({ version, hasScan }: { version: number; hasScan
                     size="icon"
                     variant="ghost"
                     className="size-8 rounded-full"
-                    aria-label={`Apagar análise de ${dateLabel(s.createdAt)}`}
+                    aria-label={t("Apagar análise de {dateLabel}", {
+                      dateLabel: dateLabel(s.createdAt),
+                    })}
                     onClick={() => void remove(s.id)}
                   >
                     <Trash2 />
@@ -315,7 +336,7 @@ function DeltaList({
         {title}
       </h3>
       {rows.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Nenhuma pasta mudou mais de 50 MB.</p>
+        <p className="text-sm text-muted-foreground">{t("Nenhuma pasta mudou mais de 50 MB.")}</p>
       ) : (
         <ul className="space-y-2.5">
           {rows.map((row) => (

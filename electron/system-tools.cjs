@@ -17,6 +17,7 @@ const path = require("path");
 const logger = require("./logger.cjs");
 const { psFileJson } = require("./powershell.cjs");
 
+const { intlLocale, t } = require("./i18n.cjs");
 /* ------------------------------ Processos ------------------------------ */
 
 /** Encerrar qualquer um destes derruba o Windows ou a sessão. */
@@ -129,10 +130,13 @@ function endProcess({ pid } = {}) {
   const id = Number(pid);
   const name = listedPids.get(id);
   if (!Number.isInteger(id) || !name) {
-    return { ok: false, reason: "Processo não está mais na lista. Atualize e tente de novo." };
+    return { ok: false, reason: t("Processo não está mais na lista. Atualize e tente de novo.") };
   }
   if (isProtectedProcess(name) || id === process.pid || id === process.ppid) {
-    return { ok: false, reason: `${name} é um processo do Windows e não pode ser encerrado aqui.` };
+    return {
+      ok: false,
+      reason: t("{name} é um processo do Windows e não pode ser encerrado aqui.", { name }),
+    };
   }
   try {
     process.kill(id);
@@ -146,10 +150,13 @@ function endProcess({ pid } = {}) {
       name,
       reason:
         code === "EPERM"
-          ? `${name} roda como administrador. Reabra o WinCare como administrador para encerrá-lo.`
+          ? t(
+              "{name} roda como administrador. Reabra o WinCare como administrador para encerrá-lo.",
+              { name },
+            )
           : code === "ESRCH"
-            ? `${name} já tinha sido fechado.`
-            : "Não foi possível encerrar o processo.",
+            ? t("{name} já tinha sido fechado.", { name })
+            : t("Não foi possível encerrar o processo."),
     };
   }
 }
@@ -193,15 +200,21 @@ const asList = (v) => (Array.isArray(v) ? v : v ? [v] : []);
 
 /** Firewall do Windows usa nomes em inglês; mostramos os da tela de Segurança. */
 const FIREWALL_NAMES = {
-  Domain: "Rede de domínio",
-  Private: "Rede privada",
-  Public: "Rede pública",
+  get Domain() {
+    return t("Rede de domínio");
+  },
+  get Private() {
+    return t("Rede privada");
+  },
+  get Public() {
+    return t("Rede pública");
+  },
 };
 
 async function securityStatus() {
-  if (process.platform !== "win32") return { ok: false, reason: "Disponível só no Windows." };
+  if (process.platform !== "win32") return { ok: false, reason: t("Disponível só no Windows.") };
   const raw = await psFileJson(SECURITY_SCRIPT, 45000);
-  if (!raw || typeof raw !== "object") return { ok: false, reason: "O Windows não respondeu." };
+  if (!raw || typeof raw !== "object") return { ok: false, reason: t("O Windows não respondeu.") };
   const thirdParty = asList(raw.antivirus).filter((a) => a?.name && !/defender/i.test(a.name));
   return {
     ok: true,
@@ -220,7 +233,7 @@ async function securityStatus() {
       : null,
     firewall: asList(raw.firewall).map((f) => ({
       id: String(f.name || "").toLowerCase(),
-      name: FIREWALL_NAMES[f.name] || String(f.name || "Perfil"),
+      name: FIREWALL_NAMES[f.name] || String(f.name || t("Perfil")),
       enabled: !!f.enabled,
     })),
     otherAntivirus: thirdParty.map((a) => ({ name: String(a.name), enabled: !!a.on })),
@@ -235,21 +248,49 @@ const BROAD_HOSTS = new Set(["<all_urls>", "*://*/*", "http://*/*", "https://*/*
 
 /** Permissões que dão acesso a dados pessoais ou ao tráfego do navegador. */
 const SENSITIVE = Object.freeze({
-  tabs: "ver as abas e endereços abertos",
-  history: "ler o histórico",
-  cookies: "ler e alterar cookies (sessões logadas)",
-  webRequest: "ver o tráfego das páginas",
-  webRequestBlocking: "alterar o tráfego das páginas",
-  clipboardRead: "ler a área de transferência",
-  nativeMessaging: "conversar com programas do PC",
-  debugger: "controlar páginas como depurador",
+  get tabs() {
+    return t("ver as abas e endereços abertos");
+  },
+  get history() {
+    return t("ler o histórico");
+  },
+  get cookies() {
+    return t("ler e alterar cookies (sessões logadas)");
+  },
+  get webRequest() {
+    return t("ver o tráfego das páginas");
+  },
+  get webRequestBlocking() {
+    return t("alterar o tráfego das páginas");
+  },
+  get clipboardRead() {
+    return t("ler a área de transferência");
+  },
+  get nativeMessaging() {
+    return t("conversar com programas do PC");
+  },
+  get debugger() {
+    return t("controlar páginas como depurador");
+  },
   proxy: "mudar o proxy",
-  management: "gerenciar outras extensões",
-  downloads: "gerenciar downloads",
-  privacy: "mudar configurações de privacidade",
-  browsingData: "apagar dados de navegação",
-  geolocation: "saber a localização",
-  scripting: "injetar código nas páginas",
+  get management() {
+    return t("gerenciar outras extensões");
+  },
+  get downloads() {
+    return t("gerenciar downloads");
+  },
+  get privacy() {
+    return t("mudar configurações de privacidade");
+  },
+  get browsingData() {
+    return t("apagar dados de navegação");
+  },
+  get geolocation() {
+    return t("saber a localização");
+  },
+  get scripting() {
+    return t("injetar código nas páginas");
+  },
 });
 
 /** Avalia o que a extensão pode fazer. Pura (testada). */
@@ -258,7 +299,7 @@ function assessExtension({ permissions = [], hosts = [], contentMatches = [] }) 
   const allSites = all.some((p) => BROAD_HOSTS.has(p));
   const sensitive = [...new Set(permissions.map(String))].filter((p) => SENSITIVE[p]);
   const reasons = [];
-  if (allSites) reasons.push("ler e alterar dados em todos os sites");
+  if (allSites) reasons.push(t("ler e alterar dados em todos os sites"));
   for (const p of sensitive) reasons.push(SENSITIVE[p]);
   const level =
     allSites && sensitive.length ? "high" : allSites || sensitive.length >= 2 ? "medium" : "low";
@@ -352,7 +393,7 @@ function chromiumExtensions(browser) {
       out.push({
         id: `${browser.id}:${profile}:${extId}`,
         browser: browser.name,
-        profile: profile === "." ? "Padrão" : profile === "Default" ? "Padrão" : profile,
+        profile: profile === "." ? t("Padrão") : profile === t("Default") ? t("Padrão") : profile,
         name: localizedName(dir, manifest) || extId,
         version: String(manifest.version || version),
         enabled: disabled === null ? null : !disabled,
@@ -400,7 +441,9 @@ function firefoxExtensions() {
 function browserExtensions() {
   const items = [...CHROMIUM_BROWSERS.flatMap(chromiumExtensions), ...firefoxExtensions()];
   const order = { high: 0, medium: 1, low: 2 };
-  items.sort((a, b) => order[a.level] - order[b.level] || a.name.localeCompare(b.name, "pt-BR"));
+  items.sort(
+    (a, b) => order[a.level] - order[b.level] || a.name.localeCompare(b.name, intlLocale()),
+  );
   return { ok: true, items };
 }
 
@@ -556,8 +599,8 @@ function speedTest() {
       ok: false,
       reason:
         error instanceof Error && /fetch failed/i.test(error.message)
-          ? "Sem conexão com a internet."
-          : "O teste de velocidade falhou.",
+          ? t("Sem conexão com a internet.")
+          : t("O teste de velocidade falhou."),
     }))
     .finally(() => {
       speedRunning = null;
@@ -635,7 +678,7 @@ function cpuBreakdown() {
 function cpuIdentity() {
   const cpus = os.cpus();
   return {
-    model: String(cpus[0]?.model || "Processador")
+    model: String(cpus[0]?.model || t("Processador"))
       .replace(/\s+/g, " ")
       .trim(),
     cores: cpus.length,

@@ -8,7 +8,7 @@ import {
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
-import { useEffect, useRef, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, type ReactNode } from "react";
 import { Loader2, Moon, SearchX, Shield, ShieldCheck, Sun } from "lucide-react";
 import { toast } from "sonner";
 
@@ -35,20 +35,25 @@ import { StatusBadge } from "@/components/wincare/StatusBadge";
 import { ZoomController, ZoomIndicator } from "@/components/wincare/ZoomController";
 import { FirstRunWizard } from "@/components/wincare/FirstRunWizard";
 import { TrayBridge } from "@/components/wincare/TrayBridge";
+import { ProgramUpdateWatcher } from "@/components/wincare/ProgramUpdateWatcher";
 import { KeyboardShortcuts, ShortcutsButton } from "@/components/wincare/KeyboardShortcuts";
-import { PAGE_TITLES } from "@/lib/wincare/navigation";
+import { pageTitle as pageTitleFor } from "@/lib/wincare/navigation";
 import { INERT_MARKER } from "@/lib/wincare/useFocusTrap";
+import { initLocale, t, useLocale } from "@/lib/i18n";
+
+// Idioma antes do primeiro desenho (salvo, ou detectado na primeira vez).
+if (typeof window !== "undefined") initLocale();
 
 function NotFoundComponent() {
   return (
     <div className="flex min-h-[60svh] items-center justify-center px-4">
       <EmptyState
         icon={SearchX}
-        title="Página não encontrada"
-        description="Esta tela não existe ou foi movida."
+        title={t("Página não encontrada")}
+        description={t("Esta tela não existe ou foi movida.")}
         action={
           <Button asChild size="sm">
-            <Link to="/">Voltar ao Dashboard</Link>
+            <Link to="/">{t("Voltar ao Dashboard")}</Link>
           </Button>
         }
       />
@@ -66,15 +71,15 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
   return (
     <div className="flex min-h-[60svh] items-center justify-center px-4">
       <ErrorState
-        title="Esta tela não carregou"
-        description="Algo deu errado. Tente de novo ou volte ao início."
+        title={t("Esta tela não carregou")}
+        description={t("Algo deu errado. Tente de novo ou volte ao início.")}
         onRetry={() => {
           void router.invalidate();
           reset();
         }}
         secondaryAction={
           <Button asChild variant="ghost" size="sm">
-            <Link to="/">Ir para o início</Link>
+            <Link to="/">{t("Ir para o início")}</Link>
           </Button>
         }
       />
@@ -87,17 +92,18 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "WinCare — Central de manutenção do Windows" },
+      { title: t("WinCare — Central de manutenção do Windows") },
       {
         name: "description",
-        content:
+        content: t(
           "WinCare reúne diagnóstico, reparo e otimização do Windows em uma interface moderna, sem precisar abrir o CMD.",
+        ),
       },
       { name: "author", content: "WinCare" },
-      { property: "og:title", content: "WinCare — Central de manutenção do Windows" },
+      { property: "og:title", content: t("WinCare — Central de manutenção do Windows") },
       {
         property: "og:description",
-        content: "Diagnóstico, reparo e limpeza do Windows em um app desktop moderno.",
+        content: t("Diagnóstico, reparo e limpeza do Windows em um app desktop moderno."),
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -169,7 +175,9 @@ function RunningIndicator() {
     >
       <Loader2 className="size-3.5 shrink-0 animate-spin" />
       <span className="truncate">
-        {runs.length === 1 ? first.name : `${runs.length} tarefas em execução`}
+        {runs.length === 1
+          ? first.name
+          : t("{length} tarefas em execução", { length: runs.length })}
       </span>
     </Link>
   );
@@ -179,22 +187,22 @@ function TopBar() {
   const theme = useStore((s) => s.theme);
   const { native, elevated, restartAsAdmin } = useAdmin();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const pageTitle = PAGE_TITLES[pathname];
+  const pageTitle = pageTitleFor(pathname);
 
   const handleRestartAsAdmin = async () => {
     const out = await restartAsAdmin();
     if (out.ok && out.reason === "already-elevated") {
-      toast.info("O WinCare já está em modo administrador.");
+      toast.info(t("O WinCare já está em modo administrador."));
       return;
     }
     if (out.ok) {
-      toast.info("Reabrindo como administrador…");
+      toast.info(t("Reabrindo como administrador…"));
       return;
     }
-    toast.error("Não foi possível pedir permissão de administrador.", {
+    toast.error(t("Não foi possível pedir permissão de administrador."), {
       description:
         out.reason ??
-        "Clique com o botão direito no WinCare e escolha “Executar como administrador”.",
+        t("Clique com o botão direito no WinCare e escolha “Executar como administrador”."),
     });
   };
 
@@ -220,17 +228,17 @@ function TopBar() {
         <RunningIndicator />
         {!isNative() && (
           <StatusBadge tone="primary" dot className="hidden shrink-0 @3xl/topbar:inline-flex">
-            Demonstração
+            {t("Demonstração")}
           </StatusBadge>
         )}
         {native && elevated === true && (
           <StatusBadge tone="success" className="hidden shrink-0 @2xl/topbar:inline-flex">
-            <ShieldCheck aria-hidden className="size-3 shrink-0" /> Administrador
+            <ShieldCheck aria-hidden className="size-3 shrink-0" /> {t("Administrador")}
           </StatusBadge>
         )}
         {native && elevated === false && (
           <StatusBadge tone="warning" className="hidden shrink-0 @3xl/topbar:inline-flex">
-            <Shield aria-hidden className="size-3 shrink-0" /> Usuário padrão
+            <Shield aria-hidden className="size-3 shrink-0" /> {t("Usuário padrão")}
           </StatusBadge>
         )}
         {native && elevated === false && (
@@ -238,12 +246,12 @@ function TopBar() {
             variant="secondary"
             size="sm"
             className="shrink-0 rounded-full"
-            title="Reabrir como administrador"
-            aria-label="Reabrir como administrador"
+            title={t("Reabrir como administrador")}
+            aria-label={t("Reabrir como administrador")}
             onClick={() => void handleRestartAsAdmin()}
           >
             <ShieldCheck className="size-4" />
-            <span className="hidden @2xl/topbar:inline">Reabrir como admin</span>
+            <span className="hidden @2xl/topbar:inline">{t("Reabrir como admin")}</span>
           </Button>
         )}
         <ZoomIndicator />
@@ -251,8 +259,8 @@ function TopBar() {
         <Button
           variant="ghost"
           size="icon"
-          aria-label={theme === "dark" ? "Ativar tema claro" : "Ativar tema escuro"}
-          title={theme === "dark" ? "Ativar tema claro" : "Ativar tema escuro"}
+          aria-label={theme === "dark" ? t("Ativar tema claro") : t("Ativar tema escuro")}
+          title={theme === "dark" ? t("Ativar tema claro") : t("Ativar tema escuro")}
           className="shrink-0 rounded-full"
           onClick={() => actions.setTheme(theme === "dark" ? "light" : "dark")}
         >
@@ -342,7 +350,7 @@ function SkipLink() {
       }}
       className="sr-only rounded-lg bg-primary-solid px-4 py-2 text-sm font-medium text-primary-foreground shadow-lg focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[300]"
     >
-      Pular para o conteúdo
+      {t("Pular para o conteúdo")}
     </a>
   );
 }
@@ -406,9 +414,10 @@ function AppContentColumn() {
 
 function RootComponent() {
   const pathname = useRouterState({ select: (r) => r.location.pathname });
+  // Trocar o idioma redesenha tudo (textos calculados fora do JSX também).
+  const locale = useLocale();
   // Painel da bandeja: janela própria, sem barra lateral, avisos nem assistente.
-  if (pathname === "/painel") return <PanelRoot />;
-  return <AppRoot />;
+  return <Fragment key={locale}>{pathname === "/painel" ? <PanelRoot /> : <AppRoot />}</Fragment>;
 }
 
 function PanelRoot() {
@@ -418,7 +427,7 @@ function PanelRoot() {
   return (
     <>
       <Outlet />
-      <Toaster containerAriaLabel="Notificações" />
+      <Toaster containerAriaLabel={t("Notificações")} />
     </>
   );
 }
@@ -456,13 +465,14 @@ function AppRoot() {
           <AppSidebar />
           <AppContentColumn />
         </div>
-        <Toaster containerAriaLabel="Notificações" />
+        <Toaster containerAriaLabel={t("Notificações")} />
         <StartupUpdateCheck />
         <IntelligenceCollector />
         <ZoomController />
         <KeyboardShortcuts />
         <FirstRunWizard />
         <TrayBridge />
+        <ProgramUpdateWatcher />
         <RouteUiGuard />
       </SidebarProvider>
     </QueryClientProvider>

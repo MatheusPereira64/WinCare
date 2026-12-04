@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 import { TONE_FILL, TONE_SOFT, usageTone, type Tone } from "@/lib/wincare/tone";
 import { Panel } from "./Panel";
 
+import { t } from "@/lib/i18n";
 interface Props {
   icon: ReactNode;
   label: string;
@@ -17,7 +18,7 @@ interface Props {
 
 /** Número de destaque com rótulo, ícone e barra opcional (Dashboard). */
 export function StatCard({ icon, label, value, hint, progress, tone, className }: Props) {
-  const t = tone ?? (typeof progress === "number" ? usageTone(progress) : "primary");
+  const resolvedTone = tone ?? (typeof progress === "number" ? usageTone(progress) : "primary");
 
   return (
     <Panel variant="interactive" className={cn("gap-3", className)}>
@@ -29,7 +30,7 @@ export function StatCard({ icon, label, value, hint, progress, tone, className }
           aria-hidden
           className={cn(
             "flex size-9 shrink-0 items-center justify-center rounded-xl",
-            TONE_SOFT[t],
+            TONE_SOFT[resolvedTone],
           )}
         >
           {icon}
@@ -39,7 +40,7 @@ export function StatCard({ icon, label, value, hint, progress, tone, className }
       {typeof progress === "number" && (
         <div
           role="progressbar"
-          aria-label={`Uso de ${label}`}
+          aria-label={t("Uso de {label}", { label })}
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={Math.round(Math.min(100, Math.max(0, progress)))}
@@ -48,7 +49,7 @@ export function StatCard({ icon, label, value, hint, progress, tone, className }
           <div
             className={cn(
               "h-full rounded-full transition-all duration-500 forced-colors:forced-color-adjust-none forced-colors:bg-[Highlight]",
-              TONE_FILL[t],
+              TONE_FILL[resolvedTone],
             )}
             style={{ width: `${Math.min(100, Math.max(0, progress))}%` }}
           />

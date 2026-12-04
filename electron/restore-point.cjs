@@ -1,5 +1,6 @@
 const { psAdminJson, psQuote } = require("./powershell.cjs");
 
+const { t } = require("./i18n.cjs");
 const RESTORE_POINT_TIMEOUT_MS = 5 * 60 * 1000;
 
 /** Só letras, números e pontuação simples — a descrição aparece no Restaurar Sistema. */
@@ -46,15 +47,15 @@ async function createRestorePoint(description) {
       return {
         ok: false,
         status: "cancelled",
-        message: "Permissão de administrador negada ou cancelada.",
+        message: t("Permissão de administrador negada ou cancelada."),
       };
     }
-    return out ?? { ok: false, status: "failed", message: "Sem resposta do Windows." };
+    return out ?? { ok: false, status: "failed", message: t("Sem resposta do Windows.") };
   } catch (error) {
     return {
       ok: false,
       status: "failed",
-      message: error instanceof Error ? error.message : "Falha ao criar o ponto de restauração.",
+      message: error instanceof Error ? error.message : t("Falha ao criar o ponto de restauração."),
     };
   }
 }

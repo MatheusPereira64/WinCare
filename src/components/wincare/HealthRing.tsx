@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 export function HealthRing({
   value,
   size = 160,
@@ -21,7 +22,11 @@ export function HealthRing({
       className="relative"
       style={{ width: size, height: size }}
       role="img"
-      aria-label={loading ? "Saúde geral: carregando" : `Saúde geral: ${Math.round(clamped)}%`}
+      aria-label={
+        loading
+          ? t("Saúde geral: carregando")
+          : t("Saúde geral: {clamped}%", { clamped: Math.round(clamped) })
+      }
     >
       <svg width={size} height={size} className="-rotate-90 overflow-visible" aria-hidden>
         <defs>
@@ -64,7 +69,7 @@ export function HealthRing({
             <span className="text-xl text-muted-foreground">%</span>
           </span>
         )}
-        <span className="text-xs text-muted-foreground">Saúde geral</span>
+        <span className="text-xs text-muted-foreground">{t("Saúde geral")}</span>
       </div>
     </div>
   );

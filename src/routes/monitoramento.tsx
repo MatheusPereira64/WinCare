@@ -17,19 +17,21 @@ import { formatGb } from "@/lib/wincare/format";
 import { useStore } from "@/lib/wincare/store";
 import { useChartColors } from "@/lib/wincare/useChartColors";
 import { useDisks, useSystemInfo } from "@/lib/wincare/useSystem";
+import { uptimeText } from "@/lib/wincare/systemText";
 
+import { intlLocale, t } from "@/lib/i18n";
 export const Route = createFileRoute("/monitoramento")({
   head: () => ({
     meta: [
-      { title: "Monitoramento de CPU e memória | WinCare" },
+      { title: t("Monitoramento de CPU e memória | WinCare") },
       {
         name: "description",
-        content: "Dashboards em tempo real de CPU, memória, disco e processos no Windows.",
+        content: t("Dashboards em tempo real de CPU, memória, disco e processos no Windows."),
       },
-      { property: "og:title", content: "Monitoramento de CPU e memória | WinCare" },
+      { property: "og:title", content: t("Monitoramento de CPU e memória | WinCare") },
       {
         property: "og:description",
-        content: "Acompanhe o desempenho do computador em tempo real.",
+        content: t("Acompanhe o desempenho do computador em tempo real."),
       },
     ],
   }),
@@ -46,11 +48,14 @@ type ChartMode = "dark" | "light";
 
 /** Resumo em texto de uma série (o gráfico em si fica oculto para o leitor de tela). */
 function describeSeries(label: string, values: number[]) {
-  if (values.length === 0) return `${label}: sem dados ainda.`;
+  if (values.length === 0) return t("{label}: sem dados ainda.", { label });
   const now = values[values.length - 1];
   const min = Math.min(...values);
   const max = Math.max(...values);
-  return `${label} agora em ${now}%. Nas últimas ${values.length} leituras: mínimo ${min}%, máximo ${max}%.`;
+  return t(
+    "{label} agora em {now}%. Nas últimas {length} leituras: mínimo {min}%, máximo {max}%.",
+    { label, now, length: values.length, min, max },
+  );
 }
 
 function chartTheme(
@@ -117,7 +122,7 @@ function MonitorPage() {
       [
         ...prev,
         {
-          t: new Date().toLocaleTimeString("pt-BR", { minute: "2-digit", second: "2-digit" }),
+          t: new Date().toLocaleTimeString(intlLocale(), { minute: "2-digit", second: "2-digit" }),
           cpu: info.cpuUsage,
           mem: info.memoryUsage,
         },
@@ -127,7 +132,7 @@ function MonitorPage() {
 
   const categories = useMemo(() => data.map((d) => d.t), [data]);
   const cpuSeries = useMemo(() => [{ name: "CPU %", data: data.map((d) => d.cpu) }], [data]);
-  const memSeries = useMemo(() => [{ name: "Memória %", data: data.map((d) => d.mem) }], [data]);
+  const memSeries = useMemo(() => [{ name: t("Memória %"), data: data.map((d) => d.mem) }], [data]);
 
   const radialOptions = useMemo(
     () =>
@@ -149,7 +154,7 @@ function MonitorPage() {
               },
               total: {
                 show: true,
-                label: "Saúde",
+                label: t("Saúde"),
                 color: text.muted,
                 fontSize: "12px",
                 formatter: () => `${Math.round(info.health)}`,
@@ -157,7 +162,7 @@ function MonitorPage() {
             },
           },
         },
-        labels: ["CPU", "RAM", "Disco"],
+        labels: ["CPU", "RAM", t("Disco")],
         colors: palette.series.slice(0, 3),
         legend: { show: false },
       }),
@@ -243,8 +248,8 @@ function MonitorPage() {
     );
     const free = used.map((u) => Math.max(0, 100 - u));
     return [
-      { name: "Usado %", data: used },
-      { name: "Livre %", data: free },
+      { name: t("Usado %"), data: used },
+      { name: t("Livre %"), data: free },
     ];
   }, [disks]);
 
@@ -252,8 +257,8 @@ function MonitorPage() {
     <div className="space-y-6">
       <PageHeader
         icon={Activity}
-        title="Monitoramento"
-        subtitle="Painéis em tempo real: CPU, memória, discos e processos."
+        title={t("Monitoramento")}
+        subtitle={t("Painéis em tempo real: CPU, memória, discos e processos.")}
         actions={<LiveBadge />}
       />
 
@@ -268,32 +273,34 @@ function MonitorPage() {
           icon={<Cpu className="size-4" />}
           label="CPU"
           value={`${info.cpuUsage}%`}
-          hint={info.osName || "Processador"}
+          hint={info.osName || t("Processador")}
         />
         <StatCard
           icon={<MemoryStick className="size-4" />}
-          label="Memória"
+          label={t("Memória")}
           value={`${info.memoryUsage}%`}
-          hint={`${info.memoryTotalGb} GB no total`}
+          hint={t("{memoryTotalGb} GB no total", { memoryTotalGb: info.memoryTotalGb })}
         />
         <StatCard
           icon={<HardDrive className="size-4" />}
-          label="Disco C:"
+          label={t("Disco C:")}
           value={`${info.diskUsage}%`}
-          hint={`${info.diskTotalGb} GB no total`}
+          hint={t("{diskTotalGb} GB no total", { diskTotalGb: info.diskTotalGb })}
         />
         <StatCard
           icon={<Activity className="size-4" />}
-          label="Saúde"
+          label={t("Saúde")}
           value={`${info.health}`}
-          hint={`Ligado há ${info.uptime}`}
+          hint={t("Ligado há {uptime}", { uptime: uptimeText(info) })}
         />
       </div>
 
       <div className="grid gap-4 @5xl/main:grid-cols-[340px_1fr]">
         <Panel padding="sm" className="@container/overview gap-0">
-          <h2 className="mb-1 text-sm font-medium">Visão geral</h2>
-          <p className="mb-2 text-xs text-muted-foreground">Uso atual dos principais recursos</p>
+          <h2 className="mb-1 text-sm font-medium">{t("Visão geral")}</h2>
+          <p className="mb-2 text-xs text-muted-foreground">
+            {t("Uso atual dos principais recursos")}
+          </p>
           {/* Na coluna estreita a legenda vira uma linha de 3 abaixo do gráfico. */}
           <div className="flex flex-col items-stretch gap-3 @md/overview:flex-row @md/overview:items-center">
             {/* Os mesmos números estão na legenda ao lado (lida pelo Narrador). */}
@@ -306,7 +313,7 @@ function MonitorPage() {
               />
             </div>
             <ul
-              aria-label="Uso atual"
+              aria-label={t("Uso atual")}
               className="grid w-full shrink-0 grid-cols-3 gap-2 @md/overview:flex @md/overview:w-[132px] @md/overview:flex-col @md/overview:gap-2.5"
             >
               <OverviewLegend
@@ -315,23 +322,26 @@ function MonitorPage() {
                 value={`${info.cpuUsage}%`}
                 hint={
                   typeof info.cpuTemperature === "number"
-                    ? `${info.cpuTemperature} °C`
-                    : "Processador"
+                    ? t("{cpuTemperature} °C", { cpuTemperature: info.cpuTemperature })
+                    : t("Processador")
                 }
               />
               <OverviewLegend
                 color={palette.series[1]}
-                label="Memória"
+                label={t("Memória")}
                 value={`${info.memoryUsage}%`}
                 hint={
                   typeof info.memoryUsedGb === "number"
-                    ? `${formatGb(info.memoryUsedGb)} de ${info.memoryTotalGb} GB`
+                    ? t("{memoryUsedGb} de {memoryTotalGb} GB", {
+                        memoryUsedGb: formatGb(info.memoryUsedGb),
+                        memoryTotalGb: info.memoryTotalGb,
+                      })
                     : `${info.memoryTotalGb} GB`
                 }
               />
               <OverviewLegend
                 color={palette.series[2]}
-                label="Disco C:"
+                label={t("Disco C:")}
                 value={`${info.diskUsage}%`}
                 hint={`${info.diskTotalGb} GB`}
               />
@@ -341,15 +351,15 @@ function MonitorPage() {
 
         <div className="grid gap-4 @xl/main:grid-cols-2">
           <Panel padding="sm" className="min-w-0 gap-0">
-            <h2 className="mb-2 text-sm font-medium">CPU ao longo do tempo</h2>
+            <h2 className="mb-2 text-sm font-medium">{t("CPU ao longo do tempo")}</h2>
             <p className="sr-only">{describeSeries("CPU", cpuSeries[0].data)}</p>
             <div aria-hidden>
               <Chart type="area" height={240} options={areaCpuOptions} series={cpuSeries} />
             </div>
           </Panel>
           <Panel padding="sm" className="min-w-0 gap-0">
-            <h2 className="mb-2 text-sm font-medium">Memória ao longo do tempo</h2>
-            <p className="sr-only">{describeSeries("Memória", memSeries[0].data)}</p>
+            <h2 className="mb-2 text-sm font-medium">{t("Memória ao longo do tempo")}</h2>
+            <p className="sr-only">{describeSeries(t("Memória"), memSeries[0].data)}</p>
             <div aria-hidden>
               <Chart type="area" height={240} options={areaMemOptions} series={memSeries} />
             </div>
@@ -359,21 +369,25 @@ function MonitorPage() {
 
       <div className="grid gap-4 @4xl/main:grid-cols-2">
         <Panel padding="sm" className="min-w-0 gap-0">
-          <h2 className="mb-2 text-sm font-medium">Uso das unidades</h2>
+          <h2 className="mb-2 text-sm font-medium">{t("Uso das unidades")}</h2>
           {disks.length === 0 ? (
             <EmptyState
               size="sm"
               icon={HardDrive}
-              title="Nenhuma unidade detectada"
-              description="O Windows não informou unidades de disco."
+              title={t("Nenhuma unidade detectada")}
+              description={t("O Windows não informou unidades de disco.")}
             />
           ) : (
             <>
               <ul className="sr-only">
                 {disks.map((d, i) => (
                   <li key={d.letter}>
-                    Unidade {d.letter}: {diskBarSeries[0].data[i]}% usado, {d.freeGb} GB livres de{" "}
-                    {d.totalGb} GB
+                    {t("Unidade {letter}: {data}% usado, {freeGb} GB livres de {totalGb} GB", {
+                      letter: d.letter,
+                      data: diskBarSeries[0].data[i],
+                      freeGb: d.freeGb,
+                      totalGb: d.totalGb,
+                    })}
                   </li>
                 ))}
               </ul>
@@ -386,13 +400,13 @@ function MonitorPage() {
 
         <Panel padding="sm" className="min-h-0 min-w-0 gap-3">
           <div className="min-w-0">
-            <h2 className="text-sm font-medium">Quem está usando o PC</h2>
+            <h2 className="text-sm font-medium">{t("Quem está usando o PC")}</h2>
             <p className="text-xs text-muted-foreground">
-              Processos por CPU ou memória. Encerre um app travado.
+              {t("Processos por CPU ou memória. Encerre um app travado.")}
             </p>
           </div>
           <AppScrollArea
-            viewportLabel="Processos"
+            viewportLabel={t("Processos")}
             className="h-[min(22rem,52vh)] w-full lg:h-[min(26rem,58vh)]"
           >
             <ProcessList className="pr-3" />
@@ -410,9 +424,9 @@ function LiveBadge() {
         <span className="absolute inset-0 animate-ping rounded-full bg-primary/50" />
         <span className="relative m-auto size-2 rounded-full bg-primary" />
       </span>
-      <span className="text-xs font-semibold tracking-tight">Ao vivo</span>
+      <span className="text-xs font-semibold tracking-tight">{t("Ao vivo")}</span>
       <span className="h-3 w-px bg-primary/25" aria-hidden />
-      <span className="text-[11px] font-medium text-primary">atualiza a cada 2s</span>
+      <span className="text-[11px] font-medium text-primary">{t("atualiza a cada 2s")}</span>
     </div>
   );
 }

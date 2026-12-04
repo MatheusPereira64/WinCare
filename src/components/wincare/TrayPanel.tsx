@@ -23,7 +23,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { getBackgroundState, onBackgroundChanged } from "@/lib/wincare/bridge";
-import { formatDecimal, formatRate, plural } from "@/lib/wincare/format";
+import { formatDecimal, formatRate } from "@/lib/wincare/format";
 import { formatBytes } from "@/lib/wincare/report";
 import {
   bluetoothState,
@@ -41,9 +41,11 @@ import {
 import type { BackgroundState } from "@/lib/wincare/types";
 import { useHistory, usePolling } from "@/lib/wincare/useLive";
 import { useDiskList, useSystemInfo } from "@/lib/wincare/useSystem";
+import { uptimeText } from "@/lib/wincare/systemText";
 import { AreaChart } from "./AreaChart";
 import { ProcessList } from "./ProcessList";
 
+import { t, tn } from "@/lib/i18n";
 type Detail = "cpu" | "network" | "disk" | "memory" | "bluetooth" | "monitor" | null;
 
 /* ------------------------------ Dados ao vivo ------------------------------ */
@@ -123,7 +125,7 @@ function Tile({
         type="button"
         onClick={onOpen}
         className="absolute inset-0 rounded-2xl focus-visible:outline-2 focus-visible:outline-ring"
-        aria-label={`Detalhes: ${label}`}
+        aria-label={t("Detalhes: {label}", { label })}
       />
       <div className="pointer-events-none flex items-start gap-2.5">
         <Icon className="mt-0.5 size-4.5 shrink-0 text-muted-foreground" />
@@ -159,7 +161,7 @@ function MiniRing({ value }: { value: number }) {
     <div
       className="relative size-14 shrink-0"
       role="img"
-      aria-label={`Saúde geral: ${Math.round(v)}%`}
+      aria-label={t("Saúde geral: {v}%", { v: Math.round(v) })}
     >
       <svg viewBox="0 0 48 48" className="size-14 -rotate-90" aria-hidden>
         <circle cx="24" cy="24" r={r} fill="none" stroke="var(--muted)" strokeWidth="5" />
@@ -183,7 +185,8 @@ function MiniRing({ value }: { value: number }) {
   );
 }
 
-const healthLabel = (h: number) => (h >= 80 ? "Boa" : h >= 55 ? "Regular" : "Precisa de atenção");
+const healthLabel = (h: number) =>
+  h >= 80 ? t("Boa") : h >= 55 ? t("Regular") : t("Precisa de atenção");
 
 /* ------------------------------ Painel ------------------------------ */
 
@@ -245,13 +248,13 @@ export function TrayPanel() {
     <div className="flex h-svh w-full items-stretch justify-end gap-3.5 p-0 text-foreground select-none">
       {detail && (
         <section
-          aria-label="Detalhes"
+          aria-label={t("Detalhes")}
           className="animate-fade-in flex w-[392px] min-w-0 flex-col overflow-hidden rounded-3xl border border-border/70 bg-background/95 shadow-2xl backdrop-blur-xl"
         >
           <div className="flex items-center gap-2 bg-gradient-to-b from-primary/15 to-transparent px-5 pt-5 pb-3">
             <button
               type="button"
-              aria-label="Fechar detalhes"
+              aria-label={t("Fechar detalhes")}
               onClick={() => setDetail(null)}
               className="rounded-full p-1 text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
             >
@@ -260,12 +263,12 @@ export function TrayPanel() {
             <h2 className="text-lg font-semibold tracking-tight">
               {
                 {
-                  cpu: "Processador",
-                  network: "Rede",
-                  disk: "Armazenamento",
-                  memory: "Memória",
-                  bluetooth: "Dispositivos conectados",
-                  monitor: "Monitoramento",
+                  cpu: t("Processador"),
+                  network: t("Rede"),
+                  disk: t("Armazenamento"),
+                  memory: t("Memória"),
+                  bluetooth: t("Dispositivos conectados"),
+                  monitor: t("Monitoramento"),
                 }[detail]
               }
             </h2>
@@ -276,7 +279,7 @@ export function TrayPanel() {
                 cpu={cpu}
                 userHistory={userHistory}
                 sysHistory={sysHistory}
-                uptime={info.uptime}
+                uptime={uptimeText(info)}
                 temperature={info.cpuTemperature ?? null}
               />
             )}
@@ -295,11 +298,16 @@ export function TrayPanel() {
                       <div className="flex justify-between text-sm">
                         <span className="font-semibold">{d.letter}</span>
                         <span className="text-muted-foreground">
-                          {d.type} · SMART {d.smart}
+                          {[d.type, d.smart ? `SMART ${d.smart}` : null]
+                            .filter(Boolean)
+                            .join(" · ")}
                         </span>
                       </div>
                       <p className="mb-2 text-xs text-muted-foreground">
-                        {d.freeGb} GB livres de {d.totalGb} GB
+                        {t("{freeGb} GB livres de {totalGb} GB", {
+                          freeGb: d.freeGb,
+                          totalGb: d.totalGb,
+                        })}
                       </p>
                       <Bar
                         value={used}
@@ -316,7 +324,7 @@ export function TrayPanel() {
                     className="flex-1"
                     onClick={() => void panelOpenApp("/limpeza")}
                   >
-                    Liberar espaço
+                    {t("Liberar espaço")}
                   </Button>
                   <Button
                     size="sm"
@@ -324,7 +332,7 @@ export function TrayPanel() {
                     className="flex-1"
                     onClick={() => void panelOpenApp("/disco")}
                   >
-                    Mapa do disco
+                    {t("Mapa do disco")}
                   </Button>
                 </div>
               </div>
@@ -336,18 +344,26 @@ export function TrayPanel() {
                     {Math.round(info.memoryUsage)}%
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    {info.memoryUsedGb ? `${formatDecimal(info.memoryUsedGb, 1)} GB de ` : ""}
-                    {formatDecimal(info.memoryTotalGb, 0)} GB em uso
+                    {info.memoryUsedGb
+                      ? t("{memoryUsedGb} GB de ", {
+                          memoryUsedGb: formatDecimal(info.memoryUsedGb, 1),
+                        })
+                      : ""}
+                    {t("{memoryTotalGb} GB em uso", {
+                      memoryTotalGb: formatDecimal(info.memoryTotalGb, 0),
+                    })}
                   </p>
                 </div>
-                <h3 className="text-sm font-semibold">Maiores consumidores</h3>
+                <h3 className="text-sm font-semibold">{t("Maiores consumidores")}</h3>
                 <ProcessList compact limit={8} refreshMs={4000} />
               </>
             )}
             {detail === "bluetooth" && (
               <ul className="space-y-2">
                 {!bt?.available && (
-                  <p className="text-sm text-muted-foreground">Este PC não tem Bluetooth ligado.</p>
+                  <p className="text-sm text-muted-foreground">
+                    {t("Este PC não tem Bluetooth ligado.")}
+                  </p>
                 )}
                 {bt?.devices.map((d) => (
                   <li
@@ -361,7 +377,7 @@ export function TrayPanel() {
                         d.connected ? "text-success" : "text-muted-foreground",
                       )}
                     >
-                      {d.connected ? "Conectado" : "Pareado"}
+                      {d.connected ? t("Conectado") : t("Pareado")}
                     </span>
                   </li>
                 ))}
@@ -371,7 +387,7 @@ export function TrayPanel() {
               <div className="space-y-2.5">
                 {alerts.length === 0 ? (
                   <p className="rounded-2xl border border-success/30 bg-success/10 px-3 py-2.5 text-sm text-success">
-                    Nenhum problema agora.
+                    {t("Nenhum problema agora.")}
                   </p>
                 ) : (
                   alerts.map((a) => (
@@ -400,7 +416,7 @@ export function TrayPanel() {
                   className="w-full"
                   onClick={() => void panelOpenApp("/configuracoes")}
                 >
-                  Configurar alertas
+                  {t("Configurar alertas")}
                 </Button>
               </div>
             )}
@@ -409,13 +425,13 @@ export function TrayPanel() {
       )}
 
       <section
-        aria-label="Resumo do PC"
+        aria-label={t("Resumo do PC")}
         className="flex w-[392px] shrink-0 flex-col overflow-hidden rounded-3xl border border-border/70 bg-background/95 shadow-2xl backdrop-blur-xl"
       >
         <header className="flex items-start justify-between gap-3 bg-gradient-to-b from-primary/20 via-primary/5 to-transparent px-5 pt-5 pb-3">
           <div className="min-w-0">
             <h1 className="text-xl font-semibold tracking-tight">
-              Saúde do PC: <span className="text-primary">{healthLabel(info.health)}</span>
+              {t("Saúde do PC:")} <span className="text-primary">{healthLabel(info.health)}</span>
             </h1>
             <p className="truncate text-sm text-muted-foreground">{info.hostname}</p>
           </div>
@@ -439,14 +455,14 @@ export function TrayPanel() {
             <span className="min-w-0 flex-1">
               <span className="block text-sm font-semibold">
                 {bg?.monitor.enabled === false
-                  ? "Monitoramento desligado"
+                  ? t("Monitoramento desligado")
                   : alerts.length
-                    ? plural(alerts.length, "alerta ativo", "alertas ativos")
-                    : "Monitoramento ativo"}
+                    ? tn(alerts.length, "{n} alerta ativo", "{n} alertas ativos")
+                    : t("Monitoramento ativo")}
               </span>
               <span className="block truncate text-xs text-muted-foreground">
                 {alerts[0]?.short ??
-                  "Avisa quando um disco crescer mais de 1 GB ou um programa novo for instalado"}
+                  t("Avisa quando um disco crescer mais de 1 GB ou um programa novo for instalado")}
               </span>
             </span>
             <ChevronRight className="size-4 shrink-0 text-muted-foreground/70" />
@@ -455,9 +471,11 @@ export function TrayPanel() {
           <div className="grid grid-cols-2 gap-3">
             <Tile
               icon={HardDrive}
-              label="Disco"
-              title={systemDisk ? `${systemDisk.letter.replace(/:?$/, ":")}\\` : "Disco"}
-              subtitle={systemDisk ? `Livres: ${systemDisk.freeGb} GB` : "Lendo…"}
+              label={t("Disco")}
+              title={systemDisk ? `${systemDisk.letter.replace(/:?$/, ":")}\\` : t("Disco")}
+              subtitle={
+                systemDisk ? t("Livres: {freeGb} GB", { freeGb: systemDisk.freeGb }) : t("Lendo…")
+              }
               active={detail === "disk"}
               onOpen={() => toggle("disk")}
             >
@@ -473,15 +491,15 @@ export function TrayPanel() {
                   className="relative z-10 text-xs font-semibold text-primary hover:underline"
                   onClick={() => void panelOpenApp("/limpeza")}
                 >
-                  Liberar
+                  {t("Liberar")}
                 </button>
               </div>
             </Tile>
             <Tile
               icon={MemoryStick}
-              label="Memória"
-              title="Memória"
-              subtitle={`Pressão: ${Math.round(info.memoryUsage)}%`}
+              label={t("Memória")}
+              title={t("Memória")}
+              subtitle={t("Pressão: {memoryUsage}%", { memoryUsage: Math.round(info.memoryUsage) })}
               active={detail === "memory"}
               onOpen={() => toggle("memory")}
             >
@@ -490,18 +508,22 @@ export function TrayPanel() {
                 tone={info.memoryUsage >= 90 ? "bg-destructive" : "bg-chart-3"}
               />
               <p className="mt-2 text-right text-xs text-muted-foreground">
-                {info.memoryUsedGb ? `${formatDecimal(info.memoryUsedGb, 1)} de ` : ""}
-                {formatDecimal(info.memoryTotalGb, 0)} GB
+                {info.memoryUsedGb
+                  ? t("{used} de {total} GB", {
+                      used: formatDecimal(info.memoryUsedGb, 1),
+                      total: formatDecimal(info.memoryTotalGb, 0),
+                    })
+                  : `${formatDecimal(info.memoryTotalGb, 0)} GB`}
               </p>
             </Tile>
             <Tile
               icon={PlugZap}
-              label="Energia"
-              title="Energia"
+              label={t("Energia")}
+              title={t("Energia")}
               subtitle={
                 battery
-                  ? `${Math.round(battery.level * 100)}% · ${battery.charging ? "carregando" : "na bateria"}`
-                  : "Na tomada"
+                  ? `${Math.round(battery.level * 100)}% · ${battery.charging ? "carregando" : t("na bateria")}`
+                  : t("Na tomada")
               }
               onOpen={() => void panelOpenApp("/sistema")}
             >
@@ -514,19 +536,19 @@ export function TrayPanel() {
             </Tile>
             <Tile
               icon={Cpu}
-              label="Processador"
+              label={t("Processador")}
               title={
                 <span className="flex items-center justify-between gap-1">
                   CPU
                   {typeof info.cpuTemperature === "number" && (
                     <span className="flex items-center text-xs font-semibold text-primary">
                       <Thermometer className="size-3" />
-                      {Math.round(info.cpuTemperature)}°C
+                      {t("{cpuTemperature}°C", { cpuTemperature: Math.round(info.cpuTemperature) })}
                     </span>
                   )}
                 </span>
               }
-              subtitle={`Carga: ${Math.round(info.cpuUsage)}%`}
+              subtitle={t("Carga: {cpuUsage}%", { cpuUsage: Math.round(info.cpuUsage) })}
               active={detail === "cpu"}
               onOpen={() => toggle("cpu")}
             >
@@ -537,9 +559,9 @@ export function TrayPanel() {
             </Tile>
             <Tile
               icon={net?.adapter.kind === "wifi" ? Wifi : Network}
-              label="Rede"
-              title="Rede"
-              subtitle={net?.adapter.kind === "wifi" ? (net.adapter.ssid ?? "Wi-Fi") : "Cabo"}
+              label={t("Rede")}
+              title={t("Rede")}
+              subtitle={net?.adapter.kind === "wifi" ? (net.adapter.ssid ?? t("Wi-Fi")) : t("Cabo")}
               active={detail === "network"}
               onOpen={() => toggle("network")}
             >
@@ -558,14 +580,14 @@ export function TrayPanel() {
             </Tile>
             <Tile
               icon={Bluetooth}
-              label="Dispositivos Bluetooth"
-              title="Dispositivos"
+              label={t("Dispositivos Bluetooth")}
+              title={t("Dispositivos")}
               subtitle={
                 !bt
-                  ? "Lendo…"
+                  ? t("Lendo…")
                   : connected.length
-                    ? plural(connected.length, "conectado", "conectados")
-                    : "Nenhum dispositivo Bluetooth"
+                    ? tn(connected.length, "{n} conectado", "{n} conectados")
+                    : t("Nenhum dispositivo Bluetooth")
               }
               active={detail === "bluetooth"}
               onOpen={() => toggle("bluetooth")}
@@ -586,8 +608,8 @@ export function TrayPanel() {
             size="icon"
             variant="ghost"
             className="rounded-xl"
-            aria-label="Monitoramento"
-            title="Monitoramento"
+            aria-label={t("Monitoramento")}
+            title={t("Monitoramento")}
             onClick={() => void panelOpenApp("/monitoramento")}
           >
             <Gauge />
@@ -597,14 +619,14 @@ export function TrayPanel() {
             className="flex-1 rounded-xl font-semibold"
             onClick={() => void panelOpenApp("/")}
           >
-            <AppWindow /> Abrir WinCare
+            <AppWindow /> {t("Abrir WinCare")}
           </Button>
           <Button
             size="icon"
             variant="ghost"
             className="rounded-xl"
-            aria-label="Configurações"
-            title="Configurações"
+            aria-label={t("Configurações")}
+            title={t("Configurações")}
             onClick={() => void panelOpenApp("/configuracoes")}
           >
             <Settings />
@@ -643,15 +665,15 @@ function CpuDetail({
         />
         <dl className="space-y-2 text-sm">
           <div className="border-l-2 border-muted-foreground/40 pl-2">
-            <dt className="text-xs text-muted-foreground">Livre</dt>
+            <dt className="text-xs text-muted-foreground">{t("Livre")}</dt>
             <dd className="text-lg font-semibold tabular-nums">{cpu?.idlePct ?? "—"}%</dd>
           </div>
           <div className="border-l-2 border-success pl-2">
-            <dt className="text-xs text-muted-foreground">Usuário</dt>
+            <dt className="text-xs text-muted-foreground">{t("Usuário")}</dt>
             <dd className="text-lg font-semibold tabular-nums">{cpu?.userPct ?? "—"}%</dd>
           </div>
           <div className="border-l-2 border-primary pl-2">
-            <dt className="text-xs text-muted-foreground">Sistema</dt>
+            <dt className="text-xs text-muted-foreground">{t("Sistema")}</dt>
             <dd className="text-lg font-semibold tabular-nums">{cpu?.systemPct ?? "—"}%</dd>
           </div>
         </dl>
@@ -659,22 +681,25 @@ function CpuDetail({
       <div className="grid grid-cols-2 gap-3">
         <div className="rounded-2xl border border-border/60 bg-card/80 p-3">
           <p className="flex items-center gap-1.5 text-sm font-semibold">
-            <Clock className="size-4 text-muted-foreground" /> Ligado há
+            <Clock className="size-4 text-muted-foreground" /> {t("Ligado há")}
           </p>
           <p className="mt-1 text-sm">{uptime || "—"}</p>
         </div>
         <div className="rounded-2xl border border-border/60 bg-card/80 p-3">
           <p className="flex items-center gap-1.5 text-sm font-semibold">
-            <Thermometer className="size-4 text-muted-foreground" /> Temperatura
+            <Thermometer className="size-4 text-muted-foreground" /> {t("Temperatura")}
           </p>
           <p className="mt-1 text-sm">
             {temperature === null
-              ? "Sem sensor"
-              : `${Math.round(temperature)} °C · ${temperature >= 85 ? "alta" : "normal"}`}
+              ? t("Sem sensor")
+              : t("{temperature} °C · {v}", {
+                  temperature: Math.round(temperature),
+                  v: temperature >= 85 ? t("alta") : t("normal"),
+                })}
           </p>
         </div>
       </div>
-      <h3 className="text-sm font-semibold">Maiores consumidores</h3>
+      <h3 className="text-sm font-semibold">{t("Maiores consumidores")}</h3>
       <ProcessList compact limit={6} refreshMs={3000} />
     </>
   );
@@ -707,36 +732,36 @@ function NetworkDetail({
         <p className="flex items-center gap-2 text-sm font-semibold">
           {adapter?.kind === "wifi" ? <Wifi className="size-4" /> : <Network className="size-4" />}
           {adapter?.kind === "wifi"
-            ? `Wi-Fi${adapter.ssid ? ` · ${adapter.ssid}` : ""}`
+            ? t("Wi-Fi{v}", { v: adapter.ssid ? ` · ${adapter.ssid}` : "" })
             : adapter?.connected
-              ? "Conexão cabeada"
-              : "Sem conexão"}
+              ? t("Conexão cabeada")
+              : t("Sem conexão")}
         </p>
         <p className="mt-1 text-xs text-muted-foreground">
           {adapter?.kind === "ethernet"
-            ? "Conectado por cabo: o tráfego até o roteador não passa pelo ar."
+            ? t("Conectado por cabo: o tráfego até o roteador não passa pelo ar.")
             : adapter?.kind === "wifi"
-              ? "Conectado sem fio. Paredes e distância do roteador afetam a velocidade."
-              : "Nenhum adaptador de rede ativo."}
+              ? t("Conectado sem fio. Paredes e distância do roteador afetam a velocidade.")
+              : t("Nenhum adaptador de rede ativo.")}
         </p>
         {adapter?.ip && (
           <p className="mt-2 text-xs text-muted-foreground">
             IP {adapter.ip}
-            {adapter.linkSpeed ? ` · link ${adapter.linkSpeed}` : ""}
+            {adapter.linkSpeed ? t(" · link {linkSpeed}", { linkSpeed: adapter.linkSpeed }) : ""}
           </p>
         )}
       </div>
       <div className="grid grid-cols-2 gap-3">
         {[
           {
-            label: "Download",
+            label: t("Download"),
             total: net?.totalReceived,
             rate: net?.downBps,
             values: downHistory,
             cls: "text-success",
           },
           {
-            label: "Upload",
+            label: t("Upload"),
             total: net?.totalSent,
             rate: net?.upBps,
             values: upHistory,
@@ -757,7 +782,7 @@ function NetworkDetail({
           </div>
         ))}
       </div>
-      <h3 className="text-sm font-semibold">Teste a sua conexão</h3>
+      <h3 className="text-sm font-semibold">{t("Teste a sua conexão")}</h3>
       <div className="flex items-center gap-5">
         <button
           type="button"
@@ -772,30 +797,36 @@ function NetworkDetail({
               <span className="text-3xl font-semibold tabular-nums">
                 {Math.round(test.downloadMbps ?? 0)}
               </span>
-              <span className="text-[11px] text-muted-foreground">Mbps · testar de novo</span>
+              <span className="text-[11px] text-muted-foreground">
+                {t("Mbps · testar de novo")}
+              </span>
             </>
           ) : (
-            <span className="text-sm font-semibold text-primary">Iniciar teste</span>
+            <span className="text-sm font-semibold text-primary">{t("Iniciar teste")}</span>
           )}
         </button>
         <dl className="space-y-2 text-sm">
           <div>
-            <dt className="text-xs text-muted-foreground">Latência</dt>
+            <dt className="text-xs text-muted-foreground">{t("Latência")}</dt>
             <dd className="font-semibold">{test?.ok ? `${test.latencyMs} ms` : "—"}</dd>
           </div>
           <div>
-            <dt className="text-xs text-muted-foreground">Download</dt>
-            <dd className="font-semibold">{test?.ok ? `${test.downloadMbps} Mbps` : "—"}</dd>
+            <dt className="text-xs text-muted-foreground">{t("Download")}</dt>
+            <dd className="font-semibold">
+              {test?.ok ? t("{downloadMbps} Mbps", { downloadMbps: test.downloadMbps }) : "—"}
+            </dd>
           </div>
           <div>
-            <dt className="text-xs text-muted-foreground">Upload</dt>
-            <dd className="font-semibold">{test?.ok ? `${test.uploadMbps} Mbps` : "—"}</dd>
+            <dt className="text-xs text-muted-foreground">{t("Upload")}</dt>
+            <dd className="font-semibold">
+              {test?.ok ? t("{uploadMbps} Mbps", { uploadMbps: test.uploadMbps }) : "—"}
+            </dd>
           </div>
         </dl>
       </div>
       {test && !test.ok && <p className="text-xs text-destructive">{test.reason}</p>}
       <p className="text-[11px] text-muted-foreground">
-        Servidor Cloudflare. Usa cerca de 33 MB de dados.
+        {t("Servidor Cloudflare. Usa cerca de 33 MB de dados.")}
       </p>
     </>
   );
@@ -814,34 +845,36 @@ function Recommendation({
   const rec =
     alerts > 0
       ? {
-          title: "Há alertas ativos",
-          text: "Veja o que precisa de atenção agora.",
-          action: "Ver alertas",
+          title: t("Há alertas ativos"),
+          text: t("Veja o que precisa de atenção agora."),
+          action: t("Ver alertas"),
           to: "/",
         }
       : diskUsed >= 80
         ? {
-            title: "Disco ficando cheio",
-            text: "Veja no mapa do disco o que mais ocupa espaço.",
-            action: "Abrir mapa",
+            title: t("Disco ficando cheio"),
+            text: t("Veja no mapa do disco o que mais ocupa espaço."),
+            action: t("Abrir mapa"),
             to: "/disco",
           }
         : memory >= 85
           ? {
-              title: "Memória no limite",
-              text: "Feche ou encerre apps que estão pesando.",
-              action: "Ver processos",
+              title: t("Memória no limite"),
+              text: t("Feche ou encerre apps que estão pesando."),
+              action: t("Ver processos"),
               to: "/monitoramento",
             }
           : {
-              title: "Apps esquecidos",
-              text: "Descubra programas que você não abre há meses e quanto espaço liberam.",
-              action: "Ver apps",
+              title: t("Apps esquecidos"),
+              text: t("Descubra programas que você não abre há meses e quanto espaço liberam."),
+              action: t("Ver apps"),
               to: "/programas",
             };
   return (
     <div className="space-y-2">
-      <h2 className="px-1 text-sm font-semibold text-muted-foreground">Recomendação de agora</h2>
+      <h2 className="px-1 text-sm font-semibold text-muted-foreground">
+        {t("Recomendação de agora")}
+      </h2>
       <div className="flex items-start gap-3 rounded-2xl border border-border/60 bg-card/80 p-3.5 shadow-sm">
         <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary-solid text-primary-foreground">
           <Sparkles className="size-5" />

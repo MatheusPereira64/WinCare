@@ -3,6 +3,7 @@ const fs = require("fs");
 const path = require("path");
 const { measurePaths, removePaths } = require("./file-walker.cjs");
 
+const { t } = require("./i18n.cjs");
 const SAMPLE_LIMIT = 20;
 const SCHEDULED_TEMP_MIN_AGE_MS = 24 * 60 * 60 * 1000;
 
@@ -113,7 +114,9 @@ const APP_CACHES = [
   },
   {
     id: "teams-classic",
-    name: "Microsoft Teams (clássico)",
+    get name() {
+      return t("Microsoft Teams (clássico)");
+    },
     base: "APPDATA",
     dir: "Microsoft/Teams",
     entries: ELECTRON_APP_CACHE,
@@ -184,13 +187,13 @@ function buildCleanerTargets(
     if (env.LOCALAPPDATA) {
       add(
         app,
-        "Padrão",
+        t("Padrão"),
         "cache",
         joinAll(path.win32.join(env.LOCALAPPDATA, browser.dir), CHROMIUM_CACHE),
       );
     }
-    add(app, "Padrão", "cookies", joinAll(roaming, CHROMIUM_COOKIES));
-    add(app, "Padrão", "history", joinAll(roaming, CHROMIUM_HISTORY));
+    add(app, t("Padrão"), "cookies", joinAll(roaming, CHROMIUM_COOKIES));
+    add(app, t("Padrão"), "history", joinAll(roaming, CHROMIUM_HISTORY));
   }
 
   /* Firefox: places.sqlite guarda histórico E favoritos, então não é apagado. */

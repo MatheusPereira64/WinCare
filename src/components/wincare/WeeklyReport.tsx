@@ -6,6 +6,7 @@ import { formatBytes } from "@/lib/wincare/report";
 import type { MaintenanceHistory } from "@/lib/wincare/types";
 import { Panel, PanelHeader } from "./Panel";
 
+import { t, tn } from "@/lib/i18n";
 type Metric = {
   label: string;
   value: (t: WeekTotals) => number | null;
@@ -17,19 +18,37 @@ type Metric = {
 };
 
 const METRICS: Metric[] = [
-  { label: "Espaço liberado", value: (t) => t.freedBytes, format: formatBytes, goodUp: true },
-  { label: "Manutenções", value: (t) => t.maintenance, format: (n) => String(n), goodUp: true },
   {
-    label: "Programas removidos",
+    get label() {
+      return t("Espaço liberado");
+    },
+    value: (t) => t.freedBytes,
+    format: formatBytes,
+    goodUp: true,
+  },
+  {
+    get label() {
+      return t("Manutenções");
+    },
+    value: (t) => t.maintenance,
+    format: (n) => String(n),
+    goodUp: true,
+  },
+  {
+    get label() {
+      return t("Programas removidos");
+    },
     value: (t) => t.programsRemoved,
     format: (n) => String(n),
     goodUp: true,
   },
   {
-    label: "Saúde média",
+    get label() {
+      return t("Saúde média");
+    },
     value: (t) => t.healthAvg,
     format: (n) => `${n}%`,
-    formatDelta: (n) => `${n} ${n === 1 ? "ponto" : "pontos"}`,
+    formatDelta: (n) => tn(n, "{n} ponto", "{n} pontos"),
     goodUp: true,
   },
 ];
@@ -51,8 +70,8 @@ export function WeeklyReport({
       <PanelHeader
         icon={CalendarDays}
         size="sm"
-        title="Esta semana × semana passada"
-        description="Últimos 7 dias comparados com os 7 anteriores."
+        title={t("Esta semana × semana passada")}
+        description={t("Últimos 7 dias comparados com os 7 anteriores.")}
       />
       <dl className="grid gap-3 @2xl/main:grid-cols-4">
         {METRICS.map((m) => {
@@ -81,10 +100,13 @@ export function WeeklyReport({
               >
                 <Icon aria-hidden className="size-3.5" />
                 {before === null
-                  ? "sem dados da semana anterior"
+                  ? t("sem dados da semana anterior")
                   : delta === 0
-                    ? "igual à semana passada"
-                    : `${delta! > 0 ? "+" : "−"}${(m.formatDelta ?? m.format)(Math.abs(delta!))} vs. semana passada`}
+                    ? t("igual à semana passada")
+                    : t("{v}{v2} vs. semana passada", {
+                        v: delta! > 0 ? "+" : "−",
+                        v2: (m.formatDelta ?? m.format)(Math.abs(delta!)),
+                      })}
               </dd>
             </div>
           );

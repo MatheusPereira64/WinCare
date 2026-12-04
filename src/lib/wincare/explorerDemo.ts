@@ -20,6 +20,7 @@ import type {
   TreeLevel,
 } from "./explorer";
 
+import { t } from "@/lib/i18n";
 const GB = 1024 ** 3;
 const MB = 1024 ** 2;
 const DAY = 24 * 60 * 60 * 1000;
@@ -44,7 +45,9 @@ const d = (name: string, children: DemoNode[], extra = 0): DemoNode => ({
   files: Math.max(1, Math.round(extra / (2 * MB))),
 });
 
+// i18n-ignore-start: raiz do exemplo, no formato da análise guardada (a tela mostra o rótulo da unidade).
 const TREE: DemoNode = d("Unidade C:", [
+  // i18n-ignore-end
   d(
     "Users",
     [
@@ -68,7 +71,9 @@ const TREE: DemoNode = d("Unidade C:", [
           ],
           3.4 * GB,
         ),
+        // i18n-ignore-start: nomes de pasta do exemplo (pastas não se traduzem)
         d("Pictures", [d("Celular", [], 22.8 * GB), d("Câmera", [], 14.1 * GB)], 2.2 * GB),
+        // i18n-ignore-end
         d(
           "Documents",
           [d("Projetos", [], 8.6 * GB), f("planilha-2023.xlsx", 48 * MB, 600)],
@@ -159,7 +164,10 @@ let scan: ScanStatus = {
 
 export async function scanStart(options: { target: "drive" | "folder"; drive?: string }) {
   await wait(150);
-  const label = options.target === "folder" ? "Usuario" : `Unidade ${options.drive || "C"}:`;
+  const label =
+    options.target === "folder"
+      ? t("Usuario")
+      : t("Unidade {drive}:", { drive: options.drive || "C" });
   scan = {
     ...scan,
     state: "scanning",
@@ -245,7 +253,7 @@ export async function treeLevel(id = "demo"): Promise<TreeLevel> {
     children.push({
       id: `${entry.id}-rest`,
       kind: "rest",
-      name: "Arquivos pequenos",
+      name: t("Arquivos pequenos"),
       sizeBytes: entry.node.size,
     });
   }
@@ -491,7 +499,9 @@ let snapshots: SnapshotMeta[] = [
   {
     id: "1700000000001",
     root: "C:\\",
-    label: "Unidade C:",
+    get label() {
+      return t("Unidade C:");
+    },
     createdAt: now() - 14 * DAY,
     totalBytes: 301 * GB,
     fileCount: 398_120,
@@ -499,7 +509,9 @@ let snapshots: SnapshotMeta[] = [
   {
     id: "1700000000002",
     root: "C:\\",
-    label: "Unidade C:",
+    get label() {
+      return t("Unidade C:");
+    },
     createdAt: now() - 7 * DAY,
     totalBytes: 318 * GB,
     fileCount: 405_840,
@@ -511,11 +523,12 @@ export async function listSnapshots() {
 }
 
 export async function saveSnapshot() {
-  if (scan.state !== "done") return { ok: false, reason: "Nenhuma análise concluída para salvar." };
+  if (scan.state !== "done")
+    return { ok: false, reason: t("Nenhuma análise concluída para salvar.") };
   const snap: SnapshotMeta = {
     id: String(now()),
     root: "C:\\",
-    label: scan.label || "Unidade C:",
+    label: scan.label || t("Unidade C:"),
     createdAt: now(),
     totalBytes: sizeOf("demo"),
     fileCount: 412_380,
@@ -537,7 +550,7 @@ export async function compareSnapshots(a: string, b: string): Promise<SnapshotCo
       ? {
           id: "current",
           root: "C:\\",
-          label: "Análise atual",
+          label: t("Análise atual"),
           createdAt: now(),
           totalBytes: sizeOf("demo"),
           fileCount: 412_380,

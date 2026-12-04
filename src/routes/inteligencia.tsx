@@ -16,14 +16,16 @@ import { unlockUi } from "@/lib/wincare/unlockUi";
 import type { DiskUsageFolder, StartupItem, TopProcess } from "@/lib/wincare/types";
 import { useSystemInfo } from "@/lib/wincare/useSystem";
 
+import { t } from "@/lib/i18n";
 export const Route = createFileRoute("/inteligencia")({
   head: () => ({
     meta: [
-      { title: "Inteligência do PC | WinCare" },
+      { title: t("Inteligência do PC | WinCare") },
       {
         name: "description",
-        content:
+        content: t(
           "Histórico de saúde, recomendações reais, diagnóstico por sintoma, perfis e sessões de jogo.",
+        ),
       },
     ],
   }),
@@ -33,9 +35,24 @@ export const Route = createFileRoute("/inteligencia")({
 type Tab = "saude" | "diagnostico" | "perfis";
 
 const TABS: { id: Tab; label: string }[] = [
-  { id: "saude", label: "Saúde e capturas" },
-  { id: "diagnostico", label: "Diagnóstico" },
-  { id: "perfis", label: "Perfis e jogos" },
+  {
+    id: "saude",
+    get label() {
+      return t("Saúde e capturas");
+    },
+  },
+  {
+    id: "diagnostico",
+    get label() {
+      return t("Diagnóstico");
+    },
+  },
+  {
+    id: "perfis",
+    get label() {
+      return t("Perfis e jogos");
+    },
+  },
 ];
 
 const SIM_PROCESSES: TopProcess[] = [
@@ -133,14 +150,16 @@ function IntelligencePage() {
     <div className="space-y-6">
       <PageHeader
         icon={Brain}
-        title="Inteligência"
-        subtitle="Histórico, recomendações com base no seu PC, diagnóstico por sintoma e perfis de uso."
+        title={t("Inteligência")}
+        subtitle={t(
+          "Histórico, recomendações com base no seu PC, diagnóstico por sintoma e perfis de uso.",
+        )}
       />
 
       {/* Abas (WAI-ARIA): só a aba ativa no Tab; setas/Home/End trocam. */}
       <div
         role="tablist"
-        aria-label="Seções da Inteligência"
+        aria-label={t("Seções da Inteligência")}
         className="flex flex-wrap gap-1.5"
         onKeyDown={(e) => handleRovingKeyDown(e, "[role=tab]")}
       >
@@ -191,7 +210,7 @@ function IntelligencePage() {
 
       <p className="flex items-center gap-2 text-[11px] text-muted-foreground">
         <Brain className="size-3.5 shrink-0" />
-        Arquivos grandes ficam na aba Disco. Mudanças no boot aparecem em Inicialização.
+        {t("Arquivos grandes ficam na aba Disco. Mudanças no boot aparecem em Inicialização.")}
       </p>
     </div>
   );

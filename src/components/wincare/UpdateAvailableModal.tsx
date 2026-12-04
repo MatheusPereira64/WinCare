@@ -7,6 +7,7 @@ import { Progress } from "@/components/ui/progress";
 import type { UpdateProgress } from "@/lib/wincare/bridge";
 import { useFocusTrap } from "@/lib/wincare/useFocusTrap";
 
+import { t } from "@/lib/i18n";
 interface Props {
   open: boolean;
   currentVersion: string;
@@ -22,15 +23,15 @@ interface Props {
 function phaseLabel(phase: string | undefined) {
   switch (phase) {
     case "download":
-      return "Baixando atualização…";
+      return t("Baixando atualização…");
     case "extract":
-      return "Extraindo arquivos…";
+      return t("Extraindo arquivos…");
     case "apply":
-      return "Preparando substituição…";
+      return t("Preparando substituição…");
     case "check":
-      return "Consultando GitHub…";
+      return t("Consultando GitHub…");
     default:
-      return "Atualizando…";
+      return t("Atualizando…");
   }
 }
 
@@ -95,13 +96,15 @@ export function UpdateAvailableModal({
       >
         <h2 id={titleId} className="flex items-center gap-2 text-lg font-semibold">
           <Download className="size-5 text-primary" />
-          {applying ? "Baixando atualização" : "Atualização disponível"}
+          {applying ? t("Baixando atualização") : t("Atualização disponível")}
         </h2>
 
         {applying ? (
           <div id={bodyId} className="mt-4 grid gap-3">
             <p className="text-sm text-muted-foreground">
-              Baixando a versão {latest}. O WinCare vai fechar e reabrir quando terminar.
+              {t("Baixando a versão {latest}. O WinCare vai fechar e reabrir quando terminar.", {
+                latest,
+              })}
             </p>
             {/* Só a fase é anunciada (não cada porcentagem). */}
             <p className="text-sm text-muted-foreground" role="status">
@@ -113,20 +116,22 @@ export function UpdateAvailableModal({
             <Progress
               value={progress?.percent ?? 8}
               className="h-1.5"
-              aria-label="Progresso da atualização"
+              aria-label={t("Progresso da atualização")}
             />
           </div>
         ) : (
           <div id={bodyId} className="mt-3 space-y-3 text-sm text-muted-foreground">
             <p>
-              Seu aplicativo está na versão{" "}
-              <span className="font-medium text-foreground">{current}</span>. Deseja baixar a versão{" "}
-              <span className="font-medium text-foreground">{latest}</span> mais atual?
+              {t("Seu aplicativo está na versão")}{" "}
+              <span className="font-medium text-foreground">{current}</span>
+              {t(". Deseja baixar a versão")}{" "}
+              <span className="font-medium text-foreground">{latest}</span> {t("mais atual?")}
             </p>
             {!canAutoUpdate && (
               <p>
-                Neste modo o download automático não substitui os arquivos. Vamos abrir a página de
-                releases para você baixar o ZIP.
+                {t(
+                  "Neste modo o download automático não substitui os arquivos. Vamos abrir a página de releases para você baixar o ZIP.",
+                )}
               </p>
             )}
           </div>
@@ -135,11 +140,11 @@ export function UpdateAvailableModal({
         {!applying && (
           <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:flex-wrap sm:justify-end short:mt-4 short:flex-row short:flex-wrap short:justify-end">
             <Button type="button" variant="outline" onClick={onCancel}>
-              Agora não
+              {t("Agora não")}
             </Button>
             <Button type="button" onClick={onConfirm}>
               <Download />
-              {canAutoUpdate ? "Baixar agora" : "Abrir download"}
+              {canAutoUpdate ? t("Baixar agora") : t("Abrir download")}
             </Button>
           </div>
         )}

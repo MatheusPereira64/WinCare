@@ -1,5 +1,6 @@
 import type { LogLine } from "./types";
 
+import { t } from "@/lib/i18n";
 export interface CommandInsight {
   title: string;
   label: string;
@@ -10,10 +11,18 @@ export interface CommandInsight {
 }
 
 const TONE_LABEL: Record<CommandInsight["tone"], string> = {
-  running: "Em andamento",
-  success: "Concluído",
-  error: "Falhou",
-  info: "Concluído",
+  get running() {
+    return t("Em andamento");
+  },
+  get success() {
+    return t("Concluído");
+  },
+  get error() {
+    return t("Falhou");
+  },
+  get info() {
+    return t("Concluído");
+  },
 };
 
 /** Junta "c o n c l u í d a" (UTF-16 lido errado) e limpa CR de progresso. */
@@ -68,16 +77,16 @@ function meaningfulMessage(texts: string[]) {
 function classify(text: string, running: boolean, status?: string): CommandInsight["tone"] {
   if (running) return "running";
   if (status === "error") return "error";
-  const t = text.toLowerCase();
+  const lower = text.toLowerCase();
   if (
     /n[aã]o encontrou nenhuma viola|nenhuma corrup[cç][aã]o|conclu[ií]da? com [eê]xito|n[aã]o encontrou problemas|verificou o sistema de arquivos|no component store corruption|completed successfully/i.test(
-      t,
+      lower,
     )
   ) {
     return "success";
   }
   if (
-    /encontrou arquivos corrompidos|falha|erro|negada|n[aã]o foi poss|access is denied/i.test(t)
+    /encontrou arquivos corrompidos|falha|erro|negada|n[aã]o foi poss|access is denied/i.test(lower)
   ) {
     return "error";
   }
@@ -86,10 +95,10 @@ function classify(text: string, running: boolean, status?: string): CommandInsig
 }
 
 function friendlyTitle(tone: CommandInsight["tone"], toolName?: string, running?: boolean) {
-  if (running) return toolName || "Operação em andamento";
-  if (tone === "success") return toolName || "Concluído";
-  if (tone === "error") return toolName || "Não foi possível concluir";
-  return toolName || "Resultado";
+  if (running) return toolName || t("Operação em andamento");
+  if (tone === "success") return toolName || t("Concluído");
+  if (tone === "error") return toolName || t("Não foi possível concluir");
+  return toolName || t("Resultado");
 }
 
 function detectPhase(
@@ -99,62 +108,66 @@ function detectPhase(
   progress: number | null,
 ) {
   if (!running) return null;
-  const t = `${joined} ${toolName || ""}`.toLowerCase();
-  if (/sfc|prote[cç][aã]o de recursos|arquivos do sistema/.test(t)) {
+  const lower = `${joined} ${toolName || ""}`.toLowerCase();
+  if (/sfc|prote[cç][aã]o de recursos|arquivos do sistema/.test(lower)) {
     const phase = joined.match(/fase\s+(\d+)\s+de\s+(\d+)/i);
-    if (phase) return `Verificando arquivos do sistema · fase ${phase[1]} de ${phase[2]}`;
-    if (progress != null && progress >= 99) return "Finalizando a verificação dos arquivos";
-    return "Verificando arquivos do sistema";
+    if (phase)
+      return t("Verificando arquivos do sistema · fase {phase} de {phase2}", {
+        phase: phase[1],
+        phase2: phase[2],
+      });
+    if (progress != null && progress >= 99) return t("Finalizando a verificação dos arquivos");
+    return t("Verificando arquivos do sistema");
   }
-  if (/dism|restorehealth|scanhealth|checkhealth|imagem do windows/.test(t)) {
-    if (/restorehealth|restauração/.test(t)) return "Reparando a imagem do Windows";
-    return "Analisando a imagem do Windows";
+  if (/dism|restorehealth|scanhealth|checkhealth|imagem do windows/.test(lower)) {
+    if (/restorehealth|restauração/.test(lower)) return t("Reparando a imagem do Windows");
+    return t("Analisando a imagem do Windows");
   }
-  if (/chkdsk|sistema de arquivos|verifica[cç][aã]o de disco/.test(t)) {
-    return "Verificando o disco";
+  if (/chkdsk|sistema de arquivos|verifica[cç][aã]o de disco/.test(lower)) {
+    return t("Verificando o disco");
   }
-  if (/ping/.test(t)) return "Testando a conexão";
-  if (/nslookup|dns/.test(t)) return "Consultando DNS";
-  if (/tracert/.test(t)) return "Rastreando a rota";
-  return "Aguardando resposta do Windows";
+  if (/ping/.test(lower)) return t("Testando a conexão");
+  if (/nslookup|dns/.test(lower)) return t("Consultando DNS");
+  if (/tracert/.test(lower)) return t("Rastreando a rota");
+  return t("Aguardando resposta do Windows");
 }
 
 function friendlyMessage(normalized: string, tone: CommandInsight["tone"], running: boolean) {
-  const t = normalized.toLowerCase();
-  if (/n[aã]o encontrou nenhuma viola[cç][aã]o/.test(t)) {
-    return "Nenhuma violação de integridade. Os arquivos do Windows estão íntegros.";
+  const lower = normalized.toLowerCase();
+  if (/n[aã]o encontrou nenhuma viola[cç][aã]o/.test(lower)) {
+    return t("Nenhuma violação de integridade. Os arquivos do Windows estão íntegros.");
   }
-  if (/encontrou arquivos corrompidos/.test(t) && /reparou|corrigiu/.test(t)) {
-    return "Arquivos corrompidos foram encontrados e reparados.";
+  if (/encontrou arquivos corrompidos/.test(lower) && /reparou|corrigiu/.test(lower)) {
+    return t("Arquivos corrompidos foram encontrados e reparados.");
   }
-  if (/encontrou arquivos corrompidos/.test(t)) {
-    return "Arquivos corrompidos encontrados. Pode ser necessário o DISM RestoreHealth.";
+  if (/encontrou arquivos corrompidos/.test(lower)) {
+    return t("Arquivos corrompidos encontrados. Pode ser necessário o DISM RestoreHealth.");
   }
-  if (/nenhuma corrup[cç][aã]o|no component store corruption/.test(t)) {
-    return "Nenhuma corrupção detectada na imagem do Windows.";
+  if (/nenhuma corrup[cç][aã]o|no component store corruption/.test(lower)) {
+    return t("Nenhuma corrupção detectada na imagem do Windows.");
   }
-  if (/n[aã]o encontrou problemas|verificou o sistema de arquivos/.test(t)) {
-    return "O disco foi verificado e não há problemas no sistema de arquivos.";
+  if (/n[aã]o encontrou problemas|verificou o sistema de arquivos/.test(lower)) {
+    return t("O disco foi verificado e não há problemas no sistema de arquivos.");
   }
-  if (/agendada? na pr[oó]xima/.test(t)) {
-    return "A verificação de disco foi agendada para a próxima reinicialização.";
+  if (/agendada? na pr[oó]xima/.test(lower)) {
+    return t("A verificação de disco foi agendada para a próxima reinicialização.");
   }
-  if (/opera[cç][aã]o foi conclu[ií]da com [eê]xito|completed successfully/.test(t)) {
-    return "A operação terminou com êxito.";
+  if (/opera[cç][aã]o foi conclu[ií]da com [eê]xito|completed successfully/.test(lower)) {
+    return t("A operação terminou com êxito.");
   }
-  if (/iniciando a verifica|essa opera[cç][aã]o pode demorar/.test(t)) {
-    return "A verificação começou. Isso pode levar vários minutos.";
+  if (/iniciando a verifica|essa opera[cç][aã]o pode demorar/.test(lower)) {
+    return t("A verificação começou. Isso pode levar vários minutos.");
   }
   if (running && /\d+\s*%/.test(normalized)) {
-    return "Processando… isso pode levar vários minutos.";
+    return t("Processando… isso pode levar vários minutos.");
   }
   if (tone === "error") {
-    return normalized || "O comando terminou com erro.";
+    return normalized || t("O comando terminou com erro.");
   }
   if (normalized.length > 160) return `${normalized.slice(0, 157)}…`;
   return (
     normalized ||
-    (running ? "Aguardando a primeira resposta do Windows…" : "Sem detalhes adicionais.")
+    (running ? t("Aguardando a primeira resposta do Windows…") : t("Sem detalhes adicionais."))
   );
 }
 

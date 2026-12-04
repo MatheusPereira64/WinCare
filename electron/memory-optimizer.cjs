@@ -5,6 +5,7 @@ const path = require("path");
 
 const logger = require("./logger.cjs");
 
+const { t } = require("./i18n.cjs");
 function snapshotRam() {
   const total = os.totalmem();
   const free = os.freemem();
@@ -111,7 +112,7 @@ async function optimizeMemory() {
     return {
       ok: false,
       reason: "unsupported",
-      message: "A otimização de memória só está disponível no Windows.",
+      message: t("A otimização de memória só está disponível no Windows."),
     };
   }
 
@@ -130,7 +131,7 @@ async function optimizeMemory() {
     return {
       ok: false,
       reason: "failed",
-      message: error instanceof Error ? error.message : "Falha ao otimizar a memória.",
+      message: error instanceof Error ? error.message : t("Falha ao otimizar a memória."),
       before,
       after: snapshotRam(),
       freedMb: 0,
@@ -156,8 +157,8 @@ async function optimizeMemory() {
     standbyPurged,
     message:
       freedMb > 0
-        ? `Liberou cerca de ${freedMb} MB de RAM.`
-        : "Otimização concluída. A RAM em uso não caiu de forma visível neste momento.",
+        ? t("Liberou cerca de {freedMb} MB de RAM.", { freedMb })
+        : t("Otimização concluída. A RAM em uso não caiu de forma visível neste momento."),
   };
 }
 

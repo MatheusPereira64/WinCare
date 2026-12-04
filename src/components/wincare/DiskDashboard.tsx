@@ -15,21 +15,69 @@ import { ChoiceChips } from "./ChoiceChips";
 import { ConfirmModal } from "./ConfirmModal";
 import { Panel } from "./Panel";
 
+import { t } from "@/lib/i18n";
 type Slice = DiskCategory | "other";
 
 /** Cor e nome de cada fatia (tokens do tema: funciona no claro e no escuro). */
 const SLICES: Record<Slice, { label: string; color: string }> = {
-  apps: { label: "Aplicativos", color: "var(--chart-1)" },
-  system: { label: "Windows", color: "var(--chart-3)" },
-  pictures: { label: "Imagens", color: "var(--chart-2)" },
-  videos: { label: "Vídeos", color: "oklch(0.68 0.19 22)" },
-  downloads: { label: "Downloads", color: "var(--chart-4)" },
-  documents: { label: "Documentos", color: "var(--success)" },
-  desktop: { label: "Área de Trabalho", color: "oklch(0.74 0.15 330)" },
-  music: { label: "Músicas", color: "oklch(0.78 0.12 190)" },
-  recycle: { label: "Lixeira", color: "oklch(0.6 0.06 260)" },
+  apps: {
+    get label() {
+      return t("Aplicativos");
+    },
+    color: "var(--chart-1)",
+  },
+  system: {
+    get label() {
+      return t("Windows");
+    },
+    color: "var(--chart-3)",
+  },
+  pictures: {
+    get label() {
+      return t("Imagens");
+    },
+    color: "var(--chart-2)",
+  },
+  videos: {
+    get label() {
+      return t("Vídeos");
+    },
+    color: "oklch(0.68 0.19 22)",
+  },
+  downloads: {
+    get label() {
+      return t("Downloads");
+    },
+    color: "var(--chart-4)",
+  },
+  documents: {
+    get label() {
+      return t("Documentos");
+    },
+    color: "var(--success)",
+  },
+  desktop: {
+    get label() {
+      return t("Área de Trabalho");
+    },
+    color: "oklch(0.74 0.15 330)",
+  },
+  music: {
+    get label() {
+      return t("Músicas");
+    },
+    color: "oklch(0.78 0.12 190)",
+  },
+  recycle: {
+    get label() {
+      return t("Lixeira");
+    },
+    color: "oklch(0.6 0.06 260)",
+  },
   other: {
-    label: "Outros",
+    get label() {
+      return t("Outros");
+    },
     color: "color-mix(in oklab, var(--muted-foreground) 55%, transparent)",
   },
 };
@@ -97,12 +145,14 @@ export function DiskDashboard({ compact = false }: { compact?: boolean }) {
         ? await native.clearDiskFolder("recycle")
         : { ok: true, freedBytes: data?.sizes.recycle };
       if (out.ok) {
-        toast.success("Lixeira esvaziada.", {
-          description: out.freedBytes ? `${formatBytes(out.freedBytes)} liberados.` : undefined,
+        toast.success(t("Lixeira esvaziada."), {
+          description: out.freedBytes
+            ? t("{size} liberados.", { size: formatBytes(out.freedBytes) })
+            : undefined,
         });
         invalidateSystemData();
         setRefresh((n) => n + 1);
-      } else toast.error("Não foi possível esvaziar a Lixeira.", { description: out.reason });
+      } else toast.error(t("Não foi possível esvaziar a Lixeira."), { description: out.reason });
     } finally {
       setEmptying(false);
     }
@@ -110,19 +160,20 @@ export function DiskDashboard({ compact = false }: { compact?: boolean }) {
 
   const running = data?.state === "running";
   const recycleBytes = data?.sizes.recycle ?? 0;
-  const smartOk = !disk || /^ok$/i.test(disk.smart);
+  const smartKnown = !!disk?.smart;
+  const smartOk = !disk || !disk.smart || /^ok$/i.test(disk.smart);
 
   return (
     <Panel variant={compact ? "default" : "hero"} padding={compact ? "md" : "lg"} className="gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <HardDrive aria-hidden className="size-6 text-primary" />
-          <h2 className="text-xl font-semibold tracking-tight">Disco</h2>
+          <h2 className="text-xl font-semibold tracking-tight">{t("Disco")}</h2>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {letters.length > 1 && (
             <ChoiceChips
-              label="Unidade"
+              label={t("Unidade")}
               value={drive}
               options={letters.map((l) => ({ value: l, label: `${l}:` }))}
               onChange={setDrive}
@@ -135,10 +186,10 @@ export function DiskDashboard({ compact = false }: { compact?: boolean }) {
             className="rounded-full"
             disabled={running}
             onClick={() => setRefresh((n) => n + 1)}
-            title="Medir de novo"
+            title={t("Medir de novo")}
           >
             {running ? <Loader2 className="animate-spin" /> : <RefreshCw />}
-            {running ? "Medindo…" : "Atualizar"}
+            {running ? t("Medindo…") : t("Atualizar")}
           </Button>
         </div>
       </div>
@@ -151,7 +202,7 @@ export function DiskDashboard({ compact = false }: { compact?: boolean }) {
       >
         <Donut data={data} slices={slices} />
         <ul
-          aria-label="O que ocupa a unidade"
+          aria-label={t("O que ocupa a unidade")}
           className={cn("grid gap-x-6 gap-y-3", !compact && "@xl/main:grid-cols-2")}
         >
           {slices.map((s) => (
@@ -171,51 +222,67 @@ export function DiskDashboard({ compact = false }: { compact?: boolean }) {
           ))}
           {!slices.length && (
             <li className="text-sm text-muted-foreground">
-              {running ? "Medindo o que ocupa a unidade…" : "Sem dados ainda."}
+              {running ? t("Medindo o que ocupa a unidade…") : t("Sem dados ainda.")}
             </li>
           )}
         </ul>
       </div>
       <p className="-mt-2 text-xs text-muted-foreground" aria-live="polite">
         {running
-          ? `Medindo pastas (${data?.progress?.done ?? 0} de ${data?.progress?.total ?? 9})… ${data?.at ? "Números da medição anterior enquanto isso." : "Unidades com muitos jogos podem levar alguns minutos."}`
+          ? t("Medindo pastas ({done} de {total})… {v}", {
+              done: data?.progress?.done ?? 0,
+              total: data?.progress?.total ?? 9,
+              v: data?.at
+                ? t("Números da medição anterior enquanto isso.")
+                : t("Unidades com muitos jogos podem levar alguns minutos."),
+            })
           : data?.at
-            ? `Medido ${formatAge(data.at)}. "Outros" é o resto do espaço usado (arquivos de programas fora das pastas padrão, jogos em outras pastas, arquivo de paginação).`
+            ? t(
+                'Medido {at}. "Outros" é o resto do espaço usado (arquivos de programas fora das pastas padrão, jogos em outras pastas, arquivo de paginação).',
+                { at: formatAge(data.at) },
+              )
             : ""}
       </p>
 
       <div className="grid gap-3 @2xl/main:grid-cols-2">
         <StatusCard
           icon={HeartPulse}
-          title="Saúde"
-          value={disk ? (smartOk ? "Boa" : "Atenção") : "—"}
-          tone={smartOk ? "text-success" : "text-warning"}
+          title={t("Saúde")}
+          value={
+            disk ? (!smartKnown ? t("Sem informação") : smartOk ? t("Boa") : t("Atenção")) : "—"
+          }
+          tone={!smartKnown ? "text-muted-foreground" : smartOk ? "text-success" : "text-warning"}
           detail={
             !disk
-              ? "Lendo o autodiagnóstico da unidade…"
-              : smartOk
-                ? "Esta unidade está em boas condições (SMART)."
-                : `O autodiagnóstico (SMART) informou: ${disk.smart}. Faça backup dos seus arquivos.`
+              ? t("Lendo o autodiagnóstico da unidade…")
+              : !smartKnown
+                ? t("O Windows não informou o autodiagnóstico (SMART) desta unidade.")
+                : smartOk
+                  ? t("Esta unidade está em boas condições (SMART).")
+                  : t(
+                      "O autodiagnóstico (SMART) informou: {smart}. Faça backup dos seus arquivos.",
+                      { smart: disk.smart },
+                    )
           }
         />
         <StatusCard
           icon={HardDrive}
-          title="Tipo"
+          title={t("Tipo")}
           value={disk?.type ?? "—"}
           detail={
             disk
-              ? `${disk.model}${typeof disk.temperature === "number" ? ` · ${disk.temperature} °C` : ""}`
+              ? `${disk.model}${typeof disk.temperature === "number" ? t(" · {temperature} °C", { temperature: disk.temperature }) : ""}`
               : "—"
           }
         />
       </div>
 
       <div className="space-y-2">
-        <h3 className="text-sm font-semibold">Componentes</h3>
+        <h3 className="text-sm font-semibold">{t("Componentes")}</h3>
         <div className="grid gap-3 @2xl/main:grid-cols-2">
           <ComponentCard
             icon={Trash2}
-            title="Lixeira"
+            title={t("Lixeira")}
             bytes={recycleBytes}
             total={data?.usedBytes ?? 1}
             action={
@@ -227,18 +294,18 @@ export function DiskDashboard({ compact = false }: { compact?: boolean }) {
                 disabled={!recycleBytes || emptying}
                 onClick={() => setConfirm(true)}
               >
-                {emptying ? <Loader2 className="animate-spin" /> : null} Liberar
+                {emptying ? <Loader2 className="animate-spin" /> : null} {t("Liberar")}
               </Button>
             }
           />
           <ComponentCard
             icon={Download}
-            title="Downloads"
+            title={t("Downloads")}
             bytes={data?.sizes.downloads ?? 0}
             total={data?.usedBytes ?? 1}
             action={
               <Button asChild size="sm" variant="ghost" className="h-7 rounded-full text-primary">
-                <Link to="/limpeza">Revisar</Link>
+                <Link to="/limpeza">{t("Revisar")}</Link>
               </Button>
             }
           />
@@ -247,15 +314,17 @@ export function DiskDashboard({ compact = false }: { compact?: boolean }) {
 
       <ConfirmModal
         open={confirm}
-        title="Esvaziar a Lixeira?"
-        confirmLabel="Esvaziar"
+        title={t("Esvaziar a Lixeira?")}
+        confirmLabel={t("Esvaziar")}
         destructive
         onConfirm={() => void emptyRecycle()}
         onCancel={() => setConfirm(false)}
       >
         <p className="text-sm text-muted-foreground">
-          {formatBytes(recycleBytes)} na Lixeira serão apagados de vez. Depois disso não dá para
-          restaurar esses arquivos.
+          {t(
+            "{recycleBytes} na Lixeira serão apagados de vez. Depois disso não dá para restaurar esses arquivos.",
+            { recycleBytes: formatBytes(recycleBytes) },
+          )}
         </p>
       </ConfirmModal>
     </Panel>
@@ -284,8 +353,11 @@ function Donut({
       role="img"
       aria-label={
         data
-          ? `${gbText(data.freeBytes)} GB livres de ${gbText(data.totalBytes)} GB`
-          : "Lendo a unidade"
+          ? t("{gbText} GB livres de {gbText2} GB", {
+              gbText: gbText(data.freeBytes),
+              gbText2: gbText(data.totalBytes),
+            })
+          : t("Lendo a unidade")
       }
     >
       <svg viewBox="0 0 180 180" className="size-56 -rotate-90" aria-hidden>
@@ -319,9 +391,9 @@ function Donut({
           <span className="ml-1 text-sm font-medium text-muted-foreground">GB</span>
         </p>
         <p className="text-xs text-muted-foreground">
-          de {data ? gbText(data.totalBytes) : "—"} GB
+          {t("de {total} GB", { total: data ? gbText(data.totalBytes) : "—" })}
           <br />
-          disponíveis
+          {t("disponíveis")}
         </p>
       </div>
     </div>
@@ -378,7 +450,9 @@ function ComponentCard({
         />
       </div>
       <div className="flex items-center justify-between gap-2">
-        <span className="text-xs text-muted-foreground">Em uso: {formatBytes(bytes)}</span>
+        <span className="text-xs text-muted-foreground">
+          {t("Em uso: {bytes}", { bytes: formatBytes(bytes) })}
+        </span>
         {action}
       </div>
     </div>

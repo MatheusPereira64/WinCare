@@ -10,13 +10,24 @@ import { Panel, PanelHeader } from "./Panel";
 import { StatusBadge } from "./StatusBadge";
 import type { DiskUsageFolder, StartupItem, SystemInfo, TopProcess } from "@/lib/wincare/types";
 
+import { t } from "@/lib/i18n";
 const findingTone: Record<Finding["tone"], Tone> = {
   ok: "success",
   warn: "warning",
   bad: "danger",
 };
 
-const findingLabel = { ok: "Ok", warn: "Atenção", bad: "Problema" };
+const findingLabel = {
+  get ok() {
+    return t("Ok");
+  },
+  get warn() {
+    return t("Atenção");
+  },
+  get bad() {
+    return t("Problema");
+  },
+};
 
 export function SymptomDiagnosis({
   info,
@@ -39,13 +50,15 @@ export function SymptomDiagnosis({
     <Panel>
       <PanelHeader
         icon={Stethoscope}
-        title="O que está acontecendo?"
-        description="Escolha o sintoma. O WinCare cruza CPU, memória, disco, inicialização e os processos reais — não é uma lista genérica."
+        title={t("O que está acontecendo?")}
+        description={t(
+          "Escolha o sintoma. O WinCare cruza CPU, memória, disco, inicialização e os processos reais — não é uma lista genérica.",
+        )}
       />
 
       <div
         role="radiogroup"
-        aria-label="Sintoma"
+        aria-label={t("Sintoma")}
         className="flex flex-wrap gap-2"
         onKeyDown={(e) => handleRovingKeyDown(e)}
       >
@@ -72,7 +85,7 @@ export function SymptomDiagnosis({
       {/* Região sempre montada: o Narrador anuncia o resultado ao escolher um sintoma. */}
       <div aria-live="polite">
         {findings.length > 0 && (
-          <ul className="space-y-2" aria-label="Resultado do diagnóstico">
+          <ul className="space-y-2" aria-label={t("Resultado do diagnóstico")}>
             {findings.map((f) => (
               <li
                 key={f.id}
@@ -90,7 +103,7 @@ export function SymptomDiagnosis({
                     to={f.href}
                     className="shrink-0 text-xs font-medium text-primary hover:underline"
                   >
-                    {f.action || "Abrir"}
+                    {f.action || t("Abrir")}
                   </Link>
                 )}
               </li>

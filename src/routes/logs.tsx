@@ -22,19 +22,21 @@ import { cn } from "@/lib/utils";
 import { actions, useStore } from "@/lib/wincare/store";
 import { formatLog } from "@/lib/wincare/runner";
 
+import { t, intlLocale } from "@/lib/i18n";
 export const Route = createFileRoute("/logs")({
   head: () => ({
     meta: [
-      { title: "Histórico e logs de execução | WinCare" },
+      { title: t("Histórico e logs de execução | WinCare") },
       {
         name: "description",
-        content:
+        content: t(
           "Todas as execuções registradas com horário, comando e resultado. Exporte em TXT ou PDF e copie o log.",
+        ),
       },
-      { property: "og:title", content: "Histórico e logs de execução | WinCare" },
+      { property: "og:title", content: t("Histórico e logs de execução | WinCare") },
       {
         property: "og:description",
-        content: "Registro completo das manutenções feitas no computador.",
+        content: t("Registro completo das manutenções feitas no computador."),
       },
     ],
   }),
@@ -64,8 +66,9 @@ function LogsPage() {
   const fullText = runs
     .map(
       (r) =>
-        `=== ${new Date(r.startedAt).toLocaleString("pt-BR")} — ${r.toolName} ===\n` +
-        `Comando: ${r.command}\n${formatLog(r.lines)}\nResultado: ${r.result ?? "-"}\n`,
+        `=== ${new Date(r.startedAt).toLocaleString(intlLocale())} — ${r.toolName} ===\n` +
+        `${t("Comando: {command}", { command: r.command })}\n${formatLog(r.lines)}\n` +
+        `${t("Resultado: {result}", { result: r.result ?? "-" })}\n`,
     )
     .join("\n");
 
@@ -93,8 +96,8 @@ function LogsPage() {
     <div className="space-y-6">
       <PageHeader
         icon={ScrollText}
-        title="Logs"
-        subtitle="O que foi executado neste computador, quando e com qual resultado."
+        title={t("Logs")}
+        subtitle={t("O que foi executado neste computador, quando e com qual resultado.")}
         actions={
           <>
             <Button variant="secondary" size="sm" onClick={exportTxt} disabled={!runs.length}>
@@ -109,10 +112,10 @@ function LogsPage() {
               disabled={!runs.length}
               onClick={async () => {
                 await navigator.clipboard.writeText(fullText);
-                toast.success("Log completo copiado para a área de transferência");
+                toast.success(t("Log completo copiado para a área de transferência"));
               }}
             >
-              <Copy /> Copiar
+              <Copy /> {t("Copiar")}
             </Button>
             <Button
               variant="ghost"
@@ -120,10 +123,10 @@ function LogsPage() {
               disabled={!runs.length}
               onClick={() => {
                 actions.clearRuns();
-                toast.success("Histórico apagado");
+                toast.success(t("Histórico apagado"));
               }}
             >
-              <Trash2 /> Limpar
+              <Trash2 /> {t("Limpar")}
             </Button>
           </>
         }
@@ -132,25 +135,30 @@ function LogsPage() {
       {runs.length === 0 ? (
         <EmptyState
           icon={ScrollText}
-          title="Nenhuma execução registrada ainda"
-          description="Quando você executar uma ferramenta, o resultado e a saída completa aparecem aqui."
+          title={t("Nenhuma execução registrada ainda")}
+          description={t(
+            "Quando você executar uma ferramenta, o resultado e a saída completa aparecem aqui.",
+          )}
         />
       ) : (
         <>
           <ChoiceChips
-            label="Filtrar execuções"
+            label={t("Filtrar execuções")}
             value={filter}
             onChange={setFilter}
             options={[
-              { value: "all", label: `Todas (${runs.length})` },
-              { value: "success", label: `Sucesso (${runs.length - errorCount})` },
-              { value: "error", label: `Com erro (${errorCount})` },
+              { value: "all", label: t("Todas ({length})", { length: runs.length }) },
+              {
+                value: "success",
+                label: t("Sucesso ({length})", { length: runs.length - errorCount }),
+              },
+              { value: "error", label: t("Com erro ({errorCount})", { errorCount }) },
             ]}
           />
           {visible.length === 0 ? (
-            <EmptyState icon={CheckCircle2} title="Nenhuma execução neste filtro" />
+            <EmptyState icon={CheckCircle2} title={t("Nenhuma execução neste filtro")} />
           ) : (
-            <ListPanel label="Execuções registradas">
+            <ListPanel label={t("Execuções registradas")}>
               {visible.map((run) => {
                 const open = expanded === run.id;
                 const duration = formatDuration(run);
@@ -175,7 +183,7 @@ function LogsPage() {
                         </span>
                       </span>
                       <span className="shrink-0 text-right text-xs tabular-nums text-muted-foreground">
-                        {new Date(run.startedAt).toLocaleString("pt-BR", {
+                        {new Date(run.startedAt).toLocaleString(intlLocale(), {
                           dateStyle: "short",
                           timeStyle: "short",
                         })}

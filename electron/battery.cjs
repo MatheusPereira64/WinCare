@@ -13,6 +13,7 @@ const os = require("os");
 const path = require("path");
 const { psFileJson } = require("./powershell.cjs");
 
+const { t } = require("./i18n.cjs");
 /** Pontos no gráfico de capacidade (um por mês, os mais recentes). */
 const MAX_HISTORY_POINTS = 24;
 
@@ -111,11 +112,11 @@ function acShare(xml) {
 /** Converte o XML do `powercfg /batteryreport /xml` no formato do app (BatteryReport). */
 function parseBatteryReportXml(xml) {
   const text = String(xml || "");
-  if (!/<BatteryReport[\s>]/.test(text)) throw new Error("Relatório de bateria inválido.");
+  if (!/<BatteryReport[\s>]/.test(text)) throw new Error(t("Relatório de bateria inválido."));
 
   const batteries = elements(block(text, "Batteries"), "Battery")
     .map((b) => ({
-      name: b.Id || "Bateria",
+      name: b.Id || t("Bateria"),
       manufacturer: b.Manufacturer || "",
       chemistry: b.Chemistry || "",
       designMwh: toInt(b.DesignCapacity),
@@ -203,11 +204,11 @@ async function countBatteries() {
 
 /** Relatório HTML completo do Windows em `dir` (pasta de dados do app). Devolve o caminho. */
 async function writeFullBatteryReport(dir, { timeoutMs = 30000 } = {}) {
-  if (process.platform !== "win32") throw new Error("Disponível só no Windows.");
+  if (process.platform !== "win32") throw new Error(t("Disponível só no Windows."));
   fs.mkdirSync(dir, { recursive: true });
   const file = path.join(dir, "battery-report.html");
   await runPowerCfgReport(["/batteryreport", "/output", file], timeoutMs);
-  if (!fs.existsSync(file)) throw new Error("O Windows não gerou o relatório.");
+  if (!fs.existsSync(file)) throw new Error(t("O Windows não gerou o relatório."));
   return file;
 }
 

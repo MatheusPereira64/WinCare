@@ -244,3 +244,87 @@ test("ícone com alerta: ponto âmbar no canto, resto intacto", () => {
   const bgra = paintAlertDot(base, size, { r: 245, g: 158, b: 11 });
   assert.deepEqual([...bgra.subarray((c * size + c) * 4, (c * size + c) * 4 + 3)], [11, 158, 245]);
 });
+
+test("saúde dos discos: avisa, avisa de novo ao piorar, não pisca e lembra no dia seguinte", () => {
+  const { evaluateDiskHealth } = require("../alerts.cjs");
+  const ssd = (level) => ({ id: "0", model: "Samsung SSD 980", letters: ["C:"], level });
+  const hdd = (level) => ({ id: "1", model: "WDC WD10EZEX", letters: ["D:"], level });
+  const enabledTypes = ["diskHealth"];
+  const start = Date.parse("2026-11-18T08:00:00Z");
+  let state = {};
+  let lastNotificationAt = 0;
+  let now = start + 10 * MIN; // depois da carência de início
+  /** Uma leitura e, se houver aviso devido, "mostra" (como o background.cjs). */
+  const step = (disks, advanceMs = 30 * MIN) => {
+    now += advanceMs;
+    const result = evaluateDiskHealth(disks ? { disks } : null, state);
+    state = nextAlertState(state, result, now);
+    const { due } = dueNotifications(
+      { diskHealth: state },
+      { now, enabledTypes, startedAt: start, lastNotificationAt },
+    );
+    if (due.length) {
+      state = { ...state, lastNotifiedAt: now, episodeNotified: true };
+      lastNotificationAt = now;
+    }
+    return due.length > 0;
+  };
+
+  assert.equal(step([ssd("good"), hdd("good")]), false);
+  assert.equal(state.active, false);
+  assert.equal(step([ssd("good"), hdd("warn")]), true, "Atenção: avisa");
+  assert.equal(step([ssd("good"), hdd("warn")]), false, "mesmo problema: não repete");
+  assert.equal(step([ssd("good"), hdd("bad")]), true, "piorou para Risco de falha: avisa na hora");
+  assert.equal(step([ssd("good"), hdd("good")]), false);
+  assert.equal(state.active, true, "uma leitura boa não apaga o alerta");
+  assert.equal(step([ssd("good"), hdd("bad")]), false, "oscilou de volta: já avisado");
+  assert.equal(step([ssd("warn"), hdd("bad")]), true, "outro disco entrou: avisa na hora");
+  assert.equal(step(null), false, "leitura falhou: nada muda");
+  assert.equal(state.active, true);
+  assert.equal(step([ssd("warn"), hdd("bad")], DAY), true, "lembrete depois de 1 dia");
+
+  for (let i = 0; i < 3; i++) step([ssd("good"), hdd("good")]);
+  assert.equal(state.active, false, "3 leituras seguidas sem problema desligam");
+  assert.equal(step([ssd("good"), hdd("warn")]), true, "voltou depois de resolvido: episódio novo");
+
+  // Disco sem status conhecido (ex.: disco virtual) não é alarme.
+  assert.equal(evaluateDiskHealth({ disks: [ssd("unknown")] }, {}).active, false);
+  assert.equal(evaluateDiskHealth({ disks: [] }, {}), null, "lista vazia: não dá para afirmar");
+});
+
+test("saúde dos discos: textos dizem qual disco e o que fazer; clique abre Disco", () => {
+  const { describeAlert, evaluateDiskHealth } = require("../alerts.cjs");
+  const bad = evaluateDiskHealth(
+    { disks: [{ id: "1", model: "WDC WD10EZEX", letters: ["D:", "E:"], level: "bad" }] },
+    {},
+  );
+  const text = describeAlert("diskHealth", bad.detail);
+  assert.equal(text.title, "Um disco pode estar falhando");
+  assert.match(text.body, /WDC WD10EZEX \(D: E:\) como com defeito/);
+  assert.match(text.body, /Copie seus arquivos importantes/);
+  assert.equal(text.short, "Disco D: E: com risco de falha");
+  assert.equal(composeNotification(["diskHealth"], { diskHealth: bad.detail }).route, "/disco");
+
+  const warn = evaluateDiskHealth(
+    { disks: [{ id: "2", model: "Kingston USB", letters: [], level: "warn" }] },
+    {},
+  );
+  const warnText = describeAlert("diskHealth", warn.detail);
+  assert.equal(warnText.title, "Um disco precisa de atenção");
+  assert.equal(warnText.short, "Kingston USB precisa de atenção");
+
+  const two = evaluateDiskHealth(
+    {
+      disks: [
+        { id: "2", model: "Kingston USB", letters: [], level: "warn" },
+        { id: "1", model: "WDC", letters: ["D:"], level: "bad" },
+      ],
+    },
+    {},
+  );
+  const twoText = describeAlert("diskHealth", two.detail);
+  assert.match(twoText.title, /^2 discos com problema/);
+  assert.ok(twoText.body.indexOf("WDC") < twoText.body.indexOf("Kingston"), "o pior primeiro");
+  // Estado salvo antigo/corrompido não quebra o texto.
+  assert.equal(describeAlert("diskHealth", {}).title, "Um disco precisa de atenção");
+});

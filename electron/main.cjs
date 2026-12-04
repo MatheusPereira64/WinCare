@@ -1,3 +1,6 @@
+// Medição (WINCARE_TRACE_SPAWNS): antes de qualquer módulo pegar o child_process.
+require("./trace-spawns.cjs");
+
 /* Mais threads de E/S: varrer caches com centenas de milhares de arquivos é lento com 4. */
 process.env.UV_THREADPOOL_SIZE = process.env.UV_THREADPOOL_SIZE || "16";
 
@@ -14,12 +17,18 @@ const {
   powerMonitor,
   screen,
 } = require("electron");
+const { createIdleRelease, releaseDelayMs, trackInflight } = require("./idle-release.cjs");
+const { isUpdating: programUpdatesRunning } = require("./program-updates.cjs");
+
+/** Chamadas do renderer em andamento: com alguma rodando, a janela escondida não é liberada. */
+const inflightCalls = trackInflight(ipcMain);
 const { spawn, exec, execFile } = require("child_process");
 const fs = require("fs");
 const path = require("path");
 const url = require("url");
 const os = require("os");
 const logger = require("./logger.cjs");
+const i18n = require("./i18n.cjs");
 const updater = require("./updater.cjs");
 const { enrichSystemInfo } = require("./system-metrics.cjs");
 const { isWindowsAdmin, psFileJson } = require("./powershell.cjs");
@@ -29,11 +38,19 @@ const { parseApplyArgs, parseOkFile, parseRolledBack, runApply } = require("./up
 const { optimizeMemory } = require("./memory-optimizer.cjs");
 const history = require("./maintenance-history.cjs");
 const background = require("./background.cjs");
-const { disposeTrayPanel, hidePanel, initTrayPanel, togglePanel } = require("./tray-panel.cjs");
+const {
+  disposeTrayPanel,
+  hidePanel,
+  initTrayPanel,
+  preparePanel,
+  togglePanel,
+} = require("./tray-panel.cjs");
 const { listProcesses } = require("./system-tools.cjs");
 const { initShortcuts } = require("./shortcuts.cjs");
 const { initBootTimes } = require("./boot-times.cjs");
 const { countBatteries, readBatteryReport, writeFullBatteryReport } = require("./battery.cjs");
+const { drivesForLetters, readDrives } = require("./disk-health.cjs");
+const { intlLocale, t } = require("./i18n.cjs");
 const {
   computeWindowBounds,
   isDevToolsShortcut,
@@ -173,7 +190,7 @@ function buildAppMenu() {
       label: APP_NAME,
       submenu: [
         {
-          label: "Limpar histórico local",
+          label: t("Limpar histórico local"),
           click: async () => {
             await clearRendererStorage();
             if (mainWindow && !mainWindow.isDestroyed()) {
@@ -182,19 +199,19 @@ function buildAppMenu() {
           },
         },
         {
-          label: "Abrir pasta de logs",
+          label: t("Abrir pasta de logs"),
           click: () => {
             if (logDir) shell.openPath(logDir);
           },
         },
         {
-          label: "Abrir arquivo de log",
+          label: t("Abrir arquivo de log"),
           click: () => {
             if (logFile) shell.openPath(logFile);
           },
         },
         {
-          label: "Verificar atualizações",
+          label: t("Verificar atualizações"),
           click: async () => {
             try {
               const info = await updater.checkForUpdate();
@@ -214,7 +231,7 @@ function buildAppMenu() {
           },
         },
         {
-          label: "Abrir página de releases",
+          label: t("Abrir página de releases"),
           click: async () => {
             try {
               await updater.openLatestReleasePage();
@@ -228,17 +245,17 @@ function buildAppMenu() {
           },
         },
         { type: "separator" },
-        { role: "quit", label: "Sair" },
+        { role: "quit", label: t("Sair") },
       ],
     },
     {
-      label: "Exibir",
+      label: t("Exibir"),
       submenu: [
-        { role: "reload", label: "Recarregar" },
-        { role: "forceReload", label: "Forçar recarregamento" },
+        { role: "reload", label: t("Recarregar") },
+        { role: "forceReload", label: t("Forçar recarregamento") },
         { type: "separator" },
         {
-          label: "Ferramentas de desenvolvedor",
+          label: t("Ferramentas de desenvolvedor"),
           accelerator: "F12",
           // A tecla é tratada no before-input-event; aqui só mostra o atalho.
           registerAccelerator: false,
@@ -246,26 +263,26 @@ function buildAppMenu() {
         },
         { type: "separator" },
         {
-          label: "Aumentar zoom",
+          label: t("Aumentar zoom"),
           accelerator: "CmdOrCtrl+Plus",
           registerAccelerator: false,
           click: () => sendZoomCommand("in"),
         },
         {
-          label: "Diminuir zoom",
+          label: t("Diminuir zoom"),
           accelerator: "CmdOrCtrl+-",
           registerAccelerator: false,
           click: () => sendZoomCommand("out"),
         },
         {
-          label: "Tamanho padrão (100%)",
+          label: t("Tamanho padrão (100%)"),
           accelerator: "CmdOrCtrl+0",
           registerAccelerator: false,
           click: () => sendZoomCommand("reset"),
         },
         { type: "separator" },
         {
-          label: "Atalhos de teclado",
+          label: t("Atalhos de teclado"),
           accelerator: "F1",
           // F1 e "?" já são tratados na página; aqui só mostra a tecla.
           registerAccelerator: false,
@@ -276,7 +293,7 @@ function buildAppMenu() {
           },
         },
         { type: "separator" },
-        { role: "togglefullscreen", label: "Tela cheia" },
+        { role: "togglefullscreen", label: t("Tela cheia") },
       ],
     },
   ];
@@ -382,7 +399,9 @@ function openApp({ to, command } = {}) {
   if (!mainWindow || mainWindow.isDestroyed()) {
     // A janela nova pede o comando pendente ao montar (wincare:takeTrayCommand).
     background.setPendingCommand(command);
-    createWindow(route);
+    // Janela liberada na bandeja: volta na tela em que estava.
+    createWindow(route || releasedRoute || undefined);
+    releasedRoute = null;
     return;
   }
   if (mainWindow.isMinimized()) mainWindow.restore();
@@ -391,6 +410,38 @@ function openApp({ to, command } = {}) {
   if (route) mainWindow.webContents.send("wincare:trayCommand", { type: "navigate", to: route });
   if (command) mainWindow.webContents.send("wincare:trayCommand", command);
 }
+
+/*
+ * Janela fechada para a bandeja: depois de 10 min escondida e sem nada
+ * rodando, a janela é destruída (o processo da interface, ~100 MB medidos, sai
+ * da memória). Abrir de novo recria na mesma tela, como quando o app abre com
+ * o Windows direto na bandeja.
+ */
+let releasingWindow = false;
+let releasedRoute = null;
+const windowRelease = createIdleRelease({
+  delayMs: releaseDelayMs(),
+  canRelease: () =>
+    !!mainWindow &&
+    !mainWindow.isDestroyed() &&
+    !mainWindow.isVisible() &&
+    !isQuitting &&
+    inflightCalls() === 0 &&
+    // A fila de atualizações roda aqui, mas a tela mostra o andamento: espera acabar.
+    !programUpdatesRunning(),
+  release: () => {
+    let hash = "";
+    try {
+      hash = new URL(mainWindow.webContents.getURL()).hash.replace(/^#/, "");
+    } catch {
+      hash = "";
+    }
+    releasedRoute = /^\/[a-z-]*$/.test(hash) ? hash : null;
+    releasingWindow = true;
+    logger.log("window", "Janela escondida liberada da memória", { route: releasedRoute });
+    mainWindow.destroy();
+  },
+});
 
 /** Última leitura do sistema (o monitor de temperatura reaproveita com a janela aberta). */
 let lastSystemInfo = null;
@@ -425,6 +476,8 @@ function createWindow(initialRoute) {
       preload: path.join(__dirname, "preload.cjs"),
       contextIsolation: true,
       nodeIntegration: false,
+      // O preload entrega o idioma à tela antes do primeiro desenho.
+      additionalArguments: [`--wincare-locale=${i18n.getLocale()}`],
     },
   });
   if (icon && process.platform === "win32") {
@@ -506,10 +559,13 @@ function createWindow(initialRoute) {
       logger.warn("updater", "Atualização desfeita", { failedVersion: updateRolledBack });
       void dialog.showMessageBox(mainWindow, {
         type: "warning",
-        title: "Atualização desfeita",
-        message: `A versão ${updateRolledBack} não abriu corretamente neste PC.`,
-        detail:
+        title: t("Atualização desfeita"),
+        message: t("A versão {updateRolledBack} não abriu corretamente neste PC.", {
+          updateRolledBack,
+        }),
+        detail: t(
           "O WinCare voltou sozinho para a versão anterior e seus dados não foram afetados. Tente de novo mais tarde ou baixe o ZIP da página de releases.",
+        ),
         buttons: ["OK"],
       });
     }
@@ -525,13 +581,21 @@ function createWindow(initialRoute) {
 
   // "Manter na bandeja": fechar esconde a janela; Sair (menu/bandeja) fecha de verdade.
   mainWindow.on("close", (event) => {
-    if (isQuitting || !background.keepInTray()) return;
+    if (isQuitting || releasingWindow || !background.keepInTray()) return;
     event.preventDefault();
     mainWindow.hide();
     background.onHiddenToTray();
+    windowRelease.onHidden();
   });
+  mainWindow.on("show", () => windowRelease.onShown());
   mainWindow.on("closed", () => {
     mainWindow = null;
+    windowRelease.dispose();
+    if (releasingWindow) {
+      // Liberada na bandeja: o app continua (ícone e alertas).
+      releasingWindow = false;
+      return;
+    }
     // O painel da bandeja (escondido) também é uma janela: sem isto o app não
     // sairia ao fechar a janela principal com "manter na bandeja" desligado.
     if (!isQuitting) app.quit();
@@ -558,6 +622,9 @@ if (scheduledJob) {
 } else if (hasSingleInstanceLock) {
   app.whenReady().then(() => {
     logger.initLogger(app);
+    // Idioma: o salvo ou, na primeira vez, o do Windows (antes de qualquer janela/bandeja).
+    const language = i18n.initLocale(app);
+    logger.log("app", "Idioma", language);
     logger.log("app", "WinCare iniciado", {
       userData: app.getPath("userData"),
       logFile: logger.getLogPaths().logFile,
@@ -571,6 +638,8 @@ if (scheduledJob) {
       },
     });
     buildAppMenu();
+    // Idioma trocado na tela: menu (Exibir, Ajuda…) no idioma novo.
+    i18n.onLocaleChange(() => buildAppMenu());
     fixShortcutIcons();
     // Primeira vez neste PC = ainda não há preferências do app salvas.
     const firstRun = !fs.existsSync(path.join(app.getPath("userData"), "Local Storage"));
@@ -625,6 +694,8 @@ if (scheduledJob) {
       checkForUpdate: () => updater.checkForUpdate(),
       promptUpdate: showUpdatePrompt,
       onTrayClick: (bounds) => togglePanel(bounds),
+      // Mouse sobre o ícone: carrega o painel antes do clique.
+      onTrayHover: () => preparePanel(),
       onTrayDoubleClick: () => {
         hidePanel();
         openApp({});
@@ -637,7 +708,11 @@ if (scheduledJob) {
   app.on("before-quit", () => {
     isQuitting = true;
   });
-  app.on("window-all-closed", () => process.platform !== "darwin" && app.quit());
+  // Na bandeja o app fica sem janela nenhuma (liberadas da memória): não sai.
+  app.on("window-all-closed", () => {
+    if (process.platform === "darwin" || (!isQuitting && background.keepInTray())) return;
+    app.quit();
+  });
   // A média de saúde do dia ainda na memória vai para o disco antes de sair.
   app.on("will-quit", () => {
     history.flushHistory();
@@ -774,7 +849,9 @@ function execBuffered(command, limitMs) {
           logger.warn("exec", "Timeout", { command: command.slice(0, 120) });
           finish({
             code: 1,
-            result: `Comando encerrado após ${Math.round(limitMs / 1000)} segundos.`,
+            result: t("Comando encerrado após {limitMs} segundos.", {
+              limitMs: Math.round(limitMs / 1000),
+            }),
             output,
           });
           return;
@@ -782,7 +859,7 @@ function execBuffered(command, limitMs) {
 
         finish({
           code: typeof err?.code === "number" ? err.code : err ? 1 : 0,
-          result: tail || (err ? err.message : "Comando concluído com êxito."),
+          result: tail || (err ? err.message : t("Comando concluído com êxito.")),
           output,
         });
       },
@@ -802,7 +879,9 @@ function execBuffered(command, limitMs) {
       }
       finish({
         code: 1,
-        result: `Comando encerrado após ${Math.round(limitMs / 1000)} segundos.`,
+        result: t("Comando encerrado após {limitMs} segundos.", {
+          limitMs: Math.round(limitMs / 1000),
+        }),
         output: "",
       });
     }, limitMs + 1500);
@@ -859,7 +938,7 @@ function runElevatedBuffered(command, limitMs = 120000) {
         if (!stdout && !stderr && err) {
           resolve({
             code: 1,
-            result: "Permissão de administrador negada ou cancelada.",
+            result: t("Permissão de administrador negada ou cancelada."),
             output: "",
           });
           return;
@@ -870,7 +949,9 @@ function runElevatedBuffered(command, limitMs = 120000) {
           code: err && !stdout ? 1 : 0,
           result:
             tailLine(output) ||
-            (err ? "Falha ao executar com privilégios elevados." : "Comando concluído com êxito."),
+            (err
+              ? t("Falha ao executar com privilégios elevados.")
+              : t("Comando concluído com êxito.")),
           output,
         });
       },
@@ -915,7 +996,7 @@ function runElevatedCommand(event, { command, runId, limitMs = LONG_REPAIR_TIMEO
             truncated = true;
             event.sender.send("wincare:data", {
               runId,
-              chunk: "[... saida truncada para manter a interface responsiva ...]\n",
+              chunk: t("[... saida truncada para manter a interface responsiva ...]\n"),
             });
           }
           continue;
@@ -958,18 +1039,22 @@ function runElevatedCommand(event, { command, runId, limitMs = LONG_REPAIR_TIMEO
           if (!event.sender.isDestroyed()) {
             event.sender.send("wincare:data", {
               runId,
-              chunk: `[Tempo limite de ${Math.round(limitMs / 1000)}s atingido — comando encerrado.]\n`,
+              chunk: t("[Tempo limite de {limitMs}s atingido — comando encerrado.]\n", {
+                limitMs: Math.round(limitMs / 1000),
+              }),
             });
           }
           finish({
             code: 1,
-            result: `Comando encerrado após ${Math.round(limitMs / 1000)} segundos.`,
+            result: t("Comando encerrado após {limitMs} segundos.", {
+              limitMs: Math.round(limitMs / 1000),
+            }),
           });
           return;
         }
 
         if (!stdout && !stderr && err) {
-          finish({ code: 1, result: "Permissão de administrador negada ou cancelada." });
+          finish({ code: 1, result: t("Permissão de administrador negada ou cancelada.") });
           return;
         }
 
@@ -978,7 +1063,9 @@ function runElevatedCommand(event, { command, runId, limitMs = LONG_REPAIR_TIMEO
           code: err && !stdout ? 1 : 0,
           result:
             tail ||
-            (err ? "Falha ao executar com privilégios elevados." : "Comando concluído com êxito."),
+            (err
+              ? t("Falha ao executar com privilégios elevados.")
+              : t("Comando concluído com êxito.")),
         });
       },
     );
@@ -998,12 +1085,16 @@ function runElevatedCommand(event, { command, runId, limitMs = LONG_REPAIR_TIMEO
       if (!event.sender.isDestroyed()) {
         event.sender.send("wincare:data", {
           runId,
-          chunk: `[Tempo limite de ${Math.round(limitMs / 1000)}s atingido — comando encerrado.]\n`,
+          chunk: t("[Tempo limite de {limitMs}s atingido — comando encerrado.]\n", {
+            limitMs: Math.round(limitMs / 1000),
+          }),
         });
       }
       finish({
         code: 1,
-        result: `Comando encerrado após ${Math.round(limitMs / 1000)} segundos.`,
+        result: t("Comando encerrado após {limitMs} segundos.", {
+          limitMs: Math.round(limitMs / 1000),
+        }),
       });
     }, limitMs + 1500);
 
@@ -1067,10 +1158,15 @@ async function runCommand(event, { command, runId, elevated, timeoutMs }) {
         if (!event.sender.isDestroyed()) {
           event.sender.send("wincare:data", {
             runId,
-            chunk: `[Tempo limite de ${Math.round(limitMs / 1000)}s atingido — comando encerrado.]\n`,
+            chunk: t("[Tempo limite de {limitMs}s atingido — comando encerrado.]\n", {
+              limitMs: Math.round(limitMs / 1000),
+            }),
           });
         }
-        finish(1, `Comando encerrado após ${Math.round(limitMs / 1000)} segundos.`);
+        finish(
+          1,
+          t("Comando encerrado após {limitMs} segundos.", { limitMs: Math.round(limitMs / 1000) }),
+        );
       }, limitMs);
 
       const flush = () => {
@@ -1086,7 +1182,7 @@ async function runCommand(event, { command, runId, elevated, timeoutMs }) {
               truncated = true;
               event.sender.send("wincare:data", {
                 runId,
-                chunk: "[... saida truncada para manter a interface responsiva ...]\n",
+                chunk: t("[... saida truncada para manter a interface responsiva ...]\n"),
               });
             }
             continue;
@@ -1138,15 +1234,15 @@ async function runCommand(event, { command, runId, elevated, timeoutMs }) {
         finish(
           code ?? 0,
           code === 0
-            ? tail.trim().split(/\r?\n/).filter(Boolean).pop() || "Comando concluído com êxito."
-            : `O comando terminou com o código ${code}.`,
+            ? tail.trim().split(/\r?\n/).filter(Boolean).pop() || t("Comando concluído com êxito.")
+            : t("O comando terminou com o código {code}.", { code }),
         );
       });
     });
   } catch (error) {
     return {
       code: 1,
-      result: error instanceof Error ? error.message : "Falha ao executar o comando.",
+      result: error instanceof Error ? error.message : t("Falha ao executar o comando."),
     };
   }
 }
@@ -1169,7 +1265,7 @@ ipcMain.handle("wincare:checkForUpdate", async () => {
       packaged: updater.isReleaseBuild(),
       htmlUrl: `https://github.com/${updater.GITHUB_OWNER}/${updater.GITHUB_REPO}/releases`,
       reason: "failed",
-      message: error instanceof Error ? error.message : "Falha ao consultar o GitHub.",
+      message: error instanceof Error ? error.message : t("Falha ao consultar o GitHub."),
     };
   }
 });
@@ -1191,7 +1287,7 @@ ipcMain.handle("wincare:openReleasePage", async () => {
   } catch (error) {
     return {
       ok: false,
-      message: error instanceof Error ? error.message : "Não foi possível abrir a página.",
+      message: error instanceof Error ? error.message : t("Não foi possível abrir a página."),
     };
   }
 });
@@ -1200,13 +1296,16 @@ ipcMain.handle("wincare:openReleasePage", async () => {
 ipcMain.handle("wincare:open", async (_e, target) => {
   if (target.startsWith("ms-settings:")) {
     await shell.openExternal(target);
-    return { code: 0, result: "Configurações abertas." };
+    return { code: 0, result: t("Configurações abertas.") };
   }
   exec(`start "" ${target}`, { shell: "cmd.exe" });
-  return { code: 0, result: `${target} aberto.` };
+  return { code: 0, result: t("{target} aberto.", { target }) };
 });
 
 ipcMain.handle("wincare:clearStorage", () => clearRendererStorage());
+
+/* Idioma escolhido na tela (introdução ou Configurações): bandeja e notificações seguem. */
+ipcMain.handle("wincare:setLocale", (_e, locale) => ({ ok: i18n.setLocale(locale) }));
 
 /* Mantém a barra de título da janela no mesmo tema da interface. */
 ipcMain.handle("wincare:setNativeTheme", (_e, theme) => {
@@ -1245,7 +1344,7 @@ ipcMain.handle("wincare:restartAsAdmin", async () => {
     logger.error("admin", "Falha ao elevar", error instanceof Error ? error.message : error);
     return {
       ok: false,
-      reason: error instanceof Error ? error.message : "Falha ao solicitar administrador.",
+      reason: error instanceof Error ? error.message : t("Falha ao solicitar administrador."),
     };
   }
 });
@@ -1320,8 +1419,10 @@ ipcMain.handle("wincare:optimizeMemory", async () => {
       history.recordEvent({
         kind: "optimize",
         action: "memory",
-        title: "Memória otimizada",
-        detail: `${Math.round(out.freedMb).toLocaleString("pt-BR")} MB de RAM liberados`,
+        title: t("Memória otimizada"),
+        detail: t("{toLocaleString} MB de RAM liberados", {
+          toLocaleString: Math.round(out.freedMb).toLocaleString(intlLocale()),
+        }),
       });
     }
     return out;
@@ -1330,7 +1431,7 @@ ipcMain.handle("wincare:optimizeMemory", async () => {
     return {
       ok: false,
       reason: "failed",
-      message: error instanceof Error ? error.message : "Falha ao otimizar a memória.",
+      message: error instanceof Error ? error.message : t("Falha ao otimizar a memória."),
       freedMb: 0,
     };
   }
@@ -1349,9 +1450,11 @@ ipcMain.handle("wincare:systemInfo", async () => {
         "$os = Get-CimInstance Win32_OperatingSystem; " +
           "$cpu = (Get-CimInstance Win32_Processor | Measure-Object -Property LoadPercentage -Average).Average; " +
           "$def = try { (Get-MpComputerStatus).RealTimeProtectionEnabled } catch { $null }; " +
-          "$hf = try { (Get-HotFix | Sort-Object InstalledOn -Descending | Select-Object -First 1).InstalledOn.ToString('dd/MM/yyyy') } catch { 'Desconhecida' }; " +
+          "$hfDate = try { (Get-HotFix | Sort-Object InstalledOn -Descending | Select-Object -First 1).InstalledOn } catch { $null }; " +
+          "$hf = if ($hfDate) { $hfDate.ToString('dd/MM/yyyy') } else { 'Desconhecida' }; " +
+          "$hfIso = if ($hfDate) { $hfDate.ToString('yyyy-MM-dd') } else { $null }; " +
           "@{ osName = $os.Caption; build = $os.BuildNumber; cpu = [int]$cpu; " +
-          "defender = $def; lastUpdate = $hf } | ConvertTo-Json -Compress",
+          "defender = $def; lastUpdate = $hf; lastUpdateAt = $hfIso } | ConvertTo-Json -Compress",
       )) || {};
   } catch {
     extra = {};
@@ -1378,6 +1481,7 @@ ipcMain.handle("wincare:systemInfo", async () => {
     memoryTotalGb: Math.round(totalMem / 1024 ** 3),
     diskUsage,
     diskTotalGb,
+    // i18n-ignore-start: campos antigos em formato fixo (a tela lê uptimeSeconds/defenderOn/lastUpdateAt).
     uptime: `${days} dias, ${hours}:${minutes}`,
     defenderStatus:
       extra.defender === true
@@ -1386,6 +1490,11 @@ ipcMain.handle("wincare:systemInfo", async () => {
           ? "Desativado"
           : "Desconhecido",
     lastUpdate: extra.lastUpdate || "Desconhecida",
+    // i18n-ignore-end
+    // A tela formata estes no idioma escolhido (src/lib/wincare/systemText.ts).
+    uptimeSeconds: Math.round(uptimeSec),
+    defenderOn: typeof extra.defender === "boolean" ? extra.defender : null,
+    lastUpdateAt: /^\d{4}-\d{2}-\d{2}$/.test(extra.lastUpdateAt || "") ? extra.lastUpdateAt : null,
     health,
     simulated: false,
   };
@@ -1408,29 +1517,13 @@ ipcMain.handle("wincare:systemInfo", async () => {
 
 ipcMain.handle("wincare:disks", async () => {
   const letters = listFixedDriveLetters();
-  let driveMeta = [];
-  try {
-    const rows = await psJson(
-      "Get-CimInstance Win32_DiskDrive | ForEach-Object { @{ model = $_.Model; status = $_.Status; size = [double]$_.Size } } | ConvertTo-Json -Compress",
-    );
-    driveMeta = Array.isArray(rows) ? rows : [rows].filter(Boolean);
-  } catch {
-    driveMeta = [];
-  }
-
-  return letters
-    .map((letter, i) => {
-      const space = readDriveSpace(`${letter}:\\`);
+  // Modelo/tipo/status pela partição de cada letra (não pela ordem das listas).
+  const drives = await readDrives();
+  return drivesForLetters(letters, drives)
+    .map((drive) => {
+      const space = readDriveSpace(`${drive.letter}\\`);
       if (!space || space.totalGb <= 0) return null;
-      const meta = driveMeta[i] || driveMeta[0] || {};
-      return {
-        letter: `${letter}:`,
-        model: meta.model || `Unidade ${letter}:`,
-        type: /ssd|nvme/i.test(String(meta.model || "")) ? "SSD" : "HDD",
-        smart: meta.status || "OK",
-        freeGb: space.freeGb,
-        totalGb: space.totalGb,
-      };
+      return { ...drive, freeGb: space.freeGb, totalGb: space.totalGb };
     })
     .filter(Boolean);
 });
@@ -1847,7 +1940,7 @@ function startupDisplayName(id) {
     path.win32
       .basename(raw)
       .replace(/\.disabled$/i, "")
-      .replace(/\.lnk$/i, "") || "Programa"
+      .replace(/\.lnk$/i, "") || t("Programa")
   );
 }
 
@@ -1860,8 +1953,8 @@ ipcMain.handle("wincare:setStartupEnabled", async (_e, payload) => {
       action: payload?.enabled ? "startup-enable" : "startup-disable",
       subject: name,
       title: payload?.enabled
-        ? `${name} voltou a abrir com o Windows`
-        : `${name} não abre mais com o Windows`,
+        ? t("{name} voltou a abrir com o Windows", { name })
+        : t("{name} não abre mais com o Windows", { name }),
     });
   }
   return out;
@@ -1876,7 +1969,7 @@ async function setStartupEnabled({ id, enabled }) {
     if (safeId.startsWith("startup-folder:")) {
       const raw = safeId.slice("startup-folder:".length);
       const target = resolveStartupFolderPath(raw);
-      if (!target) return { ok: false, reason: "Caminho de inicializacao invalido." };
+      if (!target) return { ok: false, reason: t("Caminho de inicializacao invalido.") };
 
       const asDisabled = target.toLowerCase().endsWith(".disabled") ? target : `${target}.disabled`;
       const asEnabled = target.toLowerCase().endsWith(".disabled")
@@ -1891,7 +1984,7 @@ async function setStartupEnabled({ id, enabled }) {
             : null;
         if (!src) {
           if (fs.existsSync(asEnabled)) return { ok: true };
-          return { ok: false, reason: "Arquivo de inicializacao nao encontrado." };
+          return { ok: false, reason: t("Arquivo de inicializacao nao encontrado.") };
         }
         fs.renameSync(src, asEnabled);
         return { ok: true };
@@ -1904,7 +1997,7 @@ async function setStartupEnabled({ id, enabled }) {
           : null;
       if (!src) {
         if (fs.existsSync(asDisabled)) return { ok: true };
-        return { ok: false, reason: "Arquivo de inicializacao nao encontrado." };
+        return { ok: false, reason: t("Arquivo de inicializacao nao encontrado.") };
       }
       fs.renameSync(src, `${src}.disabled`);
       return { ok: true };
@@ -1913,17 +2006,17 @@ async function setStartupEnabled({ id, enabled }) {
     if (safeId.startsWith("hklm-run:")) {
       return {
         ok: false,
-        reason: "Itens do sistema (HKLM) exigem administrador. Use Executar como admin.",
+        reason: t("Itens do sistema (HKLM) exigem administrador. Use Executar como admin."),
       };
     }
 
     if (!safeId.startsWith("hkcu-run:")) {
-      return { ok: false, reason: "Tipo de item nao suportado." };
+      return { ok: false, reason: t("Tipo de item nao suportado.") };
     }
 
     const name = safeId.slice("hkcu-run:".length);
     if (!name || /[\\/]/.test(name)) {
-      return { ok: false, reason: "Nome de item invalido." };
+      return { ok: false, reason: t("Nome de item invalido.") };
     }
 
     const runKey = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run";
@@ -1934,7 +2027,7 @@ async function setStartupEnabled({ id, enabled }) {
     if (wantEnabled) {
       const saved = await regQueryValue(disabledKey, name);
       if (!saved) {
-        return { ok: false, reason: "Nao ha valor salvo para reativar este item." };
+        return { ok: false, reason: t("Nao ha valor salvo para reativar este item.") };
       }
       const cmd = saved.includes("||") ? saved.split("||").slice(1).join("||") : saved;
       await regSetValue(runKey, name, cmd);
@@ -1944,7 +2037,7 @@ async function setStartupEnabled({ id, enabled }) {
 
     const current = await regQueryValue(runKey, name);
     if (!current) {
-      return { ok: false, reason: "Item ja nao esta na inicializacao do usuario." };
+      return { ok: false, reason: t("Item ja nao esta na inicializacao do usuario.") };
     }
     await regSetValue(disabledKey, name, `hkcu-run||${current}`);
     await regDeleteValue(runKey, name);
@@ -1952,7 +2045,7 @@ async function setStartupEnabled({ id, enabled }) {
   } catch (error) {
     return {
       ok: false,
-      reason: error instanceof Error ? error.message : "Falha ao alterar inicializacao.",
+      reason: error instanceof Error ? error.message : t("Falha ao alterar inicializacao."),
     };
   }
 }
@@ -2032,17 +2125,25 @@ foreach ($t in $targets) {
 
 const CLEARABLE_FOLDERS = new Set(["temp-user", "temp-win", "recycle", "inet-cache"]);
 const DISK_FOLDER_TITLES = {
-  "temp-user": "Temporários do usuário limpos",
-  "temp-win": "Temporários do Windows limpos",
-  recycle: "Lixeira esvaziada",
-  "inet-cache": "Cache de internet limpo",
+  get "temp-user"() {
+    return t("Temporários do usuário limpos");
+  },
+  get "temp-win"() {
+    return t("Temporários do Windows limpos");
+  },
+  get recycle() {
+    return t("Lixeira esvaziada");
+  },
+  get "inet-cache"() {
+    return t("Cache de internet limpo");
+  },
 };
 
 ipcMain.handle("wincare:clearDiskFolder", async (_e, { id }) => {
   if (process.platform !== "win32") return { ok: false, reason: "not-windows" };
   const folderId = String(id || "");
   if (!CLEARABLE_FOLDERS.has(folderId)) {
-    return { ok: false, reason: "Esta pasta não pode ser limpa automaticamente." };
+    return { ok: false, reason: t("Esta pasta não pode ser limpa automaticamente.") };
   }
   try {
     const result = await psFileJson(
@@ -2086,7 +2187,7 @@ switch ($id) {
   } catch (error) {
     return {
       ok: false,
-      reason: error instanceof Error ? error.message : "Falha ao limpar pasta.",
+      reason: error instanceof Error ? error.message : t("Falha ao limpar pasta."),
     };
   }
 });
@@ -2175,7 +2276,7 @@ ipcMain.handle("wincare:batteryReport", async () => {
     logger.error("battery", "batteryReport falhou", error instanceof Error ? error.message : error);
     return {
       ok: false,
-      reason: error instanceof Error ? error.message : "Falha ao ler a bateria.",
+      reason: error instanceof Error ? error.message : t("Falha ao ler a bateria."),
       hasBattery: false,
       batteries: [],
       history: [],
@@ -2197,7 +2298,7 @@ ipcMain.handle("wincare:openBatteryReport", async () => {
     );
     return {
       ok: false,
-      reason: error instanceof Error ? error.message : "Falha ao gerar o relatório.",
+      reason: error instanceof Error ? error.message : t("Falha ao gerar o relatório."),
     };
   }
 });
@@ -2291,8 +2392,18 @@ ipcMain.handle("wincare:storageIntel", async () => {
 
 /** Tipo do arquivo pela extensão do nome sugerido (relatório em .txt, histórico em .csv/.json). */
 const SAVE_FILTERS = {
-  txt: { name: "Texto", extensions: ["txt"] },
-  csv: { name: "Planilha CSV", extensions: ["csv"] },
+  txt: {
+    get name() {
+      return t("Texto");
+    },
+    extensions: ["txt"],
+  },
+  csv: {
+    get name() {
+      return t("Planilha CSV");
+    },
+    extensions: ["csv"],
+  },
   json: { name: "JSON", extensions: ["json"] },
 };
 
@@ -2303,9 +2414,9 @@ ipcMain.handle("wincare:saveTextFile", async (_e, { content, defaultName, title 
   );
   const ext = path.extname(name).slice(1).toLowerCase();
   const result = await dialog.showSaveDialog(win || undefined, {
-    title: typeof title === "string" && title ? title.slice(0, 120) : "Salvar relatório WinCare",
+    title: typeof title === "string" && title ? title.slice(0, 120) : t("Salvar relatório WinCare"),
     defaultPath: name,
-    filters: [SAVE_FILTERS[ext] || SAVE_FILTERS.txt, { name: "Todos", extensions: ["*"] }],
+    filters: [SAVE_FILTERS[ext] || SAVE_FILTERS.txt, { name: t("Todos"), extensions: ["*"] }],
   });
   if (result.canceled || !result.filePath) return { ok: false, reason: "cancelled" };
   try {
@@ -2314,7 +2425,7 @@ ipcMain.handle("wincare:saveTextFile", async (_e, { content, defaultName, title 
   } catch (error) {
     return {
       ok: false,
-      reason: error instanceof Error ? error.message : "Falha ao salvar arquivo.",
+      reason: error instanceof Error ? error.message : t("Falha ao salvar arquivo."),
     };
   }
 });

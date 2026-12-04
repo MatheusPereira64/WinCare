@@ -14,7 +14,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { formatAge, plural } from "@/lib/wincare/format";
+import { formatAge } from "@/lib/wincare/format";
 import { formatBytes } from "@/lib/wincare/report";
 import { handleRovingKeyDown } from "@/lib/wincare/roving";
 import { useStorageScan } from "@/lib/wincare/useStorageScan";
@@ -27,14 +27,45 @@ import { SimilarPhotos } from "./SimilarPhotos";
 import { SnapshotCompare } from "./SnapshotCompare";
 import { EmptyState } from "./States";
 
+import { t, tn } from "@/lib/i18n";
 type Tab = "map" | "find" | "duplicates" | "photos" | "compare";
 
 const TABS: { id: Tab; label: string; icon: typeof LayoutGrid }[] = [
-  { id: "map", label: "Mapa do disco", icon: LayoutGrid },
-  { id: "find", label: "Buscar arquivos", icon: FolderSearch },
-  { id: "duplicates", label: "Duplicados", icon: Copy },
-  { id: "photos", label: "Fotos parecidas", icon: Images },
-  { id: "compare", label: "Comparar no tempo", icon: GitCompareArrows },
+  {
+    id: "map",
+    get label() {
+      return t("Mapa do disco");
+    },
+    icon: LayoutGrid,
+  },
+  {
+    id: "find",
+    get label() {
+      return t("Buscar arquivos");
+    },
+    icon: FolderSearch,
+  },
+  {
+    id: "duplicates",
+    get label() {
+      return t("Duplicados");
+    },
+    icon: Copy,
+  },
+  {
+    id: "photos",
+    get label() {
+      return t("Fotos parecidas");
+    },
+    icon: Images,
+  },
+  {
+    id: "compare",
+    get label() {
+      return t("Comparar no tempo");
+    },
+    icon: GitCompareArrows,
+  },
 ];
 
 /**
@@ -60,7 +91,7 @@ export function StorageExplorer() {
   const start = async (target: "drive" | "folder") => {
     const out = await scan.start(target, drive);
     if (!out.ok && out.reason !== "cancelled") {
-      toast.error("Não foi possível começar a análise.", { description: out.reason });
+      toast.error(t("Não foi possível começar a análise."), { description: out.reason });
     }
   };
 
@@ -68,20 +99,25 @@ export function StorageExplorer() {
     <Panel padding="lg" className="gap-5">
       <PanelHeader
         icon={Radar}
-        title="Explorador de armazenamento"
-        description="Descubra o que está lotando o disco: analise a unidade inteira ou só uma pasta."
+        title={t("Explorador de armazenamento")}
+        description={t(
+          "Descubra o que está lotando o disco: analise a unidade inteira ou só uma pasta.",
+        )}
       />
 
       <div className="flex flex-wrap items-end gap-3">
         <div className="space-y-1.5">
-          <p className="text-xs font-medium text-muted-foreground">Unidade</p>
+          <p className="text-xs font-medium text-muted-foreground">{t("Unidade")}</p>
           <ChoiceChips
-            label="Unidade para analisar"
+            label={t("Unidade para analisar")}
             value={drive}
             disabled={scanning}
             options={(status?.drives ?? []).map((d) => ({
               value: d.letter,
-              label: `${d.letter}: · ${formatBytes(d.freeBytes)} livres`,
+              label: t("{letter}: · {freeBytes} livres", {
+                letter: d.letter,
+                freeBytes: formatBytes(d.freeBytes),
+              }),
             }))}
             onChange={setDrive}
           />
@@ -93,7 +129,7 @@ export function StorageExplorer() {
             disabled={scanning || scan.starting}
           >
             {scan.starting ? <Loader2 className="animate-spin" /> : <HardDriveDownload />}
-            Analisar unidade {drive}:
+            {t("Analisar unidade {drive}:", { drive })}
           </Button>
           <Button
             type="button"
@@ -101,7 +137,7 @@ export function StorageExplorer() {
             onClick={() => void start("folder")}
             disabled={scanning || scan.starting}
           >
-            <FolderSearch /> Escolher pasta…
+            <FolderSearch /> {t("Escolher pasta…")}
           </Button>
         </div>
       </div>
@@ -116,16 +152,18 @@ export function StorageExplorer() {
             <div className="flex items-center gap-3">
               <Loader2 aria-hidden className="size-5 animate-spin text-primary" />
               <div>
-                <p className="text-sm font-semibold">Analisando {status.label}…</p>
+                <p className="text-sm font-semibold">
+                  {t("Analisando {label}…", { label: status.label })}
+                </p>
                 <p className="text-xs text-muted-foreground">
-                  {plural(status.progress.files, "arquivo", "arquivos")} ·{" "}
-                  {plural(status.progress.dirs, "pasta", "pastas")} ·{" "}
+                  {tn(status.progress.files, "{n} arquivo", "{n} arquivos")} ·{" "}
+                  {tn(status.progress.dirs, "{n} pasta", "{n} pastas")} ·{" "}
                   {formatBytes(status.progress.bytes)}
                 </p>
               </div>
             </div>
             <Button type="button" size="sm" variant="outline" onClick={() => void scan.cancel()}>
-              <Square /> Parar
+              <Square /> {t("Parar")}
             </Button>
           </div>
           <p
@@ -142,15 +180,19 @@ export function StorageExplorer() {
 
       {status?.state === "error" && (
         <p className="rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-          A análise falhou: {status.error}
+          {t("A análise falhou: {error}", { error: status.error })}
         </p>
       )}
 
       {!done && !scanning && (
         <EmptyState
           icon={LayoutGrid}
-          title={status?.state === "cancelled" ? "Análise interrompida" : "Nenhuma análise ainda"}
-          description="Escolha uma unidade ou pasta. Discos grandes podem levar alguns minutos; dá para usar o resto do app enquanto isso."
+          title={
+            status?.state === "cancelled" ? t("Análise interrompida") : t("Nenhuma análise ainda")
+          }
+          description={t(
+            "Escolha uma unidade ou pasta. Discos grandes podem levar alguns minutos; dá para usar o resto do app enquanto isso.",
+          )}
         />
       )}
 
@@ -162,28 +204,34 @@ export function StorageExplorer() {
               <span className="text-muted-foreground">({status.root})</span>
             </span>
             <span className="text-muted-foreground">
-              {formatBytes(status.totalBytes ?? 0)} em{" "}
-              {plural(status.fileCount ?? 0, "arquivo", "arquivos")}
+              {t("{size} em {files}", {
+                size: formatBytes(status.totalBytes ?? 0),
+                files: tn(status.fileCount ?? 0, "{n} arquivo", "{n} arquivos"),
+              })}
             </span>
             <span className="text-muted-foreground">
-              analisado {formatAge(status.finishedAt ?? 0)}
+              {t("analisado {age}", { age: formatAge(status.finishedAt ?? 0) })}
               {status.finishedAt && status.startedAt
-                ? ` em ${Math.max(1, Math.round((status.finishedAt - status.startedAt) / 1000))} s`
+                ? t(" em {v} s", {
+                    v: Math.max(1, Math.round((status.finishedAt - status.startedAt) / 1000)),
+                  })
                 : ""}
             </span>
             {(status.skipped ?? 0) > 0 && (
               <span
                 className="text-xs text-muted-foreground"
-                title="Pastas protegidas pelo Windows que não puderam ser lidas sem administrador"
+                title={t(
+                  "Pastas protegidas pelo Windows que não puderam ser lidas sem administrador",
+                )}
               >
-                {plural(status.skipped ?? 0, "pasta sem acesso", "pastas sem acesso")}
+                {tn(status.skipped ?? 0, "{n} pasta sem acesso", "{n} pastas sem acesso")}
               </span>
             )}
           </div>
 
           <div
             role="tablist"
-            aria-label="Visões da análise"
+            aria-label={t("Visões da análise")}
             onKeyDown={(e) => handleRovingKeyDown(e, "[role=tab]")}
             className="flex flex-wrap gap-1.5 border-b border-border/60 pb-3"
           >
@@ -245,7 +293,7 @@ function SnapshotPeek() {
         className="self-start rounded-full"
         onClick={() => setOpen(true)}
       >
-        <GitCompareArrows /> Comparar análises salvas
+        <GitCompareArrows /> {t("Comparar análises salvas")}
       </Button>
     );
   }

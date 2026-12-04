@@ -9,6 +9,7 @@ import {
   type UpdateProgress,
 } from "./bridge";
 
+import { t } from "@/lib/i18n";
 export function useAppUpdater(options?: { autoCheck?: boolean; promptOnAvailable?: boolean }) {
   const native = getNative();
   const [version, setVersion] = useState<string>("");
@@ -47,7 +48,7 @@ export function useAppUpdater(options?: { autoCheck?: boolean; promptOnAvailable
     async (silent = false) => {
       if (!native?.checkForUpdate) {
         if (!silent) {
-          toast.info("Atualizações só estão disponíveis no aplicativo desktop.");
+          toast.info(t("Atualizações só estão disponíveis no aplicativo desktop."));
         }
         return null;
       }
@@ -57,21 +58,24 @@ export function useAppUpdater(options?: { autoCheck?: boolean; promptOnAvailable
         setInfo(next);
         if (!silent) {
           if (!next.ok) {
-            toast.error("Não foi possível verificar atualizações", {
+            toast.error(t("Não foi possível verificar atualizações"), {
               description: next.message,
             });
           } else if (next.updateAvailable) {
             if (promptOnAvailable) {
               setPromptOpen(true);
             } else {
-              toast.message(`Nova versão ${next.latestVersion}`, {
-                description: next.canAutoUpdate
-                  ? "Clique em Atualizar agora para baixar e instalar."
-                  : "Baixe o ZIP na página de releases.",
-              });
+              toast.message(
+                t("Nova versão {latestVersion}", { latestVersion: next.latestVersion }),
+                {
+                  description: next.canAutoUpdate
+                    ? t("Clique em Atualizar agora para baixar e instalar.")
+                    : t("Baixe o ZIP na página de releases."),
+                },
+              );
             }
           } else {
-            toast.success("Você já está na versão mais recente", {
+            toast.success(t("Você já está na versão mais recente"), {
               description: `WinCare ${next.currentVersion}`,
             });
           }
@@ -79,7 +83,7 @@ export function useAppUpdater(options?: { autoCheck?: boolean; promptOnAvailable
         return next;
       } catch (error) {
         if (!silent) {
-          toast.error("Não foi possível verificar atualizações", {
+          toast.error(t("Não foi possível verificar atualizações"), {
             description: error instanceof Error ? error.message : undefined,
           });
         }
@@ -93,7 +97,7 @@ export function useAppUpdater(options?: { autoCheck?: boolean; promptOnAvailable
 
   const apply = useCallback(async (): Promise<ApplyUpdateResult | null> => {
     if (!native?.applyUpdate) {
-      toast.info("Atualizações só estão disponíveis no aplicativo desktop.");
+      toast.info(t("Atualizações só estão disponíveis no aplicativo desktop."));
       return null;
     }
     setApplying(true);
@@ -101,23 +105,23 @@ export function useAppUpdater(options?: { autoCheck?: boolean; promptOnAvailable
     try {
       const result = await native.applyUpdate();
       if (result.ok) {
-        toast.success(result.message || "Atualizando…", {
-          description: "O WinCare vai fechar e reabrir na nova versão.",
+        toast.success(result.message || t("Atualizando…"), {
+          description: t("O WinCare vai fechar e reabrir na nova versão."),
         });
       } else if (result.reason === "auto-update-unavailable") {
         setPromptOpen(false);
-        toast.info(result.message || "Atualização automática indisponível neste modo.");
+        toast.info(result.message || t("Atualização automática indisponível neste modo."));
         await native.openReleasePage?.();
       } else if (result.reason === "up-to-date") {
         setPromptOpen(false);
-        toast.success(result.message || "Já atualizado.");
+        toast.success(result.message || t("Já atualizado."));
         if (result.info) setInfo(result.info);
       } else {
-        toast.error("Não foi possível atualizar", { description: result.message });
+        toast.error(t("Não foi possível atualizar"), { description: result.message });
       }
       return result;
     } catch (error) {
-      toast.error("Não foi possível atualizar", {
+      toast.error(t("Não foi possível atualizar"), {
         description: error instanceof Error ? error.message : undefined,
       });
       return null;

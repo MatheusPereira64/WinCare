@@ -7,46 +7,40 @@ import { cn } from "@/lib/utils";
 import { getNative } from "@/lib/wincare/bridge";
 import { formatBytes } from "@/lib/wincare/report";
 import type { Tone } from "@/lib/wincare/tone";
+import type { DiskHealthLevel, DiskHealthResult, PhysicalDiskHealth } from "@/lib/wincare/types";
 import { Panel, PanelHeader } from "./Panel";
 import { StatusBadge } from "./StatusBadge";
 
-type Level = "good" | "warn" | "bad" | "unknown";
-
-type PhysicalDisk = {
-  id: string;
-  model: string;
-  media: "SSD" | "HDD" | null;
-  bus: string | null;
-  health: string;
-  sizeBytes: number;
-  letters: string[];
-  smart?: {
-    temperature: number | null;
-    temperatureMax: number | null;
-    wear: number | null;
-    powerOnHours: number | null;
-    readErrors: number | null;
-    writeErrors: number | null;
-  };
-  assessment: { level: Level; notes: { level: Level; text: string }[] };
-};
-
-type DiskHealth = {
-  ok: boolean;
-  reason?: string;
-  hasDetails?: boolean;
-  cancelled?: boolean;
-  disks: PhysicalDisk[];
-};
-
-type HealthBridge = { diskHealth?: (details?: boolean) => Promise<DiskHealth> };
-const bridge = () => getNative() as (ReturnType<typeof getNative> & HealthBridge) | null;
+import { intlLocale, t } from "@/lib/i18n";
+type Level = DiskHealthLevel;
+type PhysicalDisk = PhysicalDiskHealth;
+type DiskHealth = DiskHealthResult;
 
 const LEVEL: Record<Level, { label: string; tone: Tone }> = {
-  good: { label: "Saudável", tone: "success" },
-  warn: { label: "Atenção", tone: "warning" },
-  bad: { label: "Risco de falha", tone: "danger" },
-  unknown: { label: "Sem informação", tone: "neutral" },
+  good: {
+    get label() {
+      return t("Saudável");
+    },
+    tone: "success",
+  },
+  warn: {
+    get label() {
+      return t("Atenção");
+    },
+    tone: "warning",
+  },
+  bad: {
+    get label() {
+      return t("Risco de falha");
+    },
+    tone: "danger",
+  },
+  unknown: {
+    get label() {
+      return t("Sem informação");
+    },
+    tone: "neutral",
+  },
 };
 
 function demoHealth(details: boolean): DiskHealth {
@@ -95,7 +89,7 @@ function demoHealth(details: boolean): DiskHealth {
               notes: [
                 {
                   level: "warn",
-                  text: "HD com mais de 40 mil horas ligado: já é um disco antigo.",
+                  text: t("HD com mais de 40 mil horas ligado: já é um disco antigo."),
                 },
               ],
             }
@@ -107,8 +101,10 @@ function demoHealth(details: boolean): DiskHealth {
 
 const hours = (h: number) =>
   h >= 24 * 365
-    ? `${(h / (24 * 365)).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} anos ligado`
-    : `${h.toLocaleString("pt-BR")} h ligado`;
+    ? t("{toLocaleString} anos ligado", {
+        toLocaleString: (h / (24 * 365)).toLocaleString(intlLocale(), { maximumFractionDigits: 1 }),
+      })
+    : t("{hours} h ligado", { hours: h.toLocaleString(intlLocale()) });
 
 /**
  * Saúde dos discos físicos: status do Windows na hora e, com permissão de
@@ -120,7 +116,7 @@ export function DiskHealthPanel() {
   const alive = useRef(true);
 
   const load = useCallback(async (details: boolean) => {
-    const api = bridge();
+    const api = getNative();
     if (api && !api.diskHealth) return null;
     const out = api?.diskHealth
       ? await api.diskHealth(details).catch(() => null)
@@ -144,7 +140,11 @@ export function DiskHealthPanel() {
     const out = await load(true);
     if (!alive.current) return;
     setLoadingDetails(false);
-    if (out?.cancelled) toast("Sem permissão de administrador, os detalhes não foram lidos.");
+    if (out?.cancelled) toast(t("Sem permissão de administrador, os detalhes não foram lidos."));
+    else if (!out?.ok || out.detailsFailed)
+      toast.error(t("Não foi possível ler os detalhes dos discos."), {
+        description: t("Tente de novo em instantes."),
+      });
   };
 
   const worst = data.disks.reduce<Level>((acc, d) => {
@@ -158,13 +158,15 @@ export function DiskHealthPanel() {
         icon={HeartPulse}
         tone={LEVEL[worst].tone === "neutral" ? "primary" : LEVEL[worst].tone}
         size="sm"
-        title="Saúde dos discos"
+        title={t("Saúde dos discos")}
         description={
           worst === "bad"
-            ? "Um disco pode estar perto de falhar. Copie seus arquivos importantes para outro lugar agora."
+            ? t(
+                "Um disco pode estar perto de falhar. Copie seus arquivos importantes para outro lugar agora.",
+              )
             : worst === "warn"
-              ? "Um disco merece atenção. Veja os detalhes abaixo."
-              : "Autodiagnóstico dos discos instalados (SMART), lido do Windows."
+              ? t("Um disco merece atenção. Veja os detalhes abaixo.")
+              : t("Autodiagnóstico dos discos instalados (SMART), lido do Windows.")
         }
         actions={
           !data.hasDetails && (
@@ -174,23 +176,26 @@ export function DiskHealthPanel() {
               variant="secondary"
               disabled={loadingDetails}
               onClick={() => void showDetails()}
-              title="Temperatura, desgaste e erros precisam de permissão de administrador"
+              title={t("Temperatura, desgaste e erros precisam de permissão de administrador")}
             >
               {loadingDetails ? <Loader2 className="animate-spin" /> : <ShieldCheck />}
-              Ver detalhes
+              {t("Ver detalhes")}
             </Button>
           )
         }
       />
-      <ul className="grid gap-3 @3xl/main:grid-cols-2" aria-label="Discos físicos">
+      <ul className="grid gap-3 @3xl/main:grid-cols-2" aria-label={t("Discos físicos")}>
         {data.disks.map((disk) => {
           const level = LEVEL[disk.assessment.level];
           const s = disk.smart;
           const facts = [
             s?.temperature ? `${s.temperature} °C` : null,
-            s?.wear !== null && s?.wear !== undefined ? `${s.wear}% da vida útil usada` : null,
+            // HD não tem desgaste de SSD: o Windows informa 0 e a frase enganaria.
+            disk.media !== "HDD" && s?.wear !== null && s?.wear !== undefined
+              ? t("{wear}% da vida útil usada", { wear: s.wear })
+              : null,
             s?.powerOnHours ? hours(s.powerOnHours) : null,
-            s && (s.readErrors ?? 0) + (s.writeErrors ?? 0) === 0 ? "sem erros" : null,
+            s && (s.readErrors ?? 0) + (s.writeErrors ?? 0) === 0 ? t("sem erros") : null,
           ].filter(Boolean);
           return (
             <li
@@ -211,7 +216,7 @@ export function DiskHealthPanel() {
                       disk.media,
                       disk.bus,
                       formatBytes(disk.sizeBytes),
-                      disk.letters.length ? disk.letters.join(" ") : "sem letra",
+                      disk.letters.length ? disk.letters.join(" ") : t("sem letra"),
                     ]
                       .filter(Boolean)
                       .join(" · ")}
@@ -238,8 +243,9 @@ export function DiskHealthPanel() {
       </ul>
       {!data.hasDetails && (
         <p className="text-xs text-muted-foreground">
-          Temperatura, desgaste do SSD, horas ligado e erros pedem permissão de administrador uma
-          vez.
+          {t(
+            "Temperatura, desgaste do SSD, horas ligado e erros pedem permissão de administrador uma vez.",
+          )}
         </p>
       )}
     </Panel>

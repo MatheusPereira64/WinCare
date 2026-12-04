@@ -4,6 +4,7 @@ import { onPageVisible, pageHidden } from "./pageVisibility";
 import { loadDisks, useSystemDataVersion } from "./systemData";
 import type { DiskDrive, SystemInfo } from "./types";
 
+import { t } from "@/lib/i18n";
 const bootListeners = new Set<() => void>();
 let firstSystemAttemptDone = false;
 
@@ -23,7 +24,9 @@ let nativeDisksCache: DiskDrive[] | null = null;
 
 const NATIVE_PLACEHOLDER: SystemInfo = {
   hostname: "…",
-  osName: "Carregando informações do sistema…",
+  get osName() {
+    return t("Carregando informações do sistema…");
+  },
   build: "—",
   cpuUsage: 0,
   memoryUsage: 0,
