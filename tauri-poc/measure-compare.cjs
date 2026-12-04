@@ -103,9 +103,10 @@ do { $grew = $false
       processes: Math.max(...open.map((s) => s.processes)),
       byName: open.at(-1).byName,
     };
-    ps(`(Get-Process -Id ${child.pid}).CloseMainWindow() | Out-Null`);
+    const closed = ps(`(Get-Process -Id ${child.pid}).CloseMainWindow()`);
     const closedAt = Date.now();
-    console.log(`[${o.label}] janela fechada para a bandeja`);
+    console.log(`[${o.label}] janela fechada para a bandeja (CloseMainWindow: ${closed})`);
+    result.closeAccepted = closed === "True";
     const tray = [];
     while (Date.now() - closedAt < o.trayMinutes * 60_000) {
       const s = sampleTree(child.pid);

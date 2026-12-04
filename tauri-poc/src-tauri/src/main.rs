@@ -2,14 +2,17 @@
 //
 // A interface é a mesma do Electron (o build em ../../dist). Este processo
 // injeta um `window.wincare` (src/bridge.js) que chama os comandos abaixo, lidos
-// direto das APIs do Windows (sysinfo), sem abrir PowerShell.
+// direto das APIs do Windows (sysinfo e WMI, em src/wmi_info.rs), sem abrir
+// PowerShell.
 //
 // Igual ao Electron: fechar a janela manda para a bandeja; `--hidden` abre só
 // o ícone (como no "Abrir com o Windows"). Assim scripts/measure-tray.cjs mede
 // os dois apps do mesmo jeito.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use std::sync::Mutex;
+mod wmi_info;
+
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use serde::Serialize;
@@ -46,6 +49,14 @@ struct SystemInfo {
     last_update_at: Option<String>,
     health: u32,
     simulated: bool,
+    cpu_temperature: Option<u32>,
+    memory_temperature: Option<u32>,
+    gpu_name: Option<String>,
+    gpu_usage: Option<u32>,
+    gpu_temperature: Option<u32>,
+    gpu_memory_used_mb: Option<u64>,
+    gpu_memory_total_mb: Option<u64>,
+    gpu_memory_usage: Option<u32>,
 }
 
 #[derive(Serialize)]
@@ -68,8 +79,57 @@ struct TopProcess {
     cpu: f64,
     cpu_pct: Option<f64>,
     mem_mb: u64,
+    /** No Electron vem do título da janela; aqui fica de fora desta etapa. */
+    has_window: bool,
     can_end: bool,
 }
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ProcessList {
+    ok: bool,
+    items: Vec<TopProcess>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct CpuBreakdown {
+    ok: bool,
+    user_pct: Option<u32>,
+    system_pct: Option<u32>,
+    idle_pct: Option<u32>,
+    model: String,
+    cores: usize,
+    uptime_seconds: u64,
+}
+
+/** Tempos de CPU do Windows (GetSystemTimes): ocioso, kernel (inclui o ocioso), usuário. */
+#[repr(C)]
+#[derive(Default, Clone, Copy)]
+struct FileTime {
+    low: u32,
+    high: u32,
+}
+
+#[link(name = "kernel32")]
+extern "system" {
+    fn GetSystemTimes(idle: *mut FileTime, kernel: *mut FileTime, user: *mut FileTime) -> i32;
+}
+
+fn system_times() -> Option<(u64, u64, u64)> {
+    let (mut idle, mut kernel, mut user) = (
+        FileTime::default(),
+        FileTime::default(),
+        FileTime::default(),
+    );
+    // SAFETY: três ponteiros válidos para estruturas FILETIME na pilha.
+    let ok = unsafe { GetSystemTimes(&mut idle, &mut kernel, &mut user) };
+    let v = |f: FileTime| ((f.high as u64) << 32) | f.low as u64;
+    (ok != 0).then(|| (v(idle), v(kernel), v(user)))
+}
+
+/** Última leitura de GetSystemTimes, para a diferença entre duas chamadas. */
+struct CpuTimes(Mutex<Option<(u64, u64, u64)>>);
 
 fn round1(v: f64) -> f64 {
     (v * 10.0).round() / 10.0
@@ -107,7 +167,8 @@ fn app_version(app: AppHandle) -> String {
 }
 
 #[tauri::command]
-fn system_info(metrics: State<Metrics>) -> SystemInfo {
+fn system_info(metrics: State<Metrics>, wmi: State<Arc<wmi_info::WmiCache>>) -> SystemInfo {
+    let extra = wmi.get();
     let mut sys = metrics.0.lock().unwrap();
     sys.refresh_cpu_usage();
     sys.refresh_memory();
@@ -124,14 +185,23 @@ fn system_info(metrics: State<Metrics>) -> SystemInfo {
     let health = (100.0
         - cpu_usage as f64 * 0.2
         - memory_usage as f64 * 0.2
-        - (disk_usage as f64 - 70.0).max(0.0) * 1.2)
-        .round()
-        .max(0.0) as u32;
+        - (disk_usage as f64 - 70.0).max(0.0) * 1.2
+        - extra.gpu_usage.map_or(0.0, |g| g as f64 * 0.05))
+    .round()
+    .max(0.0) as u32;
     let up = System::uptime().unwrap_or(0);
     SystemInfo {
         hostname: System::host_name().unwrap_or_default(),
-        os_name: System::long_os_version().unwrap_or_else(|_| "Windows".into()),
-        build: System::kernel_version().unwrap_or_default(),
+        os_name: extra
+            .os_name
+            .clone()
+            .or_else(|| System::long_os_version().ok())
+            .unwrap_or_else(|| "Windows".into()),
+        build: extra
+            .build
+            .clone()
+            .or_else(|| System::kernel_version().ok())
+            .unwrap_or_default(),
         cpu_usage,
         memory_usage,
         memory_total_gb: (total / GB).round() as u32,
@@ -144,14 +214,32 @@ fn system_info(metrics: State<Metrics>) -> SystemInfo {
             (up % 86400) / 3600,
             (up % 3600) / 60
         ),
-        // Defender e Windows Update ficam fora da prova de conceito (precisam de WMI).
-        defender_status: "Desconhecido".into(),
-        last_update: "Desconhecida".into(),
+        // Campos antigos em texto fixo: a tela usa defenderOn e lastUpdateAt.
+        defender_status: match extra.defender_on {
+            Some(true) => "Ativo e atualizado".into(),
+            Some(false) => "Desativado".into(),
+            None => "Desconhecido".into(),
+        },
+        last_update: extra
+            .last_update_at
+            .as_deref()
+            .map(|d| format!("{}/{}/{}", &d[8..10], &d[5..7], &d[0..4]))
+            .unwrap_or_else(|| "Desconhecida".into()),
         uptime_seconds: up,
-        defender_on: None,
-        last_update_at: None,
+        defender_on: extra.defender_on,
+        last_update_at: extra.last_update_at,
         health,
         simulated: false,
+        cpu_temperature: extra.cpu_temperature,
+        memory_temperature: None,
+        gpu_name: extra.gpu_name,
+        gpu_usage: extra.gpu_usage,
+        // Temperatura e memória total da GPU vêm do nvidia-smi / ADL da AMD no
+        // Electron: fora desta etapa.
+        gpu_temperature: None,
+        gpu_memory_used_mb: extra.gpu_memory_used_mb,
+        gpu_memory_total_mb: None,
+        gpu_memory_usage: None,
     }
 }
 
@@ -207,6 +295,7 @@ fn top_processes(metrics: State<Metrics>) -> Vec<TopProcess> {
             cpu_pct: Some(round1(p.cpu_usage() as f64 / cores)),
             mem_mb: p.memory() / (1024 * 1024),
             // Encerrar processos fica fora da prova de conceito.
+            has_window: false,
             can_end: false,
         })
         .collect();
@@ -224,6 +313,54 @@ fn top_processes(metrics: State<Metrics>) -> Vec<TopProcess> {
     rest.sort_by(|a, b| b.mem_mb.cmp(&a.mem_mb));
     picked.extend(rest.into_iter().take(20));
     picked
+}
+
+/** Mesmo formato do Electron (wincare:processes). */
+#[tauri::command]
+fn processes(metrics: State<Metrics>) -> ProcessList {
+    ProcessList {
+        ok: true,
+        items: top_processes(metrics),
+    }
+}
+
+/** Uso da CPU dividido em usuário / sistema / ocioso (como electron/system-tools.cjs). */
+#[tauri::command]
+fn cpu_breakdown(metrics: State<Metrics>, last: State<CpuTimes>) -> CpuBreakdown {
+    let (model, cores) = {
+        let sys = metrics.0.lock().unwrap();
+        let cpus = sys.cpus();
+        (
+            cpus.first()
+                .map(|c| c.brand().trim().to_string())
+                .unwrap_or_default(),
+            cpus.len(),
+        )
+    };
+    let now = system_times();
+    let prev = std::mem::replace(&mut *last.0.lock().unwrap(), now);
+    let pcts = match (prev, now) {
+        (Some((i0, k0, u0)), Some((i1, k1, u1))) => {
+            let idle = i1.saturating_sub(i0) as f64;
+            let sys = k1.saturating_sub(k0).saturating_sub(i1.saturating_sub(i0)) as f64;
+            let user = u1.saturating_sub(u0) as f64;
+            let sum = idle + sys + user;
+            (sum > 0.0).then(|| {
+                let pct = |v: f64| (v / sum * 100.0).round() as u32;
+                (pct(user), pct(sys), pct(idle))
+            })
+        }
+        _ => None,
+    };
+    CpuBreakdown {
+        ok: true,
+        user_pct: pcts.map(|p| p.0),
+        system_pct: pcts.map(|p| p.1),
+        idle_pct: pcts.map(|p| p.2),
+        model,
+        cores,
+        uptime_seconds: System::uptime().unwrap_or(0),
+    }
 }
 
 fn show_main(app: &AppHandle) {
@@ -245,11 +382,15 @@ fn main() {
     let hidden = std::env::args().any(|a| a == "--hidden");
     tauri::Builder::default()
         .manage(Metrics(Mutex::new(System::new().expect("sysinfo"))))
+        .manage(wmi_info::start())
+        .manage(CpuTimes(Mutex::new(None)))
         .invoke_handler(tauri::generate_handler![
             app_version,
             system_info,
             disks,
-            top_processes
+            top_processes,
+            processes,
+            cpu_breakdown
         ])
         .setup(move |app| {
             let open = MenuItem::with_id(app, "open", "Abrir o WinCare", true, None::<&str>)?;

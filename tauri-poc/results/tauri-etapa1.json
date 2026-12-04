@@ -1,0 +1,25 @@
+{
+  "label": "tauri-etapa1",
+  "exe": "F:\\WinCare\\WinCare\\tauri-poc\\src-tauri\\target\\release\\wincare-tauri-poc.exe",
+  "exeMb": 10.2,
+  "windowMs": 631,
+  "window": {
+    "avgMb": 137.5,
+    "processes": 7,
+    "byName": {
+      "wincare-tauri-poc.exe": 12.2,
+      "msedgewebview2.exe": 127.7
+    }
+  },
+  "closeAccepted": true,
+  "tray": {
+    "minutes": 6,
+    "avgMb": 12.1,
+    "maxMb": 12.2,
+    "processes": 1,
+    "byName": {
+      "wincare-tauri-poc.exe": 12.1
+    },
+    "spawnsPerHour": 0
+  }
+}

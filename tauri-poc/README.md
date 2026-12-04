@@ -5,14 +5,20 @@ para o WinCare?
 
 Esta pasta tem um WinCare em Tauri que usa **a mesma interface React** (o build
 em `../dist`, de `vite.electron.config.ts`), sem mudar nada nela. O Rust injeta
-um `window.wincare` (`src-tauri/src/bridge.js`) com quatro funções reais:
+um `window.wincare` (`src-tauri/src/bridge.js`) com estas funções reais:
 
-| Função          | Como lê no Rust                                              |
-| --------------- | ------------------------------------------------------------ |
-| `systemInfo`    | CPU, memória, C:, tempo ligado, nome do PC (crate `sysinfo`) |
-| `disks`         | Unidades, espaço livre, SSD/HDD                              |
-| `topProcesses`  | Processos que mais usam CPU e memória                        |
-| `getAppVersion` | Versão do app                                                |
+| Função          | Como lê no Rust                                                                                                               |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `systemInfo`    | CPU, memória, C:, tempo ligado (`sysinfo`); Windows, Defender, última atualização, temperatura e GPU (WMI, `src/wmi_info.rs`) |
+| `disks`         | Unidades, espaço livre, SSD/HDD                                                                                               |
+| `topProcesses`  | Processos que mais usam CPU e memória                                                                                         |
+| `processes`     | A mesma lista, no formato da tela Monitoramento                                                                               |
+| `cpuBreakdown`  | Processador, núcleos e uso por usuário / sistema / ocioso (`GetSystemTimes`)                                                  |
+| `getAppVersion` | Versão do app                                                                                                                 |
+
+Todas as outras funções do Electron existem na ponte, mas respondem "Ainda não
+disponível na versão Tauri do WinCare". Assim a tela mostra o erro em vez de
+cair nos dados de demonstração (ver "Etapa 1" abaixo).
 
 Também tem ícone na bandeja (Abrir / Sair), fechar a janela vai para a bandeja,
 `--hidden` abre só o ícone e uma leitura de CPU/memória a cada 60 s.
@@ -46,32 +52,55 @@ todos os processos filhos. Dados brutos em `results/`.
 | Download                              | ZIP de 155 MB (pasta de 376 MB) | 1 arquivo de 10 MB            | ~15× menor      |
 | Abertura até a janela aparecer        | 4,5 s                           | 0,6 s                         | ~7× mais rápido |
 | Janela aberta (só o app)              | 167 MB                          | 136 MB (11 + 126 do WebView2) | ~20% menos      |
-| Janela aberta (com as leituras)       | 358 MB, 37 processos*           | 136 MB, 7 processos           | —               |
-| Bandeja, primeiros 10 min             | 157 MB                          | 11 MB                         | ~14× menos      |
-| Bandeja, janela já liberada**         | 117 MB                          | 11 MB                         | ~10× menos      |
+| Janela aberta (com as leituras)       | 358 MB, 37 processos*           | 138 MB, 7 processos           | ~2,6× menos     |
+| Bandeja, primeiros 10 min             | 157 MB                          | 12 MB                         | ~13× menos      |
+| Bandeja, janela já liberada**         | 117 MB                          | 12 MB                         | ~10× menos      |
 | Processos abertos por hora na bandeja | 24–36 (PowerShell)              | 0                             | —               |
 
 \* O Electron lê Defender, Windows Update, temperatura e GPU abrindo PowerShell
-(174 MB no momento medido). O Tauri desta prova não lê essas quatro coisas,
-então essa linha **não é uma comparação justa**: com WMI em Rust elas custariam
-pouco, mas não foi medido.
+(174 MB no momento medido). Desde a etapa 1 o Tauri lê as mesmas quatro coisas
+pelo WMI, sem abrir processos: cada `systemInfo` leva ~4 ms e a memória da
+janela subiu de 136 para 138 MB. Ainda faltam no Tauri a temperatura e a memória
+total da GPU (nvidia-smi / ADL da AMD no Electron).
 
 \** `WINCARE_RELEASE_HIDDEN_MS=30000`: o Electron destrói a janela escondida
 após 30 s, como o Tauri faz ao fechar.
 
-A abertura e a primeira medição dos dois rodaram ao mesmo tempo. Os números
-de memória são de uma única rodada por app.
+A primeira medição dos dois rodou ao mesmo tempo. Os números de memória são de
+uma ou duas rodadas por app (`results/`). Numa rodada do Tauri o WebView2 não
+fechou ao fechar a janela (135 MB na bandeja); a causa não foi confirmada e a
+rodada seguinte, que confere se o fechamento foi aceito (`closeAccepted`),
+fechou normalmente.
 
 ### Interface
 
 As telas ficaram iguais às do Electron (WebView2 também é Chromium): Dashboard,
 Monitoramento, Disco e Limpeza, sem erros no console.
 
-**Problema encontrado:** funções que ainda não existem em Rust não aparecem
-como "indisponível". Telas como Limpeza e o detalhamento do Disco caem nos
-**dados de demonstração** do navegador, mesmo com a barra lateral dizendo
-"Executa comandos reais do Windows". Numa migração aos poucos, a ponte teria de
-marcar o que falta para a interface esconder ou avisar.
+**Problema encontrado (resolvido na etapa 1):** funções que ainda não existiam
+em Rust faziam telas como Limpeza e o detalhamento do Disco cair nos **dados de
+demonstração** do navegador, mesmo com a barra lateral dizendo "Executa comandos
+reais do Windows".
+
+## Etapa 1 da migração: Dashboard e Monitoramento reais
+
+- **Nada de dados falsos:** a ponte é um `Proxy`. Função ainda não migrada
+  responde "Ainda não disponível na versão Tauri do WinCare" (em português,
+  inglês ou espanhol, pelo idioma salvo); eventos (`onX`) nunca disparam. Três
+  chamadas que a interface faz sem tratar erro (`setBackgroundSettings`,
+  `shortcuts`, `takeTrayCommand`) têm respostas neutras. Conferido nas 13 telas:
+  nenhuma mostra dados de demonstração e o console fica sem erros.
+- **Leituras completas do Dashboard pelo WMI** (`src/wmi_info.rs`): nome e build
+  do Windows, proteção em tempo real do Defender, data da última atualização,
+  temperatura (mesmo contador do Electron), GPU (nome, uso e memória em uso). O
+  WMI roda numa thread própria: o lento a cada 5 min, temperatura e GPU a cada
+  3 s só enquanto a janela pede. Na bandeja essas leituras param.
+- **Monitoramento:** `processes` e `cpuBreakdown` (processador, núcleos e uso por
+  usuário / sistema / ocioso via `GetSystemTimes`).
+
+Ainda diferente do Electron: `hasWindow` dos processos é sempre falso (a tela
+marca todos como "Sistema"), a GPU não tem temperatura nem memória total, e o
+selo "Usuário padrão" aparece porque `isElevated` sempre responde não.
 
 ## Conclusão
 
@@ -97,12 +126,14 @@ mais um período com as duas versões em paralelo.
 2. **Se a bandeja e o tamanho forem prioridade**, migrar por etapas: primeiro o
    Tauri com a bandeja, métricas, alertas e atualizador (onde está o ganho), e as
    outras telas chamando os scripts PowerShell que já existem.
-3. **Antes de decidir**, medir também o custo das leituras de Defender, Windows
-   Update e temperatura via WMI em Rust, para fechar a linha "janela aberta com
-   as leituras".
+3. **Próximas etapas sugeridas:** alertas em segundo plano e notificações (o
+   que mais roda na bandeja); depois o atualizador; depois as telas que hoje
+   chamam PowerShell (Limpeza, Programas, Inicialização), reaproveitando os
+   mesmos scripts.
 
 ## O que ficou de fora
 
-Limpeza, desinstalador, agendamento, atualizador, instalador, idioma salvo no
-processo principal (a ponte só lê o `localStorage`), encerrar processos e
-leitura de Defender, Windows Update, temperatura e GPU.
+Limpeza, desinstalador, agendamento, alertas e notificações, atualizador,
+instalador, idioma salvo no processo principal (a ponte só lê o `localStorage`),
+encerrar processos, elevação para administrador e temperatura/memória total da
+GPU.
