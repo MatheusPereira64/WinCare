@@ -4,6 +4,7 @@
  */
 import { getNative } from "./bridge";
 
+import { t } from "@/lib/i18n";
 export interface ProcessInfo {
   name: string;
   pid: number;
@@ -31,6 +32,29 @@ export interface SecurityStatus {
   otherAntivirus: { name: string; enabled: boolean }[];
   uacEnabled: boolean | null;
   smartScreen: string | null;
+}
+
+/** Dispositivo com erro no Gerenciador de Dispositivos (electron/devices.cjs). */
+export interface ProblemDevice {
+  id: string;
+  name: string;
+  /** Categoria em português ("Placa de vídeo", "Bluetooth"…). */
+  category: string;
+  manufacturer: string | null;
+  /** Código do Windows (ConfigManagerErrorCode): o mesmo do Gerenciador de Dispositivos. */
+  code: number;
+  /** error: não funciona · warning: resolve reiniciando · info: desativado por escolha. */
+  level: "error" | "warning" | "info";
+  reason: string;
+  fix: "driver" | "reinstall" | "restart" | "reconnect" | "firmware" | "resources" | "enable";
+  advice: string;
+}
+
+export interface ProblemDevicesResult {
+  ok: boolean;
+  reason?: string;
+  at?: number;
+  items: ProblemDevice[];
 }
 
 export interface BrowserExtension {
@@ -94,6 +118,7 @@ interface SystemToolsBridge {
   processes?: () => Promise<{ ok: boolean; items: ProcessInfo[] }>;
   endProcess?: (pid: number) => Promise<{ ok: boolean; reason?: string; name?: string }>;
   securityStatus?: () => Promise<SecurityStatus>;
+  problemDevices?: () => Promise<ProblemDevicesResult>;
   browserExtensions?: () => Promise<{ ok: boolean; items: BrowserExtension[] }>;
   networkStatus?: () => Promise<NetworkStatus>;
   speedTest?: () => Promise<SpeedTestResult>;
@@ -161,6 +186,77 @@ export async function endProcess(pid: number) {
 
 /* ------------------------------ Proteção ------------------------------ */
 
+/* ------------------------------ Dispositivos ------------------------------ */
+
+/** Demonstração: textos iguais aos de electron/devices.cjs para os mesmos códigos. */
+const DEMO_DEVICES: ProblemDevice[] = [
+  {
+    id: "USB\\VID_0BDA&PID_8771\\00E04C239987",
+    name: "Realtek Bluetooth Adapter",
+    category: "Bluetooth",
+    manufacturer: "Realtek",
+    code: 43,
+    level: "error",
+    get reason() {
+      return t("O Windows parou o dispositivo porque ele informou problemas.");
+    },
+    fix: "reconnect",
+    get advice() {
+      return t(
+        "Se for um aparelho externo (USB, Bluetooth), desconecte e conecte de novo. Se continuar, atualize o driver.",
+      );
+    },
+  },
+  {
+    id: "PCI\\VEN_10EC&DEV_5229",
+    get name() {
+      return t("Dispositivo desconhecido");
+    },
+    get category() {
+      return t("Sem categoria");
+    },
+    manufacturer: null,
+    code: 28,
+    level: "error",
+    get reason() {
+      return t("Os drivers do dispositivo não estão instalados.");
+    },
+    fix: "driver",
+    get advice() {
+      return t(
+        "Procure um driver novo em Windows Update → Opções avançadas → Atualizações opcionais ou no site do fabricante.",
+      );
+    },
+  },
+  {
+    id: "USB\\VID_046D&PID_0825\\A1B2C3",
+    name: "Logitech HD Webcam C270",
+    get category() {
+      return t("Câmera");
+    },
+    manufacturer: "Logitech",
+    code: 22,
+    level: "info",
+    get reason() {
+      return t("O dispositivo está desativado.");
+    },
+    fix: "enable",
+    get advice() {
+      return t(
+        "Se quiser usar, clique com o botão direito no Gerenciador de Dispositivos → Habilitar dispositivo.",
+      );
+    },
+  },
+];
+
+export async function problemDevices(): Promise<ProblemDevicesResult> {
+  const bridge = native();
+  if (bridge?.problemDevices) return bridge.problemDevices();
+  if (bridge) return { ok: false, reason: "unsupported", items: [] };
+  await wait(400);
+  return { ok: true, at: Date.now(), items: DEMO_DEVICES };
+}
+
 export async function securityStatus(): Promise<SecurityStatus> {
   const bridge = native();
   if (bridge?.securityStatus) return bridge.securityStatus();
@@ -176,9 +272,9 @@ export async function securityStatus(): Promise<SecurityStatus> {
       quickScanAgeDays: 2,
     },
     firewall: [
-      { id: "domain", name: "Rede de domínio", enabled: true },
-      { id: "private", name: "Rede privada", enabled: true },
-      { id: "public", name: "Rede pública", enabled: true },
+      { id: "domain", name: t("Rede de domínio"), enabled: true },
+      { id: "private", name: t("Rede privada"), enabled: true },
+      { id: "public", name: t("Rede pública"), enabled: true },
     ],
     otherAntivirus: [],
     uacEnabled: true,
@@ -194,44 +290,44 @@ export async function browserExtensions(): Promise<BrowserExtension[]> {
     {
       id: "chrome:Default:a",
       browser: "Google Chrome",
-      profile: "Padrão",
-      name: "Cupom Fácil — descontos automáticos",
+      profile: t("Padrão"),
+      name: t("Cupom Fácil — descontos automáticos"),
       version: "4.2.1",
       enabled: true,
       level: "high",
       allSites: true,
       reasons: [
-        "ler e alterar dados em todos os sites",
-        "ler e alterar cookies (sessões logadas)",
-        "ver as abas e endereços abertos",
+        t("ler e alterar dados em todos os sites"),
+        t("ler e alterar cookies (sessões logadas)"),
+        t("ver as abas e endereços abertos"),
       ],
     },
     {
       id: "edge:Default:b",
       browser: "Microsoft Edge",
-      profile: "Padrão",
-      name: "Tradutor de páginas",
+      profile: t("Padrão"),
+      name: t("Tradutor de páginas"),
       version: "2.0.3",
       enabled: true,
       level: "medium",
       allSites: true,
-      reasons: ["ler e alterar dados em todos os sites"],
+      reasons: [t("ler e alterar dados em todos os sites")],
     },
     {
       id: "chrome:Default:c",
       browser: "Google Chrome",
-      profile: "Padrão",
+      profile: t("Padrão"),
       name: "uBlock Origin",
       version: "1.58.0",
       enabled: true,
       level: "medium",
       allSites: true,
-      reasons: ["ler e alterar dados em todos os sites"],
+      reasons: [t("ler e alterar dados em todos os sites")],
     },
     {
       id: "chrome:Default:d",
       browser: "Google Chrome",
-      profile: "Padrão",
+      profile: t("Padrão"),
       name: "Google Docs Offline",
       version: "1.79.1",
       enabled: true,
@@ -259,7 +355,7 @@ export async function networkStatus(): Promise<NetworkStatus> {
       connected: true,
       kind: "ethernet",
       name: "Ethernet",
-      description: "Realtek PCIe 2.5GbE Family Controller",
+      description: t("Realtek PCIe 2.5GbE Family Controller"),
       ssid: null,
       ip: "192.168.0.130",
       linkSpeed: "1 Gbps",
@@ -318,7 +414,7 @@ export async function cpuBreakdown(): Promise<CpuBreakdown> {
 
 /** "13th Gen Intel(R) Core(TM) i7-13700K" → "13th Gen Intel Core i7-13700K". */
 export function cleanCpuName(model?: string) {
-  return (model || "Processador")
+  return (model || t("Processador"))
     .replace(/\((R|TM|C)\)/gi, "")
     .replace(/\s+CPU\b/i, "")
     .replace(/\s+@.*$/, "")

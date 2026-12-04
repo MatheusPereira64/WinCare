@@ -8,6 +8,7 @@ import type { LogLine } from "@/lib/wincare/types";
 import { TONE_SOFT, type Tone } from "@/lib/wincare/tone";
 import { LogView } from "./LogView";
 
+import { t } from "@/lib/i18n";
 interface Props {
   lines: LogLine[];
   running?: boolean;
@@ -70,7 +71,7 @@ export function CommandFeed({ lines, running, status, result, toolName, classNam
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-                Status da operação
+                {t("Status da operação")}
               </p>
               <p className="mt-0.5 font-medium tracking-tight">{insight.title}</p>
             </div>
@@ -95,7 +96,7 @@ export function CommandFeed({ lines, running, status, result, toolName, classNam
             <Progress
               value={insight.progress}
               className="mt-3 h-1.5"
-              aria-label={`Progresso: ${toolName ?? insight.title}`}
+              aria-label={t("Progresso: {toolName}", { toolName: toolName ?? insight.title })}
             />
           )}
         </div>
@@ -111,7 +112,7 @@ export function CommandFeed({ lines, running, status, result, toolName, classNam
           aria-controls={detailsId}
           onClick={() => setOpen((v) => !v)}
         >
-          Detalhes técnicos
+          {t("Detalhes técnicos")}
           <ChevronDown className={`size-3.5 transition-transform ${open ? "rotate-180" : ""}`} />
         </Button>
       </div>

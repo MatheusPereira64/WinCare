@@ -4,12 +4,12 @@ Inventário das telas e ferramentas do aplicativo. Para instalar e rodar o app, 
 
 **WinCare** é a central de manutenção do Windows: diagnóstico, reparo, limpeza, redes e monitoramento numa interface só — sem abrir CMD ou PowerShell na mão.
 
-| | |
-| --- | --- |
-| Plataforma | Windows 10 / 11 (64 bits) |
-| Modo nativo | App desktop (Electron) — comandos e métricas reais |
-| Modo demonstração | Navegador (`npm run dev`) — saídas simuladas |
-| Idioma | Português |
+|                   |                                                    |
+| ----------------- | -------------------------------------------------- |
+| Plataforma        | Windows 10 / 11 (64 bits)                          |
+| Modo nativo       | App desktop (Electron) — comandos e métricas reais |
+| Modo demonstração | Navegador (`npm run dev`) — saídas simuladas       |
+| Idioma            | Português                                          |
 
 ---
 
@@ -35,6 +35,12 @@ Toda ação do catálogo (Reparo, Limpeza, Disco, Sistema, Redes) tem:
 Visão geral do PC, atualizada a cada poucos segundos.
 
 - Anel de **saúde geral (0–100%)**
+- **Por que meu PC está lento agora?** — um botão mede o PC por cerca de 15 segundos (sem administrador) e lista as causas do maior para o menor impacto, cada uma com a ação sugerida:
+  - **Programas pesando:** processador e memória por programa, somando todos os processos dele ("Google Chrome está usando 6,1 GB de memória (34 processos)" → **Encerrar tarefa**, com confirmação, fecha o programa inteiro como no Gerenciador de Tarefas). Memória de programa só vira causa quando a memória do PC está apertada (≥ 85% usada, memória comprometida ≥ 90% ou o Windows paginando) ou quando um programa sozinho passa de 35% dela
+  - **Memória quase cheia** → Otimizar memória; **disco ocupado** ≥ 70% do tempo, com quem mais lê e grava; **Windows Update**, **antivírus** e **indexação** trabalhando (explica que passa sozinho, sem "Encerrar"); processos do Windows pesados (sem "Encerrar")
+  - **Temperatura** ≥ 85 °C de CPU ou GPU, **processador abaixo de 60% da velocidade** com trabalho a fazer (economia de energia, bateria, calor), **disco do sistema quase cheio** e **PC ligado há 7 dias ou mais**
+  - A própria medição (o PowerShell e as consultas ao WMI) sai da conta. Sem causa encontrada, diz "Nada pesando agora" com o que foi medido — nunca inventa problema
+  - "Encerrar tarefa" só aceita um programa da última medição, confere o nome de cada processo na hora e nunca encerra processos do Windows
 - CPU, memória, disco C:, tempo ligado (uptime)
 - Status do **Windows Defender**
 - **Bateria** (só em notebooks): saúde em % e nível, com atalho para os detalhes em Sistema
@@ -72,26 +78,26 @@ Painéis ao vivo (atualização ~2 s).
 
 Correção de arquivos do sistema, imagem do Windows e disco.
 
-| Ferramenta | O que faz | Risco | Admin |
-| --- | --- | --- | --- |
-| Verificar arquivos do sistema | `sfc /scannow` — repara arquivos protegidos do Windows (10–30 min) | Seguro | Sim |
-| DISM CheckHealth | Verifica se a imagem já foi marcada como corrompida | Seguro | Sim |
-| DISM ScanHealth | Varredura completa da imagem em busca de corrupção | Seguro | Sim |
-| Restaurar imagem do Windows | `DISM /RestoreHealth` — baixa arquivos íntegros do Windows Update | Atenção | Sim |
-| Verificar disco (somente leitura) | `chkdsk C:` — analisa o sistema de arquivos sem alterar | Seguro | Não |
-| Verificar e corrigir disco | `chkdsk C: /f` — agenda correção; em geral exige reinício | Avançado | Sim |
-| Limpar cache do Windows Update | Para wuauserv/BITS, limpa SoftwareDistribution e catroot2, reinicia os serviços | Atenção | Sim |
+| Ferramenta                        | O que faz                                                                       | Risco    | Admin |
+| --------------------------------- | ------------------------------------------------------------------------------- | -------- | ----- |
+| Verificar arquivos do sistema     | `sfc /scannow` — repara arquivos protegidos do Windows (10–30 min)              | Seguro   | Sim   |
+| DISM CheckHealth                  | Verifica se a imagem já foi marcada como corrompida                             | Seguro   | Sim   |
+| DISM ScanHealth                   | Varredura completa da imagem em busca de corrupção                              | Seguro   | Sim   |
+| Restaurar imagem do Windows       | `DISM /RestoreHealth` — baixa arquivos íntegros do Windows Update               | Atenção  | Sim   |
+| Verificar disco (somente leitura) | `chkdsk C:` — analisa o sistema de arquivos sem alterar                         | Seguro   | Não   |
+| Verificar e corrigir disco        | `chkdsk C: /f` — agenda correção; em geral exige reinício                       | Avançado | Sim   |
+| Limpar cache do Windows Update    | Para wuauserv/BITS, limpa SoftwareDistribution e catroot2, reinicia os serviços | Atenção  | Sim   |
 
 ### 5. Limpeza (`/limpeza`)
 
 Liberar espaço e caches.
 
-| Ferramenta | O que faz | Risco | Admin |
-| --- | --- | --- | --- |
-| Limpar arquivos temporários | Esvazia `%TEMP%` e `Windows\Temp` | Seguro | Não |
-| Limpar Prefetch | Apaga pré-carregamento; o Windows recria com o uso | Atenção | Sim |
-| Limpar cache do Windows | Recria cache de ícones/miniaturas (reinicia o Explorer) | Atenção | Não |
-| Abrir Limpeza de Disco | Abre o `cleanmgr` nativo | Seguro | — (atalho) |
+| Ferramenta                  | O que faz                                               | Risco   | Admin      |
+| --------------------------- | ------------------------------------------------------- | ------- | ---------- |
+| Limpar arquivos temporários | Esvazia `%TEMP%` e `Windows\Temp`                       | Seguro  | Não        |
+| Limpar Prefetch             | Apaga pré-carregamento; o Windows recria com o uso      | Atenção | Sim        |
+| Limpar cache do Windows     | Recria cache de ícones/miniaturas (reinicia o Explorer) | Atenção | Não        |
+| Abrir Limpeza de Disco      | Abre o `cleanmgr` nativo                                | Seguro  | — (atalho) |
 
 ### 6. Disco (`/disco`)
 
@@ -102,10 +108,10 @@ Integridade das unidades e pastas que ocupam espaço.
 - **Inteligência de armazenamento:** varredura de arquivos grandes e duplicados (mesmo nome e tamanho) em Documentos, Downloads, Desktop e pastas de mídia; mostra crescimento das pastas entre varreduras
 - Ferramentas:
 
-| Ferramenta | O que faz | Risco |
-| --- | --- | --- |
-| Status SMART dos discos | Autodiagnóstico dos discos (modelo, status, tamanho) | Seguro |
-| Espaço livre por unidade | Lista unidades com livre e total | Seguro |
+| Ferramenta               | O que faz                                            | Risco  |
+| ------------------------ | ---------------------------------------------------- | ------ |
+| Status SMART dos discos  | Autodiagnóstico dos discos (modelo, status, tamanho) | Seguro |
+| Espaço livre por unidade | Lista unidades com livre e total                     | Seguro |
 
 ### 7. Inicialização (`/inicializacao`)
 
@@ -122,7 +128,9 @@ Programas que abrem com o Windows.
 
 ### 8. Sistema (`/sistema`)
 
-Bateria, atalhos das consoles do Windows e energia.
+Bateria, dispositivos com problema, atalhos das consoles do Windows e energia.
+
+**Dispositivos e drivers:** os dispositivos que o Gerenciador de Dispositivos mostra com o triângulo amarelo (código de erro do Windows em `Win32_PnPEntity`, lido sem administrador). Cada um mostra nome, categoria em português, fabricante e o código, o **motivo** (ex.: código 28, "Os drivers do dispositivo não estão instalados") e **o que fazer** (driver novo pelas atualizações opcionais do Windows Update, desinstalar e reiniciar, reconectar, reiniciar, atualizar o BIOS). Os que não funcionam aparecem primeiro; desativados por escolha (código 22) aparecem como "Desativado", sem contar como defeito; aparelhos desconectados (código 45) ficam de fora. Só lê: os botões abrem o **Gerenciador de Dispositivos** e o **Windows Update**.
 
 **Bateria** (só aparece em notebooks — o WinCare consulta `Win32_Battery` e, havendo bateria, lê `powercfg /batteryreport /xml` num arquivo temporário que é apagado em seguida):
 
@@ -133,41 +141,41 @@ Bateria, atalhos das consoles do Windows e energia.
 - **Dicas de energia**, só quando se aplicam: bateria fraca (sugere conferir o relatório), desgaste acima de 10 pontos por ano, muitos ciclos, quase sempre na tomada (limite de carga do fabricante), plano de alto desempenho ligado na bateria e autonomia curta. Os botões das dicas só abrem páginas do Windows (`ms-settings:powersleep`, `ms-settings:batterysaver-usagedetails`) — nada muda sozinho.
 - Bateria abaixo de 60% também vira recomendação ("Bateria muito desgastada") no Dashboard e na Inteligência.
 
-| Ferramenta | O que faz | Risco |
-| --- | --- | --- |
-| Gerenciador de Dispositivos | `devmgmt.msc` | Seguro |
-| Gerenciamento de Disco | `diskmgmt.msc` | Atenção |
-| Serviços | `services.msc` | Atenção |
-| Editor de Registro | `regedit` | Avançado |
-| Visualizador de Eventos | `eventvwr` | Seguro |
-| Gerenciador de Tarefas | `taskmgr` | Seguro |
-| Painel de Controle | `control` | Seguro |
-| Configurações | App Configurações do Windows (`ms-settings:`) | Seguro |
-| Desligar em 1 minuto | `shutdown /s /t 60` | Avançado |
-| Desligar em 5 minutos | `shutdown /s /t 300` | Avançado |
-| Desligar em 15 minutos | `shutdown /s /t 900` | Avançado |
-| Desligar em 1 hora | `shutdown /s /t 3600` | Avançado |
-| Cancelar desligamento | `shutdown /a` | Seguro |
+| Ferramenta                  | O que faz                                     | Risco    |
+| --------------------------- | --------------------------------------------- | -------- |
+| Gerenciador de Dispositivos | `devmgmt.msc`                                 | Seguro   |
+| Gerenciamento de Disco      | `diskmgmt.msc`                                | Atenção  |
+| Serviços                    | `services.msc`                                | Atenção  |
+| Editor de Registro          | `regedit`                                     | Avançado |
+| Visualizador de Eventos     | `eventvwr`                                    | Seguro   |
+| Gerenciador de Tarefas      | `taskmgr`                                     | Seguro   |
+| Painel de Controle          | `control`                                     | Seguro   |
+| Configurações               | App Configurações do Windows (`ms-settings:`) | Seguro   |
+| Desligar em 1 minuto        | `shutdown /s /t 60`                           | Avançado |
+| Desligar em 5 minutos       | `shutdown /s /t 300`                          | Avançado |
+| Desligar em 15 minutos      | `shutdown /s /t 900`                          | Avançado |
+| Desligar em 1 hora          | `shutdown /s /t 3600`                         | Avançado |
+| Cancelar desligamento       | `shutdown /a`                                 | Seguro   |
 
 ### 9. Redes (`/redes`)
 
 Teste de conectividade e reparo da pilha de rede.
 
-| Ferramenta | O que faz | Risco | Admin |
-| --- | --- | --- | --- |
-| Ping — Google DNS | 4 pacotes para 8.8.8.8 | Seguro | Não |
-| Ping — Cloudflare | 4 pacotes para 1.1.1.1 | Seguro | Não |
-| DNS — google.com | `nslookup google.com` | Seguro | Não |
-| DNS — cloudflare.com | `nslookup cloudflare.com` | Seguro | Não |
-| Tracert — google.com | Até 12 saltos até google.com | Seguro | Não |
-| Configuração de IP (completa) | `ipconfig /all` | Seguro | Não |
-| Limpar cache DNS | `ipconfig /flushdns` | Seguro | Não |
-| Renovar IP | `release` + `renew` (DHCP) | Atenção | Não |
-| Reset Winsock | `netsh winsock reset` (pode pedir reinício) | Atenção | Sim |
-| Reset TCP/IP | `netsh int ip reset` (pode pedir reinício) | Avançado | Sim |
-| Velocidade da conexão | Download de 1 MB (Cloudflare) e estimativa em Mbps | Seguro | Não |
-| Perfis Wi‑Fi salvos | `netsh wlan show profiles` | Seguro | Não |
-| Interfaces Wi‑Fi | Estado, sinal e canal (`netsh wlan show interfaces`) | Seguro | Não |
+| Ferramenta                    | O que faz                                            | Risco    | Admin |
+| ----------------------------- | ---------------------------------------------------- | -------- | ----- |
+| Ping — Google DNS             | 4 pacotes para 8.8.8.8                               | Seguro   | Não   |
+| Ping — Cloudflare             | 4 pacotes para 1.1.1.1                               | Seguro   | Não   |
+| DNS — google.com              | `nslookup google.com`                                | Seguro   | Não   |
+| DNS — cloudflare.com          | `nslookup cloudflare.com`                            | Seguro   | Não   |
+| Tracert — google.com          | Até 12 saltos até google.com                         | Seguro   | Não   |
+| Configuração de IP (completa) | `ipconfig /all`                                      | Seguro   | Não   |
+| Limpar cache DNS              | `ipconfig /flushdns`                                 | Seguro   | Não   |
+| Renovar IP                    | `release` + `renew` (DHCP)                           | Atenção  | Não   |
+| Reset Winsock                 | `netsh winsock reset` (pode pedir reinício)          | Atenção  | Sim   |
+| Reset TCP/IP                  | `netsh int ip reset` (pode pedir reinício)           | Avançado | Sim   |
+| Velocidade da conexão         | Download de 1 MB (Cloudflare) e estimativa em Mbps   | Seguro   | Não   |
+| Perfis Wi‑Fi salvos           | `netsh wlan show profiles`                           | Seguro   | Não   |
+| Interfaces Wi‑Fi              | Estado, sinal e canal (`netsh wlan show interfaces`) | Seguro   | Não   |
 
 ### 10. Histórico (`/historico`)
 
@@ -195,6 +203,7 @@ Histórico das execuções feitas no WinCare.
 
 Preferências neste computador (localStorage).
 
+- **Idioma:** português (Brasil), inglês ou espanhol — primeiro painel da tela e primeiro passo da introdução. Cada opção aparece no próprio idioma. Ver [Idiomas](#idiomas)
 - **Aparência:** tema claro / escuro e **tamanho da interface** (zoom de 80% a 200%, salvo neste computador; também por Ctrl +, Ctrl −, Ctrl 0 e Ctrl + roda do mouse)
 - Confirmar comandos críticos
 - Verificação automática ao abrir o app e a cada 2 horas (não ao entrar no Dashboard)
@@ -207,7 +216,29 @@ Preferências neste computador (localStorage).
 
 ---
 
+### Atualizações de programas (Programas, desktop)
+
+Lista os programas com versão nova pelo `winget upgrade` e atualiza em modo silencioso.
+
+- **Leitura da tabela do winget pela largura na tela:** o `winget` alinha as colunas contando caracteres largos (chinês, japonês, coreano, emoji) como 2 colunas. O WinCare corta as colunas pela mesma conta, então um programa com nome em chinês não desloca o Id e a versão nem some da lista. Linha que o winget encurtou com "…" (nome ou id longo demais) ou que não dá para ler com segurança **não entra na lista** — atualizar um id cortado seria atualizar o programa errado. Elas aparecem em "N programas não puderam ser lidos", com o nome, para atualizar pelo próprio programa
+- **Ignorar atualização:** "Ignorar" em cada programa pergunta **"Só a versão X"** (volta a aparecer quando sair uma versão mais nova) ou **"Todas as versões"** (some até você desfazer). Ignorados não entram em "Atualizar todos" nem são aceitos pela fila se a tela mandar o id. Ficam em "Ignoradas (n)" com **"Voltar a mostrar"**. Salvo em `%APPDATA%\WinCare\program-updates-ignored.json` (sobrevive a reiniciar o app)
+
+- **Fila no processo principal:** "Atualizar" de um programa ou "Atualizar todos" põe na fila, que roda um por vez e **continua ao trocar de tela, com a janela fechada na bandeja** (a janela escondida não é liberada da memória enquanto a fila roda). A tela mostra "Atualizando Zoom (2 de 5)…", o que está na fila e o resultado de cada um
+- **Cancelar os que faltam:** os que ainda esperam viram "cancelados"; o instalador em andamento **sempre termina** — parar no meio pode deixar o programa quebrado
+- **Resumo no fim:** quantos foram atualizados, falharam e foram cancelados, com o motivo de cada falha (pelo código do winget: programa aberto, hash diferente, sem internet, precisa reiniciar…). Em Programas ele aparece no card (com "Tentar de novo" em cada falha); em outra tela, um aviso com "Ver"; com a janela fechada, notificação do Windows
+- **Segurança:** a tela manda só ids; o processo principal aceita apenas ids da última lista do `winget` (o resto volta como recusado) e monta os argumentos sozinho. Enquanto a fila roda, "Procurar" não abre outro `winget`
+- Cada programa atualizado (ou que falhou) entra no Histórico
+
 ## Recursos transversais
+
+### Idiomas
+
+- **Português (Brasil), inglês e espanhol.** Toda a interface, a bandeja, o menu do app, as notificações do Windows, o relatório de diagnóstico e as exportações seguem o idioma escolhido; datas e números também (`1.500` / `1,500`)
+- **Primeira abertura:** o app usa o idioma do Windows (`app.getPreferredSystemLanguages`); no modo demonstração, o do navegador. Português de qualquer país → português (Brasil); espanhol de qualquer país → espanhol; qualquer outro idioma → inglês
+- **Trocar:** Configurações → Idioma ou o primeiro passo da introdução. Vale na hora (a tela é redesenhada, sem reiniciar) e fica salvo em `%APPDATA%\WinCare\locale.json` — a escolha vale mais que o idioma do Windows dali em diante
+- **Como funciona:** o texto em português é a chave (`t("Atualizar todos")`, `tn(n, "{n} programa", "{n} programas")`); as traduções ficam em `electron/locales/en.json` e `es.json`, usados pela interface e pelo processo principal. Frase sem tradução aparece em português
+- **`npm run i18n:check`** (também no `npm test`): falha se faltar tradução, se a tradução tiver variáveis diferentes da frase original, se houver comando/código dentro de `t()` ou texto em português fora de `t()`. `--export-missing` grava `i18n-missing.json` com o que falta; `--prune` apaga traduções sem uso
+- **Ficam em português:** a saída simulada do console no modo demonstração (é a saída do Windows em português), nomes de pasta e de dispositivo do modo demonstração, registros do Histórico e dos Logs gravados antes da troca (o texto é guardado no idioma da hora) a descrição da tarefa no Agendador do Windows e o aviso de tempo esgotado do preload ("Tempo limite de N s atingido"), que roda antes de carregar as traduções
 
 ### Barra superior e lateral
 
@@ -228,24 +259,27 @@ Avisa sobre problemas importantes mesmo com a janela fechada, sem incomodar.
 
 - **Ícone na bandeja** sempre que o app está aberto. Clique abre a janela; o menu (botão direito) tem: alertas ativos (clique leva à página que resolve), **Checkup rápido**, **Liberar espaço**, **Histórico**, **Configurações**, ligar/desligar os avisos, **Silenciar por 24 horas** e **Sair do WinCare**. Com alerta ativo, o ícone ganha um ponto âmbar e a dica (passar o mouse) diz qual é
 - **Manter na bandeja ao fechar** (desligado por padrão): o X esconde a janela. Na primeira vez, uma notificação explica onde o app ficou. Para sair: **Sair** na bandeja ou no menu WinCare
-- **Abrir com o Windows, minimizado na bandeja** (desligado por padrão): entrada em *Aplicativos de inicialização* que abre só o ícone, sem a janela (o renderer nem é criado até você abrir). Aberto assim, fechar a janela também volta para a bandeja. Se o Windows bloquear a entrada, a tela avisa e tem o atalho para reativar. Na página Inicialização o próprio WinCare aparece como “manter”
+- **Abrir com o Windows, minimizado na bandeja** (desligado por padrão): entrada em _Aplicativos de inicialização_ que abre só o ícone, sem a janela (o renderer nem é criado até você abrir). Aberto assim, fechar a janela também volta para a bandeja. Se o Windows bloquear a entrada, a tela avisa e tem o atalho para reativar. Na página Inicialização o próprio WinCare aparece como “manter”
 - **Avisos** (ligados por padrão, cada um pode ser desligado):
 
-| Alerta | Avisa quando | Para de avisar quando | Verifica a cada | Lembra de novo depois de |
-| --- | --- | --- | --- | --- |
-| Disco do sistema quase cheio | menos de 10 GB livres ou 95% usado | 12 GB livres e abaixo de 93% | 5 min (sem processo externo) | 1 dia |
-| Temperatura alta | CPU ou GPU ≥ 90 °C em duas leituras seguidas | abaixo de 80 °C | 3 min (aproveita a leitura do Dashboard com a janela aberta) | 2 horas |
-| Antivírus desligado | proteção em tempo real do Defender desligada **e** nenhum outro antivírus ativo | proteção ligada ou outro antivírus ativo | 30 min | 1 dia |
-| Windows Update atrasado | 45 dias ou mais sem instalar atualizações | atualização recente | 6 h | 7 dias |
+| Alerta                       | Avisa quando                                                                                                                                                          | Para de avisar quando                    | Verifica a cada                                              | Lembra de novo depois de                                                         |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- | ------------------------------------------------------------ | -------------------------------------------------------------------------------- |
+| Disco com problema           | o Windows marca um disco (interno, externo ou USB) como **Atenção** ou **Risco de falha** — o mesmo status da tela Disco, lido sem administrador (`Get-PhysicalDisk`) | 3 leituras seguidas sem problema (~1h30) | 30 min                                                       | 1 dia — e **na hora** se piorar (Atenção → Risco de falha) ou outro disco entrar |
+| Disco do sistema quase cheio | menos de 10 GB livres ou 95% usado                                                                                                                                    | 12 GB livres e abaixo de 93%             | 5 min (sem processo externo)                                 | 1 dia                                                                            |
+| Temperatura alta             | CPU ou GPU ≥ 90 °C em duas leituras seguidas                                                                                                                          | abaixo de 80 °C                          | 3 min (aproveita a leitura do Dashboard com a janela aberta) | 2 horas                                                                          |
+| Antivírus desligado          | proteção em tempo real do Defender desligada **e** nenhum outro antivírus ativo                                                                                       | proteção ligada ou outro antivírus ativo | 30 min                                                       | 1 dia                                                                            |
+| Windows Update atrasado      | 45 dias ou mais sem instalar atualizações                                                                                                                             | atualização recente                      | 6 h                                                          | 7 dias                                                                           |
 
 - **Sem ser chato:** um aviso por problema (problema que some e volta cedo não avisa de novo), no máximo uma notificação a cada 10 minutos (vários problemas viram uma só), nada nos primeiros 2 minutos do app (5 quando abre com o Windows), nada enquanto a janela do WinCare está em foco (o painel de recomendações já mostra) e nada com os avisos silenciados. O estado fica salvo: reiniciar o PC não repete o aviso. Os limites de disco e temperatura são mais altos que os das recomendações porque a notificação interrompe
-- Clicar na notificação abre o WinCare na página que resolve (Limpeza, Monitoramento ou Dashboard)
+- Clicar na notificação abre o WinCare na página que resolve (Disco, Limpeza, Monitoramento ou Dashboard)
+- **Disco com problema** também vira recomendação no Dashboard (uma por disco: crítica em Risco de falha), então com a janela em foco o aviso aparece ali. Os contadores SMART de "Ver detalhes" (temperatura, desgaste, erros) continuam só na tela Disco: pedem administrador e o monitor nunca pede
 - Com a janela escondida ou minimizada, o app para as leituras da interface (Dashboard, processos, jogos); em segundo plano só o monitor leve do processo principal roda
+- **Memória na bandeja:** a janela fechada para a bandeja sai da memória depois de 10 minutos escondida, se nada estiver rodando (abrir de novo volta na mesma tela); o painel da bandeja só é carregado quando o mouse passa sobre o ícone e também sai depois de 10 minutos escondido. As verificações de temperatura e de Windows Update pesando dividem um único PowerShell a cada 3 minutos, e a fonte da temperatura da GPU é descoberta uma vez (de novo a cada 6 h). Medição e números em [testes.md](testes.md#consumo-na-bandeja)
 
 ### Atualizações (desktop)
 
 1. Ao abrir o app (se “Verificar ao iniciar” estiver ligado), consulta as tags de release no GitHub
-2. Se a versão remota for maior, mostra popup: *Seu aplicativo está na versão X. Deseja baixar a versão Y mais atual?*
+2. Se a versão remota for maior, mostra popup: _Seu aplicativo está na versão X. Deseja baixar a versão Y mais atual?_
 3. **Baixar agora** baixa o `WinCare-Windows-x64.zip`, substitui os arquivos e reabre o app (somente no pacote instalado)
 4. Em desenvolvimento, o popup abre a página de releases
 
@@ -271,19 +305,19 @@ Detalhes: [electron/README.md](../electron/README.md#ui-no-electron--o-que-trava
 
 ### Atalhos
 
-| Atalho | Ação |
-| --- | --- |
-| **Alt + 1 … 9** | Abre as páginas na ordem da barra lateral (Dashboard … Agendamento) |
-| **Alt + 0** | Abre as Configurações |
-| **?** ou **F1** | Mostra a lista de atalhos (também no botão de teclado da barra superior e em Exibir → Atalhos de teclado) |
-| **Ctrl + K** | Foca a busca de ferramentas na página atual |
-| **Ctrl + B** | Recolhe / expande a barra lateral (em janela estreita, abre por cima do conteúdo) |
-| **Ctrl + +** / **Ctrl + −** | Aumenta / diminui o zoom da interface (app desktop; também Ctrl + roda do mouse) |
-| **Ctrl + 0** | Volta o zoom para 100% |
-| **Alt + T** | Vai para as notificações |
-| **Esc** | Fecha diálogos e a barra lateral aberta por cima |
-| **Setas / Home / End** | Trocam a opção em grupos de escolha (filtros, agendamento, zoom) e nas abas |
-| **F12** | DevTools (app desktop) |
+| Atalho                      | Ação                                                                                                      |
+| --------------------------- | --------------------------------------------------------------------------------------------------------- |
+| **Alt + 1 … 9**             | Abre as páginas na ordem da barra lateral (Dashboard … Agendamento)                                       |
+| **Alt + 0**                 | Abre as Configurações                                                                                     |
+| **?** ou **F1**             | Mostra a lista de atalhos (também no botão de teclado da barra superior e em Exibir → Atalhos de teclado) |
+| **Ctrl + K**                | Foca a busca de ferramentas na página atual                                                               |
+| **Ctrl + B**                | Recolhe / expande a barra lateral (em janela estreita, abre por cima do conteúdo)                         |
+| **Ctrl + +** / **Ctrl + −** | Aumenta / diminui o zoom da interface (app desktop; também Ctrl + roda do mouse)                          |
+| **Ctrl + 0**                | Volta o zoom para 100%                                                                                    |
+| **Alt + T**                 | Vai para as notificações                                                                                  |
+| **Esc**                     | Fecha diálogos e a barra lateral aberta por cima                                                          |
+| **Setas / Home / End**      | Trocam a opção em grupos de escolha (filtros, agendamento, zoom) e nas abas                               |
+| **F12**                     | DevTools (app desktop)                                                                                    |
 
 ### Introdução e checkup rápido
 
@@ -307,17 +341,17 @@ Detalhes: [electron/README.md](../electron/README.md#ui-no-electron--o-que-trava
 
 ## Mapa rápido das rotas
 
-| Rota | Tela |
-| --- | --- |
-| `/` | Dashboard |
-| `/monitoramento` | Monitoramento |
-| `/inteligencia` | Inteligência (saúde, recomendações, sintomas, perfis, jogos) |
-| `/reparo` | Reparo |
-| `/limpeza` | Limpeza |
-| `/disco` | Disco |
-| `/inicializacao` | Inicialização |
-| `/sistema` | Sistema |
-| `/redes` | Redes |
-| `/historico` | Histórico de manutenção (antes e depois) |
-| `/logs` | Logs |
-| `/configuracoes` | Configurações |
+| Rota             | Tela                                                         |
+| ---------------- | ------------------------------------------------------------ |
+| `/`              | Dashboard                                                    |
+| `/monitoramento` | Monitoramento                                                |
+| `/inteligencia`  | Inteligência (saúde, recomendações, sintomas, perfis, jogos) |
+| `/reparo`        | Reparo                                                       |
+| `/limpeza`       | Limpeza                                                      |
+| `/disco`         | Disco                                                        |
+| `/inicializacao` | Inicialização                                                |
+| `/sistema`       | Sistema                                                      |
+| `/redes`         | Redes                                                        |
+| `/historico`     | Histórico de manutenção (antes e depois)                     |
+| `/logs`          | Logs                                                         |
+| `/configuracoes` | Configurações                                                |

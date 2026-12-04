@@ -13,6 +13,7 @@ const fs = require("fs");
 const path = require("path");
 const logger = require("./logger.cjs");
 
+const { t } = require("./i18n.cjs");
 const FILE_NAME = "maintenance-history.json";
 const LEGACY_SCHEDULE_FILE = "schedule-history.json";
 const FORMAT_VERSION = 1;
@@ -153,7 +154,7 @@ function eventsFromScheduleHistory(rows) {
         ts,
         kind: cleanup ? "cleanup" : "repair",
         action: cleanup ? "scheduled-cleanup" : "scheduled-full-check",
-        title: cleanup ? "Limpeza agendada" : "Verificação completa agendada",
+        title: cleanup ? t("Limpeza agendada") : t("Verificação completa agendada"),
         detail: row.summary,
         ok: row.ok !== false,
         source: "scheduled",
@@ -342,92 +343,122 @@ const COMMAND_RULES = [
     test: /^sfc(\.exe)?\s+\/scannow\b/i,
     kind: "repair",
     action: "sfc",
-    title: "Arquivos do sistema verificados e reparados (SFC)",
+    get title() {
+      return t("Arquivos do sistema verificados e reparados (SFC)");
+    },
   },
   {
     test: /\/Cleanup-Image\s+\/RestoreHealth\b/i,
     kind: "repair",
     action: "dism-restore",
-    title: "Imagem do Windows restaurada (DISM)",
+    get title() {
+      return t("Imagem do Windows restaurada (DISM)");
+    },
   },
   {
     test: /\/Cleanup-Image\s+\/ScanHealth\b/i,
     kind: "check",
     action: "dism-scan",
-    title: "Imagem do Windows verificada (DISM ScanHealth)",
+    get title() {
+      return t("Imagem do Windows verificada (DISM ScanHealth)");
+    },
   },
   {
     test: /\/Cleanup-Image\s+\/CheckHealth\b/i,
     kind: "check",
     action: "dism-check",
-    title: "Verificação rápida da imagem do Windows (DISM)",
+    get title() {
+      return t("Verificação rápida da imagem do Windows (DISM)");
+    },
   },
   {
     test: /^chkdsk(\.exe)?\s+[a-z]:.*\/f\b/i,
     kind: "repair",
     action: "chkdsk-fix",
-    title: "Correção do disco agendada (CHKDSK)",
+    get title() {
+      return t("Correção do disco agendada (CHKDSK)");
+    },
   },
   {
     test: /^chkdsk(\.exe)?\s+[a-z]:\s*$/i,
     kind: "check",
     action: "chkdsk",
-    title: "Disco verificado (CHKDSK)",
+    get title() {
+      return t("Disco verificado (CHKDSK)");
+    },
   },
   {
     test: /net stop wuauserv/i,
     kind: "repair",
     action: "wu-cache",
-    title: "Cache do Windows Update limpo",
+    get title() {
+      return t("Cache do Windows Update limpo");
+    },
   },
   {
     test: /Temporarios limpos/i,
     kind: "cleanup",
     action: "temp",
-    title: "Arquivos temporários limpos",
+    get title() {
+      return t("Arquivos temporários limpos");
+    },
     freedFromResult: true,
   },
   {
     test: /Prefetch limpo/i,
     kind: "cleanup",
     action: "prefetch",
-    title: "Prefetch limpo",
+    get title() {
+      return t("Prefetch limpo");
+    },
   },
   {
     test: /Cache de icones recriado/i,
     kind: "repair",
     action: "icon-cache",
-    title: "Cache de ícones e miniaturas recriado",
+    get title() {
+      return t("Cache de ícones e miniaturas recriado");
+    },
   },
   {
     test: /^defrag(\.exe)?\s+\/C\b.*\/O\b/i,
     kind: "optimize",
     action: "optimize-drives",
-    title: "Unidades otimizadas (TRIM/desfragmentação)",
+    get title() {
+      return t("Unidades otimizadas (TRIM/desfragmentação)");
+    },
   },
   {
     test: /^ipconfig(\.exe)?\s+\/flushdns\s*$/i,
     kind: "repair",
     action: "flushdns",
-    title: "Cache de DNS limpo",
+    get title() {
+      return t("Cache de DNS limpo");
+    },
   },
   {
     test: /^ipconfig(\.exe)?\s+\/release\b.*\/renew/i,
     kind: "repair",
     action: "renew-ip",
-    title: "Endereço IP renovado",
+    get title() {
+      return t("Endereço IP renovado");
+    },
   },
   {
     test: /^netsh(\.exe)?\s+winsock\s+reset\s*$/i,
     kind: "repair",
     action: "winsock",
-    title: "Winsock redefinido",
+    get title() {
+      return t("Winsock redefinido");
+    },
   },
   {
     test: /^netsh(\.exe)?\s+int(erface)?\s+ip\s+reset\s*$/i,
     kind: "repair",
     action: "tcpip",
-    title: "Protocolo TCP/IP redefinido",
+    get title() {
+      return t("Protocolo TCP/IP redefinido");
+    },
   },
 ];
 
@@ -491,7 +522,7 @@ function safely(label, fn, fallback) {
 }
 
 const recordEvent = (event) => safely("registrar", (s) => s.record(event), null);
-const recordHealth = (score) => safely("saúde", (s) => s.recordHealth(score), false);
+const recordHealth = (score) => safely(t("saúde"), (s) => s.recordHealth(score), false);
 const readHistory = () => safely("ler", (s) => s.read(), emptyData());
 const clearHistory = () => safely("apagar", (s) => (s.clear(), true), false);
 const flushHistory = () => safely("gravar", (s) => s.flush(), undefined);

@@ -41,3 +41,4 @@ blob-report
 *.sln
 *.sw?
 .update-test
+i18n-missing.json

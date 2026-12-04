@@ -1,7 +1,8 @@
-import { formatDecimal, plural } from "./format";
+import { formatDecimal } from "./format";
 import type { Tone } from "./tone";
 import type { BatteryCapacityPoint, BatteryReport } from "./types";
 
+import { t, tn } from "@/lib/i18n";
 /**
  * Saúde da bateria em linguagem simples, a partir do relatório do Windows.
  *
@@ -15,24 +16,40 @@ export type BatteryLevel = "great" | "good" | "worn" | "weak";
 
 export const LEVEL_META: Record<BatteryLevel, { label: string; tone: Tone; hint: string }> = {
   great: {
-    label: "Ótima",
+    get label() {
+      return t("Ótima");
+    },
     tone: "success",
-    hint: "Segura quase toda a carga de quando era nova.",
+    get hint() {
+      return t("Segura quase toda a carga de quando era nova.");
+    },
   },
   good: {
-    label: "Boa",
+    get label() {
+      return t("Boa");
+    },
     tone: "success",
-    hint: "Desgaste normal de uso. A autonomia caiu pouco.",
+    get hint() {
+      return t("Desgaste normal de uso. A autonomia caiu pouco.");
+    },
   },
   worn: {
-    label: "Desgastada",
+    get label() {
+      return t("Desgastada");
+    },
     tone: "warning",
-    hint: "A autonomia já é visivelmente menor do que a original.",
+    get hint() {
+      return t("A autonomia já é visivelmente menor do que a original.");
+    },
   },
   weak: {
-    label: "Fraca",
+    get label() {
+      return t("Fraca");
+    },
     tone: "danger",
-    hint: "Segura pouco mais da metade da carga original.",
+    get hint() {
+      return t("Segura pouco mais da metade da carga original.");
+    },
   },
 };
 
@@ -144,16 +161,22 @@ export function batteryTips(report: BatteryReport, summary: BatterySummary): Bat
     tips.push({
       id: "replace",
       tone: "danger",
-      title: "Hora de pensar em trocar a bateria",
-      detail: `Ela segura ${summary.healthPct}% da carga original. Uma assistência técnica pode confirmar pelo relatório completo.`,
-      action: { kind: "report", label: "Abrir relatório completo" },
+      title: t("Hora de pensar em trocar a bateria"),
+      detail: t(
+        "Ela segura {healthPct}% da carga original. Uma assistência técnica pode confirmar pelo relatório completo.",
+        { healthPct: summary.healthPct },
+      ),
+      action: { kind: "report", label: t("Abrir relatório completo") },
     });
   } else if (summary.level === "worn") {
     tips.push({
       id: "worn",
       tone: "warning",
-      title: "A bateria já perdeu parte da capacidade",
-      detail: `Com ${summary.wearPct}% de desgaste, a autonomia é menor que a original. É normal com o tempo — não há ajuste no Windows que recupere isso.`,
+      title: t("A bateria já perdeu parte da capacidade"),
+      detail: t(
+        "Com {wearPct}% de desgaste, a autonomia é menor que a original. É normal com o tempo — não há ajuste no Windows que recupere isso.",
+        { wearPct: summary.wearPct },
+      ),
     });
   }
 
@@ -161,8 +184,11 @@ export function batteryTips(report: BatteryReport, summary: BatterySummary): Bat
     tips.push({
       id: "fast-wear",
       tone: "warning",
-      title: "Desgaste mais rápido que o comum",
-      detail: `A saúde cai cerca de ${formatDecimal(summary.lossPerYearPct, 0)} pontos por ano. Calor é o maior vilão: evite usar o notebook sobre cama ou almofada e mantenha as saídas de ar livres.`,
+      title: t("Desgaste mais rápido que o comum"),
+      detail: t(
+        "A saúde cai cerca de {lossPerYearPct} pontos por ano. Calor é o maior vilão: evite usar o notebook sobre cama ou almofada e mantenha as saídas de ar livres.",
+        { lossPerYearPct: formatDecimal(summary.lossPerYearPct, 0) },
+      ),
     });
   }
 
@@ -170,9 +196,10 @@ export function batteryTips(report: BatteryReport, summary: BatterySummary): Bat
     tips.push({
       id: "cycles",
       tone: "warning",
-      title: `${plural(summary.cycleCount, "ciclo", "ciclos")} de carga`,
-      detail:
+      title: t("{plural} de carga", { plural: tn(summary.cycleCount, "{n} ciclo", "{n} ciclos") }),
+      detail: t(
         "A maioria das baterias de notebook é projetada para algo entre 300 e 1.000 ciclos. Daqui em diante a capacidade tende a cair mais rápido.",
+      ),
     });
   }
 
@@ -180,8 +207,11 @@ export function batteryTips(report: BatteryReport, summary: BatterySummary): Bat
     tips.push({
       id: "always-plugged",
       tone: "primary",
-      title: "Fica quase sempre na tomada",
-      detail: `${Math.round(report.acShare * 100)}% do uso recente foi na tomada. Se o fabricante oferecer limite de carga (80%, "modo de conservação"), ative-o no app dele — reduz o desgaste de ficar sempre em 100%.`,
+      title: t("Fica quase sempre na tomada"),
+      detail: t(
+        '{acShare}% do uso recente foi na tomada. Se o fabricante oferecer limite de carga (80%, "modo de conservação"), ative-o no app dele — reduz o desgaste de ficar sempre em 100%.',
+        { acShare: Math.round(report.acShare * 100) },
+      ),
     });
   }
 
@@ -189,9 +219,16 @@ export function batteryTips(report: BatteryReport, summary: BatterySummary): Bat
     tips.push({
       id: "plan-on-battery",
       tone: "warning",
-      title: "Alto desempenho ligado na bateria",
-      detail: `O plano "${report.activePlan?.name}" mantém o processador acelerado e gasta a carga mais rápido. O Equilibrado acelera só quando precisa — troque em Energia e bateria ou no perfil "Bateria" da página Inteligência.`,
-      action: { kind: "settings", label: "Abrir Energia e bateria", command: POWER_SETTINGS.power },
+      title: t("Alto desempenho ligado na bateria"),
+      detail: t(
+        'O plano "{name}" mantém o processador acelerado e gasta a carga mais rápido. O Equilibrado acelera só quando precisa — troque em Energia e bateria ou no perfil "Bateria" da página Inteligência.',
+        { name: report.activePlan?.name },
+      ),
+      action: {
+        kind: "settings",
+        label: t("Abrir Energia e bateria"),
+        command: POWER_SETTINGS.power,
+      },
     });
   }
 
@@ -200,12 +237,13 @@ export function batteryTips(report: BatteryReport, summary: BatterySummary): Bat
     tips.push({
       id: "short-runtime",
       tone: "warning",
-      title: `Autonomia estimada de ${formatDuration(runtime)}`,
-      detail:
+      title: t("Autonomia estimada de {runtime}", { runtime: formatDuration(runtime) }),
+      detail: t(
         "Para render mais longe da tomada: reduza o brilho, ligue a Economia de bateria e veja quais apps mais gastam carga.",
+      ),
       action: {
         kind: "settings",
-        label: "Ver apps que mais gastam",
+        label: t("Ver apps que mais gastam"),
         command: POWER_SETTINGS.appUsage,
       },
     });

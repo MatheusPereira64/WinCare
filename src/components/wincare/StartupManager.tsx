@@ -10,7 +10,7 @@ import { StartupAppIcon } from "@/components/wincare/StartupAppIcon";
 import { StartupChangeBanner } from "@/components/wincare/StartupChangeBanner";
 import { StartupDiagnosisCard } from "@/components/wincare/StartupDiagnosisCard";
 import { getNative, isNative, SIMULATED_STARTUP } from "@/lib/wincare/bridge";
-import { plural } from "@/lib/wincare/format";
+
 import { IMPACT_LABEL, diagnoseStartup, enrichStartupItems } from "@/lib/wincare/startupAdvice";
 import { invalidateSystemData } from "@/lib/wincare/systemData";
 import type { Tone } from "@/lib/wincare/tone";
@@ -21,10 +21,17 @@ import { Panel } from "./Panel";
 import { EmptyState, LoadingState, ResourceView } from "./States";
 import { StatusBadge } from "./StatusBadge";
 
+import { t, tn } from "@/lib/i18n";
 const LOCATION_LABEL: Record<StartupItem["location"], string> = {
-  "hkcu-run": "Usuário",
-  "hklm-run": "Sistema",
-  "startup-folder": "Pasta Inicializar",
+  get "hkcu-run"() {
+    return t("Usuário");
+  },
+  get "hklm-run"() {
+    return t("Sistema");
+  },
+  get "startup-folder"() {
+    return t("Pasta Inicializar");
+  },
 };
 
 const IMPACT_TONE: Record<NonNullable<StartupItem["impact"]>, Tone> = {
@@ -58,7 +65,7 @@ async function loadStartup() {
 
 export function StartupManager() {
   const resource = useResource(loadStartup, {
-    errorMessage: "Não foi possível ler a inicialização do Windows.",
+    errorMessage: t("Não foi possível ler a inicialização do Windows."),
   });
   const { reload, setData, refreshing, status } = resource;
   const items = useMemo(() => resource.data ?? [], [resource.data]);
@@ -88,8 +95,8 @@ export function StartupManager() {
 
   const toggle = async (item: StartupItem, enabled: boolean) => {
     if (item.location === "hklm-run" || item.requiresAdmin) {
-      toast.info("Este item vale para todos os usuários", {
-        description: "Reinicie o WinCare como administrador para alterá-lo.",
+      toast.info(t("Este item vale para todos os usuários"), {
+        description: t("Reinicie o WinCare como administrador para alterá-lo."),
       });
       return;
     }
@@ -97,7 +104,7 @@ export function StartupManager() {
     const native = getNative();
     if (!native?.setStartupEnabled) {
       setLocal(new Set([item.id]), enabled);
-      toast.success(enabled ? "Ativado (demonstração)" : "Desativado (demonstração)");
+      toast.success(enabled ? t("Ativado (demonstração)") : t("Desativado (demonstração)"));
       return;
     }
 
@@ -105,17 +112,19 @@ export function StartupManager() {
     try {
       const out = await native.setStartupEnabled(item.id, enabled);
       if (!out.ok) {
-        toast.error(`Não foi possível alterar ${item.name}.`, { description: out.reason });
+        toast.error(t("Não foi possível alterar {name}.", { name: item.name }), {
+          description: out.reason,
+        });
         return;
       }
       toast.success(
         enabled
-          ? `${item.name} volta a abrir com o Windows`
-          : `${item.name} não abre mais com o Windows`,
+          ? t("{name} volta a abrir com o Windows", { name: item.name })
+          : t("{name} não abre mais com o Windows", { name: item.name }),
       );
       await refresh();
     } catch (err) {
-      toast.error(`Não foi possível alterar ${item.name}.`, {
+      toast.error(t("Não foi possível alterar {name}.", { name: item.name }), {
         description: err instanceof Error ? err.message : undefined,
       });
     } finally {
@@ -138,7 +147,9 @@ export function StartupManager() {
     if (!native?.setStartupEnabled) {
       setLocal(new Set(targets.map((t) => t.id)), false);
       toast.success(
-        `${plural(targets.length, "programa desativado", "programas desativados")} (demonstração)`,
+        t("{plural} (demonstração)", {
+          plural: tn(targets.length, "{n} programa desativado", "{n} programas desativados"),
+        }),
       );
       return;
     }
@@ -152,12 +163,14 @@ export function StartupManager() {
       }
       toast.success(
         ok === targets.length
-          ? `${plural(ok, "programa desativado", "programas desativados")} na inicialização`
-          : `${ok} de ${targets.length} desativados`,
+          ? t("{plural} na inicialização", {
+              plural: tn(ok, "{n} programa desativado", "{n} programas desativados"),
+            })
+          : t("{ok} de {length} desativados", { ok, length: targets.length }),
       );
       await refresh();
     } catch (err) {
-      toast.error("Não foi possível desativar os programas.", {
+      toast.error(t("Não foi possível desativar os programas."), {
         description: err instanceof Error ? err.message : undefined,
       });
     } finally {
@@ -172,12 +185,14 @@ export function StartupManager() {
     <div className="space-y-6" data-wincare-startup>
       <PageHeader
         icon={Rocket}
-        title="Inicialização"
-        subtitle="Programas que abrem junto com o Windows: a principal causa de PC lento ao ligar."
+        title={t("Inicialização")}
+        subtitle={t(
+          "Programas que abrem junto com o Windows: a principal causa de PC lento ao ligar.",
+        )}
         badges={
           ready && (
             <StatusBadge>
-              {active} de {items.length} ativos
+              {t("{active} de {total} ativos", { active, total: items.length })}
             </StatusBadge>
           )
         }
@@ -195,7 +210,7 @@ export function StartupManager() {
             ) : (
               <RefreshCw />
             )}
-            Atualizar
+            {t("Atualizar")}
           </Button>
         }
       />
@@ -215,10 +230,10 @@ export function StartupManager() {
 
       <ResourceView
         resource={resource}
-        errorTitle="Não foi possível ler a inicialização"
+        errorTitle={t("Não foi possível ler a inicialização")}
         loading={
           <LoadingState
-            label="Lendo o registro, a pasta Inicializar e o uso de memória…"
+            label={t("Lendo o registro, a pasta Inicializar e o uso de memória…")}
             rows={5}
           />
         }
@@ -226,13 +241,13 @@ export function StartupManager() {
         empty={
           <EmptyState
             icon={Rocket}
-            title="Nenhum programa abre com o Windows"
-            description="Não encontramos itens no registro nem na pasta Inicializar."
+            title={t("Nenhum programa abre com o Windows")}
+            description={t("Não encontramos itens no registro nem na pasta Inicializar.")}
           />
         }
       >
         {() => (
-          <ul className="grid gap-3" aria-label="Programas na inicialização">
+          <ul className="grid gap-3" aria-label={t("Programas na inicialização")}>
             {sorted.map((item) => {
               const systemItem = item.location === "hklm-run" || !!item.requiresAdmin;
               return (
@@ -240,15 +255,17 @@ export function StartupManager() {
                   <Panel padding="sm" className="gap-0">
                     <div className="flex items-center justify-between gap-3">
                       <div className="flex min-w-0 items-center gap-3">
-                        <StartupAppIcon src={item.iconDataUrl} name={item.name || "Programa"} />
+                        <StartupAppIcon src={item.iconDataUrl} name={item.name || t("Programa")} />
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
                             <h3 className="truncate font-semibold">
-                              {item.name || "Programa sem nome"}
+                              {item.name || t("Programa sem nome")}
                             </h3>
                             {item.impact && item.impact !== "unknown" && (
                               <StatusBadge tone={IMPACT_TONE[item.impact]}>
-                                Impacto {IMPACT_LABEL[item.impact].toLowerCase()}
+                                {t("Impacto {toLowerCase}", {
+                                  toLowerCase: IMPACT_LABEL[item.impact].toLowerCase(),
+                                })}
                               </StatusBadge>
                             )}
                           </div>
@@ -256,7 +273,7 @@ export function StartupManager() {
                             {item.running && (item.memMb ?? 0) > 0
                               ? `${item.memMb} MB`
                               : item.enabled
-                                ? "Não está na memória agora"
+                                ? t("Não está na memória agora")
                                 : LOCATION_LABEL[item.location]}
                             {item.enabled && item.running && (item.memMb ?? 0) > 0
                               ? ` · ${LOCATION_LABEL[item.location]}`
@@ -281,18 +298,18 @@ export function StartupManager() {
                             title={item.recommendationReason}
                           >
                             {item.recommendation === "disable"
-                              ? "Sugestão: desativar"
-                              : "Vale avaliar"}
+                              ? t("Sugestão: desativar")
+                              : t("Vale avaliar")}
                           </span>
                         )}
                         {systemItem && !item.enabled && (
-                          <span className="text-xs text-warning">Requer administrador</span>
+                          <span className="text-xs text-warning">{t("Requer administrador")}</span>
                         )}
                         <Switch
                           checked={item.enabled}
                           disabled={busyId === item.id || systemItem}
                           onCheckedChange={(v) => void toggle(item, v)}
-                          aria-label={`${item.name} abre com o Windows`}
+                          aria-label={t("{name} abre com o Windows", { name: item.name })}
                         />
                       </div>
                     </div>
@@ -306,16 +323,17 @@ export function StartupManager() {
 
       <ConfirmModal
         open={confirmBulk}
-        title="Desativar os programas pesados?"
-        confirmLabel="Desativar na inicialização"
+        title={t("Desativar os programas pesados?")}
+        confirmLabel={t("Desativar na inicialização")}
         onConfirm={() => void disableSuggested()}
         onCancel={() => setConfirmBulk(false)}
       >
         <p>
-          Vamos desativar{" "}
-          {plural(suggestedIds.length, "programa que atrasa", "programas que atrasam")} a
-          inicialização. Eles deixam de abrir com o Windows — você ainda pode abri-los quando
-          quiser.
+          {t("Vamos desativar")}{" "}
+          {tn(suggestedIds.length, "{n} programa que atrasa", "{n} programas que atrasam")}{" "}
+          {t(
+            "a inicialização. Eles deixam de abrir com o Windows — você ainda pode abri-los quando quiser.",
+          )}
         </p>
       </ConfirmModal>
     </div>

@@ -3,9 +3,10 @@ import { ArrowDownRight, ArrowUpRight, Timer } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { getNative } from "@/lib/wincare/bridge";
-import { formatDecimal, plural } from "@/lib/wincare/format";
+import { formatDecimal } from "@/lib/wincare/format";
 import { Panel, PanelHeader } from "./Panel";
 
+import { intlLocale, t, tn } from "@/lib/i18n";
 type BootRecord = {
   ts: number;
   /** Do Windows começar a carregar até o login. */
@@ -50,7 +51,7 @@ function demoBootTimes(now = Date.now()): BootTimes {
 
 const seconds = (ms: number) => `${formatDecimal(ms / 1000, ms < 10_000 ? 1 : 0)} s`;
 const shortDate = (ts: number) =>
-  new Date(ts).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+  new Date(ts).toLocaleDateString(intlLocale(), { day: "2-digit", month: "2-digit" });
 
 /**
  * Tempo para ligar o PC (dos logs do Windows) e o efeito da última mudança na
@@ -88,12 +89,17 @@ export function BootTimesPanel() {
       <PanelHeader
         icon={Timer}
         size="sm"
-        title="Tempo para ligar o PC"
+        title={t("Tempo para ligar o PC")}
         description={
           <>
-            Último boot: {seconds(latest.logonMs)} até o login
+            {t("Último boot: {seconds} até o login", { seconds: seconds(latest.logonMs) })}
             {latest.readyMs !== null && (
-              <> e mais {seconds(latest.readyMs)} até os programas de inicialização abrirem</>
+              <>
+                {" "}
+                {t("e mais {seconds} até os programas de inicialização abrirem", {
+                  seconds: seconds(latest.readyMs),
+                })}
+              </>
             )}
             .
           </>
@@ -102,8 +108,8 @@ export function BootTimesPanel() {
 
       {hasCompare ? (
         <div className="grid gap-3 @xl/main:grid-cols-3">
-          <Stat label="Antes da última mudança" value={seconds(cmp.beforeMs!)} />
-          <Stat label="Depois" value={seconds(cmp.afterMs!)} />
+          <Stat label={t("Antes da última mudança")} value={seconds(cmp.beforeMs!)} />
+          <Stat label={t("Depois")} value={seconds(cmp.afterMs!)} />
           <div
             className={cn(
               "flex flex-col justify-center rounded-2xl border p-4",
@@ -114,20 +120,29 @@ export function BootTimesPanel() {
           >
             <p className="flex items-center gap-1 text-lg font-semibold tabular-nums">
               {better ? <ArrowDownRight className="size-4" /> : <ArrowUpRight className="size-4" />}
-              {seconds(Math.abs(delta))} {better ? "mais rápido" : "mais lento"}
+              {seconds(Math.abs(delta))} {better ? t("mais rápido") : t("mais lento")}
             </p>
             <p className="text-xs text-foreground/70">
-              Média de {plural(cmp.beforeCount, "boot", "boots")} antes ×{" "}
-              {plural(cmp.afterCount, "boot", "boots")} depois
-              {data.lastChange?.subject && <> (mudança: {data.lastChange.subject})</>}.
+              {t("Média de {plural} antes × {plural2} depois", {
+                plural: tn(cmp.beforeCount, "{n} boot", "{n} boots"),
+                plural2: tn(cmp.afterCount, "{n} boot", "{n} boots"),
+              })}
+              {data.lastChange?.subject && (
+                <> {t("(mudança: {subject})", { subject: data.lastChange.subject })}</>
+              )}
+              .
             </p>
           </div>
         </div>
       ) : (
         <p className="text-sm text-muted-foreground">
           {changeTs
-            ? "Reinicie o PC algumas vezes para comparar o tempo antes e depois da sua última mudança."
-            : "Desative um programa abaixo e reinicie: o WinCare mostra aqui quanto o PC ficou mais rápido."}
+            ? t(
+                "Reinicie o PC algumas vezes para comparar o tempo antes e depois da sua última mudança.",
+              )
+            : t(
+                "Desative um programa abaixo e reinicie: o WinCare mostra aqui quanto o PC ficou mais rápido.",
+              )}
         </p>
       )}
 
@@ -135,7 +150,9 @@ export function BootTimesPanel() {
         <div
           className="flex h-28 items-end gap-1.5"
           role="img"
-          aria-label={`Tempo dos últimos ${boots.length} boots, do mais antigo ao mais recente`}
+          aria-label={t("Tempo dos últimos {length} boots, do mais antigo ao mais recente", {
+            length: boots.length,
+          })}
         >
           {boots.map((b, i) => {
             const isChange =
@@ -147,9 +164,14 @@ export function BootTimesPanel() {
                   "flex h-full flex-1 flex-col justify-end",
                   isChange && "border-l-2 border-dashed border-primary/60 pl-1",
                 )}
-                title={`${shortDate(b.ts)}: ${seconds(b.logonMs)} até o login${
-                  b.readyMs !== null ? ` + ${seconds(b.readyMs)} de programas` : ""
-                }`}
+                title={t("{shortDate}: {seconds} até o login{v}", {
+                  shortDate: shortDate(b.ts),
+                  seconds: seconds(b.logonMs),
+                  v:
+                    b.readyMs !== null
+                      ? t(" + {seconds} de programas", { seconds: seconds(b.readyMs) })
+                      : "",
+                })}
               >
                 <div
                   className="rounded-t-md bg-primary"
@@ -169,16 +191,16 @@ export function BootTimesPanel() {
         </div>
         <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
           <span className="flex items-center gap-1.5">
-            <span aria-hidden className="size-2.5 rounded-sm bg-primary/35" /> Até o login
+            <span aria-hidden className="size-2.5 rounded-sm bg-primary/35" /> {t("Até o login")}
           </span>
           <span className="flex items-center gap-1.5">
-            <span aria-hidden className="size-2.5 rounded-sm bg-primary" /> Programas de
-            inicialização
+            <span aria-hidden className="size-2.5 rounded-sm bg-primary" />{" "}
+            {t("Programas de inicialização")}
           </span>
           {changeTs !== null && (
             <span className="flex items-center gap-1.5">
-              <span aria-hidden className="h-3 border-l-2 border-dashed border-primary/60" /> Sua
-              última mudança
+              <span aria-hidden className="h-3 border-l-2 border-dashed border-primary/60" />{" "}
+              {t("Sua última mudança")}
             </span>
           )}
         </p>

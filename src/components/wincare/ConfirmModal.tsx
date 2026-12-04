@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useFocusTrap } from "@/lib/wincare/useFocusTrap";
 
+import { t } from "@/lib/i18n";
 interface ShellProps {
   open: boolean;
   title: ReactNode;
@@ -130,8 +131,8 @@ export function ConfirmModal({
   open,
   title,
   children,
-  confirmLabel = "Executar mesmo assim",
-  cancelLabel = "Cancelar",
+  confirmLabel = t("Executar mesmo assim"),
+  cancelLabel = t("Cancelar"),
   destructive,
   onConfirm,
   onCancel,

@@ -5,6 +5,7 @@ import { normalizeCmdText } from "@/lib/wincare/commandFeed";
 import type { LogLine } from "@/lib/wincare/types";
 import { AppScrollArea } from "./AppScrollArea";
 
+import { t, tn } from "@/lib/i18n";
 const kindStyle: Record<LogLine["kind"], string> = {
   info: "text-primary-glow",
   output: "text-muted-foreground",
@@ -40,10 +41,10 @@ export function LogView({
         <div className="flex items-center gap-2 border-b border-border/60 bg-muted/30 px-3 py-1.5">
           <Terminal className="size-3.5 text-muted-foreground" />
           <span className="text-[11px] font-medium tracking-wide text-muted-foreground">
-            Saída do comando
+            {t("Saída do comando")}
           </span>
           <span className="ml-auto text-[11px] tabular-nums text-muted-foreground">
-            {lines.length} {lines.length === 1 ? "linha" : "linhas"}
+            {tn(lines.length, "{n} linha", "{n} linhas")}
           </span>
         </div>
       )}
@@ -51,7 +52,7 @@ export function LogView({
         className={cn("h-56", className)}
         viewportClassName="p-3 font-mono text-[11px] leading-relaxed"
         viewportRef={viewportRef}
-        viewportLabel="Saída do comando"
+        viewportLabel={t("Saída do comando")}
       >
         {lines.map((line, i) => {
           const text = normalizeCmdText(line.text);

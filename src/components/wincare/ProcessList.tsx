@@ -12,6 +12,7 @@ import { ChoiceChips } from "./ChoiceChips";
 import { ConfirmModal } from "./ConfirmModal";
 import { EmptyState } from "./States";
 
+import { t, intlLocale } from "@/lib/i18n";
 type SortKey = "cpu" | "memory";
 
 /**
@@ -71,12 +72,14 @@ export function ProcessList({
     try {
       const out = await endProcess(target.pid);
       if (out.ok) {
-        toast.success(`${target.name} foi encerrado.`, {
-          description: "Alterações não salvas nesse programa podem ter sido perdidas.",
+        toast.success(t("{name} foi encerrado.", { name: target.name }), {
+          description: t("Alterações não salvas nesse programa podem ter sido perdidas."),
         });
         setItems((prev) => prev.filter((p) => p.pid !== target.pid));
       } else {
-        toast.error(`Não foi possível encerrar ${target.name}.`, { description: out.reason });
+        toast.error(t("Não foi possível encerrar {name}.", { name: target.name }), {
+          description: out.reason,
+        });
       }
     } finally {
       setEnding(false);
@@ -89,11 +92,11 @@ export function ProcessList({
     <div className={cn("flex min-h-0 flex-col gap-3", className)}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <ChoiceChips
-          label="Ordenar processos"
+          label={t("Ordenar processos")}
           value={sort}
           options={[
             { value: "cpu", label: "CPU" },
-            { value: "memory", label: "Memória" },
+            { value: "memory", label: t("Memória") },
           ]}
           onChange={setSort}
         />
@@ -105,20 +108,22 @@ export function ProcessList({
             onClick={() => void refresh()}
             disabled={loading}
           >
-            <RefreshCw className={loading ? "animate-spin" : undefined} /> Atualizar
+            <RefreshCw className={loading ? "animate-spin" : undefined} /> {t("Atualizar")}
           </Button>
         )}
       </div>
 
       {loading && !items.length ? (
         <p className="flex items-center gap-2 text-xs text-muted-foreground" role="status">
-          <Loader2 className="size-3.5 animate-spin" /> Lendo processos…
+          <Loader2 className="size-3.5 animate-spin" /> {t("Lendo processos…")}
         </p>
       ) : sorted.length === 0 ? (
-        <EmptyState size="sm" icon={Activity} title="Nenhum processo listado" />
+        <EmptyState size="sm" icon={Activity} title={t("Nenhum processo listado")} />
       ) : (
         <ul
-          aria-label={sort === "cpu" ? "Processos por uso de CPU" : "Processos por uso de memória"}
+          aria-label={
+            sort === "cpu" ? t("Processos por uso de CPU") : t("Processos por uso de memória")
+          }
           className="space-y-1"
         >
           {sorted.map((p) => {
@@ -164,7 +169,7 @@ export function ProcessList({
                     {p.cpuPct === null ? "—" : `${formatDecimal(p.cpuPct, 1)}%`}
                   </span>
                   <span className="block text-muted-foreground">
-                    {p.memMb.toLocaleString("pt-BR")} MB
+                    {p.memMb.toLocaleString(intlLocale())} MB
                   </span>
                 </span>
                 {p.canEnd ? (
@@ -173,17 +178,17 @@ export function ProcessList({
                     variant="ghost"
                     size="sm"
                     className="h-7 rounded-full px-2 text-xs text-primary"
-                    aria-label={`Encerrar ${p.name}`}
+                    aria-label={t("Encerrar {name}", { name: p.name })}
                     onClick={() => setTarget(p)}
                   >
-                    Encerrar
+                    {t("Encerrar")}
                   </Button>
                 ) : (
                   <span
                     className="w-[4.5rem] text-center text-[11px] text-muted-foreground"
-                    title="Processo do Windows: não pode ser encerrado aqui"
+                    title={t("Processo do Windows: não pode ser encerrado aqui")}
                   >
-                    Sistema
+                    {t("Sistema")}
                   </span>
                 )}
               </li>
@@ -194,8 +199,8 @@ export function ProcessList({
 
       <ConfirmModal
         open={!!target}
-        title={`Encerrar ${target?.name ?? "processo"}?`}
-        confirmLabel={ending ? "Encerrando…" : "Encerrar"}
+        title={t("Encerrar {name}?", { name: target?.name ?? "processo" })}
+        confirmLabel={ending ? t("Encerrando…") : t("Encerrar")}
         destructive
         onConfirm={() => void confirmEnd()}
         onCancel={() => setTarget(null)}
@@ -203,8 +208,9 @@ export function ProcessList({
         <p className="flex gap-2 text-sm text-muted-foreground">
           <XCircle aria-hidden className="mt-0.5 size-4 shrink-0 text-destructive" />
           <span>
-            É como "Finalizar tarefa" no Gerenciador de Tarefas: o programa fecha na hora e o que
-            não foi salvo nele se perde. Use quando um app travar.
+            {t(
+              'É como "Finalizar tarefa" no Gerenciador de Tarefas: o programa fecha na hora e o que não foi salvo nele se perde. Use quando um app travar.',
+            )}
           </span>
         </p>
       </ConfirmModal>

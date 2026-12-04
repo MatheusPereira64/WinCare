@@ -19,6 +19,7 @@ import { handleRovingKeyDown } from "@/lib/wincare/roving";
 import { actions, useStore } from "@/lib/wincare/store";
 import { ChoiceChips } from "./ChoiceChips";
 
+import { t } from "@/lib/i18n";
 /* ------------------------------ Miniaturas ------------------------------ */
 
 /** Cores aproximadas de um tema (mesmas luminosidades do styles.css) para a miniatura. */
@@ -202,12 +203,12 @@ export function AppearanceSettings() {
     <div className="space-y-6" data-wincare-appearance>
       <Section
         icon={SwatchBook}
-        title="Temas prontos"
-        hint="Escolha um para trocar modo, cor e fundo de uma vez."
+        title={t("Temas prontos")}
+        hint={t("Escolha um para trocar modo, cor e fundo de uma vez.")}
       >
         <div
           role="radiogroup"
-          aria-label="Temas prontos"
+          aria-label={t("Temas prontos")}
           onKeyDown={(e) => handleRovingKeyDown(e)}
           className="grid grid-cols-2 gap-2.5 @lg/main:grid-cols-3 @2xl/main:grid-cols-5"
         >
@@ -225,23 +226,27 @@ export function AppearanceSettings() {
         </div>
       </Section>
 
-      <Section icon={Palette} title="Cores" hint="Ou monte o seu: os ajustes abaixo valem na hora.">
+      <Section
+        icon={Palette}
+        title={t("Cores")}
+        hint={t("Ou monte o seu: os ajustes abaixo valem na hora.")}
+      >
         <div className="grid gap-4 @xl/main:grid-cols-2">
-          <Field label="Modo">
+          <Field label={t("Modo")}>
             <ChoiceChips
-              label="Modo de cor"
+              label={t("Modo de cor")}
               value={themeMode}
               options={[
-                { value: "dark", label: "Escuro" },
-                { value: "light", label: "Claro" },
-                { value: "system", label: "Igual ao Windows" },
+                { value: "dark", label: t("Escuro") },
+                { value: "light", label: t("Claro") },
+                { value: "system", label: t("Igual ao Windows") },
               ]}
               onChange={actions.setThemeMode}
             />
           </Field>
-          <Field label="Fundo">
+          <Field label={t("Fundo")}>
             <ChoiceChips
-              label="Fundo"
+              label={t("Fundo")}
               value={appearance.surface}
               options={SURFACES.map((s) => ({ value: s.id, label: s.label }))}
               onChange={(surface) => set({ surface })}
@@ -251,10 +256,10 @@ export function AppearanceSettings() {
             </p>
           </Field>
         </div>
-        <Field label="Cor de destaque">
+        <Field label={t("Cor de destaque")}>
           <div
             role="radiogroup"
-            aria-label="Cor de destaque"
+            aria-label={t("Cor de destaque")}
             onKeyDown={(e) => handleRovingKeyDown(e)}
             className="flex flex-wrap gap-2.5"
           >
@@ -286,12 +291,12 @@ export function AppearanceSettings() {
 
       <Section
         icon={LayoutTemplate}
-        title="Layout"
-        hint="Densidade, cantos, cartões e barra lateral."
+        title={t("Layout")}
+        hint={t("Densidade, cantos, cartões e barra lateral.")}
       >
         <div
           role="radiogroup"
-          aria-label="Layouts prontos"
+          aria-label={t("Layouts prontos")}
           onKeyDown={(e) => handleRovingKeyDown(e)}
           className="grid grid-cols-2 gap-2.5 @2xl/main:grid-cols-4"
         >
@@ -309,70 +314,70 @@ export function AppearanceSettings() {
         </div>
 
         <div className="grid gap-4 rounded-xl border border-border/60 bg-card/40 p-4 @xl/main:grid-cols-2">
-          <Field label="Densidade">
+          <Field label={t("Densidade")}>
             <ChoiceChips
-              label="Densidade"
+              label={t("Densidade")}
               value={appearance.density}
               options={[
-                { value: "comfortable", label: "Confortável" },
-                { value: "compact", label: "Compacta" },
+                { value: "comfortable", label: t("Confortável") },
+                { value: "compact", label: t("Compacta") },
               ]}
               onChange={(density) => set({ density })}
             />
           </Field>
-          <Field label="Cantos">
+          <Field label={t("Cantos")}>
             <ChoiceChips
-              label="Cantos"
+              label={t("Cantos")}
               value={appearance.radius}
               options={[
-                { value: "round", label: "Arredondados" },
-                { value: "soft", label: "Suaves" },
-                { value: "square", label: "Retos" },
+                { value: "round", label: t("Arredondados") },
+                { value: "soft", label: t("Suaves") },
+                { value: "square", label: t("Retos") },
               ]}
               onChange={(radius) => set({ radius })}
             />
           </Field>
-          <Field label="Cartões">
+          <Field label={t("Cartões")}>
             <ChoiceChips
-              label="Estilo dos cartões"
+              label={t("Estilo dos cartões")}
               value={appearance.cards}
               options={[
-                { value: "glass", label: "Com brilho" },
-                { value: "solid", label: "Sólidos" },
-                { value: "outline", label: "Só contorno" },
+                { value: "glass", label: t("Com brilho") },
+                { value: "solid", label: t("Sólidos") },
+                { value: "outline", label: t("Só contorno") },
               ]}
               onChange={(cards) => set({ cards })}
             />
           </Field>
-          <Field label="Largura do conteúdo">
+          <Field label={t("Largura do conteúdo")}>
             <ChoiceChips
-              label="Largura do conteúdo"
+              label={t("Largura do conteúdo")}
               value={appearance.width}
               options={[
-                { value: "limited", label: "Centralizada" },
-                { value: "full", label: "Janela toda" },
+                { value: "limited", label: t("Centralizada") },
+                { value: "full", label: t("Janela toda") },
               ]}
               onChange={(width) => set({ width })}
             />
           </Field>
-          <Field label="Barra lateral">
+          <Field label={t("Barra lateral")}>
             <ChoiceChips
-              label="Barra lateral"
+              label={t("Barra lateral")}
               value={sidebarOpen ? "open" : "icons"}
               options={[
-                { value: "open", label: "Expandida" },
-                { value: "icons", label: "Só ícones" },
+                { value: "open", label: t("Expandida") },
+                { value: "icons", label: t("Só ícones") },
               ]}
               onChange={(v) => actions.setSidebarOpen(v === "open")}
             />
           </Field>
-          <Field label="Animações">
+          <Field label={t("Animações")}>
             <ChoiceChips
-              label="Animações"
+              label={t("Animações")}
               value={appearance.motion}
               options={[
-                { value: "full", label: "Ligadas" },
-                { value: "reduced", label: "Desligadas" },
+                { value: "full", label: t("Ligadas") },
+                { value: "reduced", label: t("Desligadas") },
               ]}
               onChange={(motion) => set({ motion })}
             />
@@ -388,7 +393,7 @@ export function AppearanceSettings() {
           className="rounded-full"
           onClick={actions.resetAppearance}
         >
-          <RotateCcw /> Restaurar aparência padrão
+          <RotateCcw /> {t("Restaurar aparência padrão")}
         </Button>
       </div>
     </div>

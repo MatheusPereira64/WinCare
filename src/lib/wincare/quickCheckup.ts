@@ -10,6 +10,7 @@ import {
   loadStartupItems,
 } from "./systemData";
 
+import { t } from "@/lib/i18n";
 /*
  * Checkup rápido: lê de novo tudo o que as recomendações usam, em poucos
  * segundos e SEM alterar nada no computador. O resultado aparece no card de
@@ -18,11 +19,36 @@ import {
  */
 
 export const CHECKUP_STEPS = [
-  { id: "system", label: "Lendo o estado do sistema" },
-  { id: "disks", label: "Conferindo os discos" },
-  { id: "startup", label: "Verificando a inicialização" },
-  { id: "folders", label: "Medindo as pastas que enchem o disco" },
-  { id: "schedules", label: "Consultando as rotinas agendadas" },
+  {
+    id: "system",
+    get label() {
+      return t("Lendo o estado do sistema");
+    },
+  },
+  {
+    id: "disks",
+    get label() {
+      return t("Conferindo os discos");
+    },
+  },
+  {
+    id: "startup",
+    get label() {
+      return t("Verificando a inicialização");
+    },
+  },
+  {
+    id: "folders",
+    get label() {
+      return t("Medindo as pastas que enchem o disco");
+    },
+  },
+  {
+    id: "schedules",
+    get label() {
+      return t("Consultando as rotinas agendadas");
+    },
+  },
 ] as const;
 
 type StepId = (typeof CHECKUP_STEPS)[number]["id"];

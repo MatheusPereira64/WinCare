@@ -430,3 +430,128 @@ test("saúde do disco: status do Windows, desgaste, temperatura e erros", () => 
   assert.ok(hddResult.notes.some((n) => /40 mil horas/.test(n.text)));
   assert.equal(assessDisk({ ...withSmart, smart: { ...withSmart.smart, wear: 95 } }).level, "bad");
 });
+
+test("cards por unidade: letra ligada ao disco pela partição, não pela ordem das listas", () => {
+  const { drivesForLetters } = require("../disk-health.cjs");
+  // Disco 0 é o HD de dados (D: e E:); o Windows (C:) está no NVMe, disco 1.
+  // A versão antiga casava C: com o primeiro disco da lista e mostrava o HD.
+  const drives = [
+    {
+      id: "0",
+      model: "ST2000DM008-2FR102",
+      status: "OK",
+      media: "HDD",
+      bus: "SATA",
+      letters: ["D:", "E:"],
+    },
+    {
+      id: "1",
+      model: "WD_BLACK SN770 1TB",
+      status: "OK",
+      media: "SSD",
+      bus: "NVMe",
+      letters: ["C:"],
+    },
+    {
+      id: "2",
+      model: "Kingston DataTraveler",
+      status: "Pred Fail",
+      media: "",
+      bus: "USB",
+      letters: "F:",
+    },
+  ];
+  const byLetter = Object.fromEntries(
+    drivesForLetters(["C", "D", "E", "F", "Z"], drives).map((d) => [d.letter, d]),
+  );
+  assert.deepEqual(byLetter["C:"], {
+    letter: "C:",
+    model: "WD_BLACK SN770 1TB",
+    type: "SSD",
+    smart: "OK",
+  });
+  assert.equal(byLetter["D:"].model, "ST2000DM008-2FR102");
+  assert.equal(byLetter["D:"].type, "HDD");
+  assert.equal(byLetter["E:"].model, "ST2000DM008-2FR102");
+  // Sem MediaType e sem "SSD" no nome: tipo não informado; o status vem do próprio disco.
+  assert.equal(byLetter["F:"].type, null);
+  assert.equal(byLetter["F:"].smart, "Pred Fail");
+  // Letra sem disco conhecido (ex.: unidade de rede) não herda dados de outro disco.
+  assert.deepEqual(byLetter["Z:"], { letter: "Z:", model: "Unidade Z:", type: null, smart: null });
+
+  // Sem MediaType e com "SSD" no nome; status "Unknown" do WMI não é um alarme.
+  const [c] = drivesForLetters(["C:"], {
+    id: "0",
+    model: "KINGSTON SSD A400",
+    status: "Unknown",
+    letters: ["C:"],
+  });
+  assert.equal(c.type, "SSD");
+  assert.equal(c.smart, null);
+
+  // Leitura falhou: todas as letras ficam sem modelo, nenhuma recebe o disco errado.
+  assert.deepEqual(
+    drivesForLetters(["C", "D"], null).map((d) => d.model),
+    ["Unidade C:", "Unidade D:"],
+  );
+});
+
+test("winget: mensagem pelo código de saída (com e sem sinal) e código desconhecido em hex", () => {
+  const { WINGET_CODES, describeCode } = require("../program-updates.cjs");
+  // O Node entrega o código de saída do Windows sem sinal.
+  assert.match(describeCode(0x8a150101), /está aberto/);
+  assert.match(describeCode(0x8a150101 | 0), /está aberto/);
+  // 0x8A150011 é hash diferente (não "cancelado"); 0x8A150056 é não rodar como admin.
+  assert.match(describeCode(0x8a150011), /não confere/);
+  assert.match(describeCode(0x8a150056), /não roda como administrador/);
+  assert.match(describeCode(0x8a15010c), /cancelada/);
+  assert.equal(describeCode(0x8a1501ff), "O winget terminou com o código 0x8A1501FF.");
+  assert.equal(describeCode(1), "O winget terminou com o código 1.");
+  // Todos são do winget (facilidade 0x8A15) e nenhum repete.
+  const codes = WINGET_CODES.map(([code]) => code);
+  assert.ok(codes.every((c) => c >>> 16 === 0x8a15));
+  assert.equal(new Set(codes).size, codes.length);
+});
+
+test("dispositivos: motivo e o que fazer em português; desconectados saem; defeitos primeiro", () => {
+  const { CODES, describeDevices } = require("../devices.cjs");
+  const list = describeDevices([
+    { id: "USB\\VID_046D", name: "Webcam C270", cls: "Camera", code: 22, present: true },
+    { id: "PCI\\VEN_10EC", name: "", description: "", cls: "", code: 28, present: true },
+    { id: "USB\\VID_0BDA", name: "Realtek Bluetooth", cls: "Bluetooth", code: 43, present: true },
+    { id: "USB\\OLD", name: "Pendrive de ontem", cls: "USB", code: 45, present: false },
+    { id: "USB\\GONE", name: "Mouse guardado", cls: "Mouse", code: 24, present: false },
+    { id: "PCI\\GPU", name: "NVIDIA GeForce", cls: "Display", code: 14 },
+    { id: "X\\NEW", name: "Coisa nova", cls: "WeirdClass", code: 99 },
+  ]);
+  assert.deepEqual(
+    list.map((d) => [d.name, d.code, d.level]),
+    [
+      // Os que não funcionam primeiro; dentro do nível, pela categoria.
+      ["Realtek Bluetooth", 43, "error"],
+      ["Dispositivo desconhecido", 28, "error"],
+      ["Coisa nova", 99, "error"],
+      ["NVIDIA GeForce", 14, "warning"],
+      ["Webcam C270", 22, "info"],
+    ],
+  );
+  const byCode = Object.fromEntries(list.map((d) => [d.code, d]));
+  assert.equal(byCode[28].reason, "Os drivers do dispositivo não estão instalados.");
+  assert.equal(byCode[28].fix, "driver");
+  assert.match(byCode[28].advice, /Atualizações opcionais/);
+  assert.equal(byCode[28].category, "Sem categoria");
+  assert.equal(byCode[43].category, "Bluetooth");
+  assert.equal(byCode[14].category, "Placa de vídeo");
+  assert.equal(byCode[14].advice, "Reinicie o PC.");
+  assert.match(byCode[22].advice, /Habilitar dispositivo/);
+  // Código que não está na tabela: mensagem genérica, categoria do Windows como veio.
+  assert.equal(byCode[99].category, "WeirdClass");
+  assert.match(byCode[99].reason, /informou um problema/);
+  // Todo código da tabela tem texto e uma solução conhecida.
+  for (const [code, info] of Object.entries(CODES)) {
+    assert.ok(info.reason.endsWith("."), `código ${code}`);
+    assert.ok(describeDevices({ id: "x", name: "x", code: Number(code) })[0].advice, code);
+  }
+  assert.deepEqual(describeDevices(null), []);
+  assert.equal(describeDevices({ id: "a", name: "Único", code: 10 }).length, 1);
+});

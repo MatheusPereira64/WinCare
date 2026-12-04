@@ -182,22 +182,23 @@ Um motor (`src/lib/wincare/recommendations.ts`), um hook (`useRecommendations`) 
 
 Só afirma o que foi medido: se uma leitura não chegou (agendamentos, inicialização), as regras dela não rodam. Não existe recomendação de “tudo certo” — o vazio mostra “Nada pendente”.
 
-| id                    | Severidade                    | Quando                                                   | Ação                                                      |
-| --------------------- | ----------------------------- | -------------------------------------------------------- | --------------------------------------------------------- |
-| `disk-{letra}`        | crítico ≥ 90% · atenção ≥ 80% | Uso de cada unidade (sem lista de unidades, usa o C:)    | Liberar espaço (Limpeza) / Ver o que ocupa espaço (Disco) |
-| `smart`               | crítico                       | Algum disco com SMART diferente de OK                    | Ver discos                                                |
-| `defender`            | crítico                       | Proteção em tempo real desligada                         | Abrir Segurança do Windows                                |
-| `thermals`            | crítico                       | CPU ou GPU ≥ 85 °C                                       | Ver sensores                                              |
-| `ram-high`            | crítico                       | Memória ≥ 85%                                            | Otimizar memória                                          |
-| `boot-heavy`          | crítico                       | Inicialização pesada                                     | Revisar inicialização                                     |
-| `boot-apps`           | atenção                       | Programas sugeridos para sair da inicialização           | Revisar inicialização                                     |
-| `windows-update`      | atenção                       | Última atualização há ≥ 45 dias                          | Abrir Windows Update                                      |
-| `temp-files`          | atenção                       | Pastas Temp ≥ 1,5 GB                                     | Limpar agora                                              |
-| `cpu-load`            | atenção                       | CPU ≥ 88%                                                | Ver processos                                             |
-| `startup-new:{grupo}` | atenção                       | Programas novos na inicialização (o id inclui quais são) | Revisar inicialização                                     |
-| `health-drop`         | atenção                       | Saúde caiu ≥ 8 pontos em relação às medições anteriores  | Ver histórico                                             |
-| `uptime`              | dica                          | Ligado há ≥ 7 dias                                       | Ver opções de energia                                     |
-| `schedule`            | dica                          | Nenhuma rotina agendada ativa                            | Agendar                                                   |
+| id                    | Severidade                         | Quando                                                                  | Ação                                                      |
+| --------------------- | ---------------------------------- | ----------------------------------------------------------------------- | --------------------------------------------------------- |
+| `disk-{letra}`        | crítico ≥ 90% · atenção ≥ 80%      | Uso de cada unidade (sem lista de unidades, usa o C:)                   | Liberar espaço (Limpeza) / Ver o que ocupa espaço (Disco) |
+| `disk-health:{disco}` | crítico (Risco de falha) · atenção | Disco avaliado como Risco de falha/Atenção na tela Disco (um por disco) | Ver discos                                                |
+| `smart`               | crítico                            | Algum disco com SMART diferente de OK                                   | Ver discos                                                |
+| `defender`            | crítico                            | Proteção em tempo real desligada                                        | Abrir Segurança do Windows                                |
+| `thermals`            | crítico                            | CPU ou GPU ≥ 85 °C                                                      | Ver sensores                                              |
+| `ram-high`            | crítico                            | Memória ≥ 85%                                                           | Otimizar memória                                          |
+| `boot-heavy`          | crítico                            | Inicialização pesada                                                    | Revisar inicialização                                     |
+| `boot-apps`           | atenção                            | Programas sugeridos para sair da inicialização                          | Revisar inicialização                                     |
+| `windows-update`      | atenção                            | Última atualização há ≥ 45 dias                                         | Abrir Windows Update                                      |
+| `temp-files`          | atenção                            | Pastas Temp ≥ 1,5 GB                                                    | Limpar agora                                              |
+| `cpu-load`            | atenção                            | CPU ≥ 88%                                                               | Ver processos                                             |
+| `startup-new:{grupo}` | atenção                            | Programas novos na inicialização (o id inclui quais são)                | Revisar inicialização                                     |
+| `health-drop`         | atenção                            | Saúde caiu ≥ 8 pontos em relação às medições anteriores                 | Ver histórico                                             |
+| `uptime`              | dica                               | Ligado há ≥ 7 dias                                                      | Ver opções de energia                                     |
+| `schedule`            | dica                               | Nenhuma rotina agendada ativa                                           | Agendar                                                   |
 
 Ordem: crítico → atenção → dica; dentro do nível, a ordem da tabela.
 

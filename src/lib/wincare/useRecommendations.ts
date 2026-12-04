@@ -1,23 +1,29 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
+import { onBackgroundChanged } from "./bridge";
 import { useIntel } from "./intelligenceStore";
 import { buildRecommendations, partitionRecommendations } from "./recommendations";
 import { useStore } from "./store";
 import {
   loadBattery,
+  loadDiskHealth,
   loadDiskUsageFolders,
   loadSchedules,
   loadStartupItems,
+  invalidateSystemData,
   useSystemDataVersion,
 } from "./systemData";
 import type {
   BatteryReport,
   DiskUsageFolder,
+  PhysicalDiskHealth,
   ScheduleEntry,
   StartupItem,
   SystemInfo,
 } from "./types";
 import { isSystemInfoLoading, useDisks } from "./useSystem";
+
+let lastDiskHealthRefresh = 0;
 
 /**
  * Junta tudo o que o motor de recomendações usa e separa o que aparece do que
@@ -34,6 +40,7 @@ export function useRecommendations(info: SystemInfo, { deferMs = 0 }: { deferMs?
   const [folders, setFolders] = useState<DiskUsageFolder[]>([]);
   const [schedules, setSchedules] = useState<ScheduleEntry[] | null>(null);
   const [battery, setBattery] = useState<BatteryReport | null>(null);
+  const [diskHealth, setDiskHealth] = useState<PhysicalDiskHealth[] | null>(null);
   // Invalidação (checkup, mudança na inicialização, limpeza) = ler de novo na hora.
   const dataVersion = useSystemDataVersion();
 
@@ -57,12 +64,35 @@ export function useRecommendations(info: SystemInfo, { deferMs = 0 }: { deferMs?
         (report) => !cancelled && setBattery(report),
         () => {},
       );
+      void loadDiskHealth().then(
+        (out) => !cancelled && setDiskHealth(out?.disks ?? null),
+        () => {},
+      );
     }, deferMs);
     return () => {
       cancelled = true;
       window.clearTimeout(t);
     };
   }, [deferMs, dataVersion]);
+
+  // O alerta de disco com problema não notifica com a janela em foco (conta com
+  // este painel): se o segundo plano achou e a leitura daqui ainda não mostra,
+  // lê de novo — no máximo a cada 10 min (na histerese o alerta segue ligado).
+  const diskHealthRef = useRef(diskHealth);
+  diskHealthRef.current = diskHealth;
+  useEffect(
+    () =>
+      onBackgroundChanged((state) => {
+        const alert = state.monitor.active.some((a) => a.type === "diskHealth");
+        const shown = (diskHealthRef.current ?? []).some((d) =>
+          ["warn", "bad"].includes(d.assessment.level),
+        );
+        if (!alert || shown || Date.now() - lastDiskHealthRefresh < 10 * 60_000) return;
+        lastDiskHealthRefresh = Date.now();
+        invalidateSystemData("diskHealth");
+      }),
+    [],
+  );
 
   const newcomers = useMemo(() => {
     const ids = new Set(startupNewIds);
@@ -83,8 +113,9 @@ export function useRecommendations(info: SystemInfo, { deferMs = 0 }: { deferMs?
             newcomers,
             trend,
             battery,
+            diskHealth,
           }),
-    [loading, info, disks, schedules, startup, folders, newcomers, trend, battery],
+    [loading, info, disks, schedules, startup, folders, newcomers, trend, battery, diskHealth],
   );
 
   const { active, hidden } = useMemo(

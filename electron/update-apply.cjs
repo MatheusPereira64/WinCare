@@ -206,6 +206,7 @@ function killTree(pid) {
   }
 }
 
+/* i18n-ignore-start: o aplicador só escreve no log da atualização (não há tela). */
 /**
  * Roda a aplicação. `sourceDir` é a pasta do próprio exe novo (process.execPath).
  * Devolve o código de saída do processo.
@@ -272,6 +273,8 @@ async function runApply(options, sourceDir) {
   }
   return 0;
 }
+
+/* i18n-ignore-end */
 
 module.exports = {
   buildApplyArgs,

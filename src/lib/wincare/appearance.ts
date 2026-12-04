@@ -5,6 +5,7 @@
  * Tudo vira atributos no <html> (data-accent, data-surface…) que trocam poucas
  * variáveis de cor em src/styles.css — os componentes não mudam.
  */
+import { t } from "@/lib/i18n";
 
 export type AccentId =
   "blue" | "violet" | "emerald" | "amber" | "rose" | "cyan" | "crimson" | "graphite";
@@ -38,25 +39,109 @@ export const DEFAULT_APPEARANCE: Appearance = {
 
 /** Cores de destaque (tom OKLCH usado também nas miniaturas da tela). */
 export const ACCENTS: { id: AccentId; label: string; hue: number; chroma: number }[] = [
-  { id: "blue", label: "Azul", hue: 255, chroma: 1 },
-  { id: "cyan", label: "Ciano", hue: 215, chroma: 1 },
-  { id: "violet", label: "Violeta", hue: 295, chroma: 1 },
-  { id: "rose", label: "Rosa", hue: 355, chroma: 1 },
-  { id: "crimson", label: "Vermelho", hue: 25, chroma: 1 },
-  { id: "amber", label: "Âmbar", hue: 62, chroma: 0.95 },
-  { id: "emerald", label: "Esmeralda", hue: 160, chroma: 0.9 },
-  { id: "graphite", label: "Grafite", hue: 255, chroma: 0.12 },
+  {
+    id: "blue",
+    get label() {
+      return t("Azul");
+    },
+    hue: 255,
+    chroma: 1,
+  },
+  {
+    id: "cyan",
+    get label() {
+      return t("Ciano");
+    },
+    hue: 215,
+    chroma: 1,
+  },
+  {
+    id: "violet",
+    get label() {
+      return t("Violeta");
+    },
+    hue: 295,
+    chroma: 1,
+  },
+  {
+    id: "rose",
+    get label() {
+      return t("Rosa");
+    },
+    hue: 355,
+    chroma: 1,
+  },
+  {
+    id: "crimson",
+    get label() {
+      return t("Vermelho");
+    },
+    hue: 25,
+    chroma: 1,
+  },
+  {
+    id: "amber",
+    get label() {
+      return t("Âmbar");
+    },
+    hue: 62,
+    chroma: 0.95,
+  },
+  {
+    id: "emerald",
+    get label() {
+      return t("Esmeralda");
+    },
+    hue: 160,
+    chroma: 0.9,
+  },
+  {
+    id: "graphite",
+    get label() {
+      return t("Grafite");
+    },
+    hue: 255,
+    chroma: 0.12,
+  },
 ];
 
 export const SURFACES: { id: SurfaceId; label: string; hint: string }[] = [
-  { id: "default", label: "Padrão", hint: "Fundo levemente tingido pela cor de destaque" },
+  {
+    id: "default",
+    get label() {
+      return t("Padrão");
+    },
+    get hint() {
+      return t("Fundo levemente tingido pela cor de destaque");
+    },
+  },
   {
     id: "midnight",
-    label: "Meia-noite",
-    hint: "Preto profundo, ótimo para telas OLED (tema escuro)",
+    get label() {
+      return t("Meia-noite");
+    },
+    get hint() {
+      return t("Preto profundo, ótimo para telas OLED (tema escuro)");
+    },
   },
-  { id: "neutral", label: "Neutro", hint: "Cinza sem tom de cor" },
-  { id: "warm", label: "Quente", hint: "Tom de areia, mais aconchegante" },
+  {
+    id: "neutral",
+    get label() {
+      return t("Neutro");
+    },
+    get hint() {
+      return t("Cinza sem tom de cor");
+    },
+  },
+  {
+    id: "warm",
+    get label() {
+      return t("Quente");
+    },
+    get hint() {
+      return t("Tom de areia, mais aconchegante");
+    },
+  },
 ];
 
 export interface ThemePreset {
@@ -73,79 +158,117 @@ export const THEME_PRESETS: ThemePreset[] = [
   {
     id: "wincare",
     label: "WinCare",
-    description: "O visual original",
+    get description() {
+      return t("O visual original");
+    },
     mode: "dark",
     accent: "blue",
     surface: "default",
   },
   {
     id: "midnight",
-    label: "Meia-noite",
-    description: "Preto profundo com ciano",
+    get label() {
+      return t("Meia-noite");
+    },
+    get description() {
+      return t("Preto profundo com ciano");
+    },
     mode: "dark",
     accent: "cyan",
     surface: "midnight",
   },
   {
     id: "amethyst",
-    label: "Ametista",
-    description: "Violeta sobre azul-noite",
+    get label() {
+      return t("Ametista");
+    },
+    get description() {
+      return t("Violeta sobre azul-noite");
+    },
     mode: "dark",
     accent: "violet",
     surface: "default",
   },
   {
     id: "forest",
-    label: "Floresta",
-    description: "Verde-esmeralda calmo",
+    get label() {
+      return t("Floresta");
+    },
+    get description() {
+      return t("Verde-esmeralda calmo");
+    },
     mode: "dark",
     accent: "emerald",
     surface: "default",
   },
   {
     id: "ember",
-    label: "Brasa",
-    description: "Âmbar quente no escuro",
+    get label() {
+      return t("Brasa");
+    },
+    get description() {
+      return t("Âmbar quente no escuro");
+    },
     mode: "dark",
     accent: "amber",
     surface: "warm",
   },
   {
     id: "graphite",
-    label: "Grafite",
-    description: "Cinza sóbrio, sem cor",
+    get label() {
+      return t("Grafite");
+    },
+    get description() {
+      return t("Cinza sóbrio, sem cor");
+    },
     mode: "dark",
     accent: "graphite",
     surface: "neutral",
   },
   {
     id: "daylight",
-    label: "Dia",
-    description: "Claro com azul",
+    get label() {
+      return t("Dia");
+    },
+    get description() {
+      return t("Claro com azul");
+    },
     mode: "light",
     accent: "blue",
     surface: "default",
   },
   {
     id: "lavender",
-    label: "Lavanda",
-    description: "Claro com violeta",
+    get label() {
+      return t("Lavanda");
+    },
+    get description() {
+      return t("Claro com violeta");
+    },
     mode: "light",
     accent: "violet",
     surface: "default",
   },
   {
     id: "paper",
-    label: "Papel",
-    description: "Claro, quente e discreto",
+    get label() {
+      return t("Papel");
+    },
+    get description() {
+      return t("Claro, quente e discreto");
+    },
     mode: "light",
     accent: "crimson",
     surface: "warm",
   },
   {
     id: "blossom",
-    label: "Flor",
-    description: "Claro com rosa",
+    get label() {
+      return t("Flor");
+    },
+    get description() {
+      return t("Claro com rosa");
+    },
     mode: "light",
     accent: "rose",
     surface: "neutral",
@@ -164,8 +287,12 @@ export interface LayoutPreset {
 export const LAYOUT_PRESETS: LayoutPreset[] = [
   {
     id: "default",
-    label: "Padrão",
-    description: "Confortável, cantos arredondados e cartões com brilho",
+    get label() {
+      return t("Padrão");
+    },
+    get description() {
+      return t("Confortável, cantos arredondados e cartões com brilho");
+    },
     values: {
       density: "comfortable",
       radius: "round",
@@ -177,8 +304,12 @@ export const LAYOUT_PRESETS: LayoutPreset[] = [
   },
   {
     id: "compact",
-    label: "Compacto",
-    description: "Mais informação por tela e barra lateral só com ícones",
+    get label() {
+      return t("Compacto");
+    },
+    get description() {
+      return t("Mais informação por tela e barra lateral só com ícones");
+    },
     values: {
       density: "compact",
       radius: "soft",
@@ -190,8 +321,12 @@ export const LAYOUT_PRESETS: LayoutPreset[] = [
   },
   {
     id: "wide",
-    label: "Amplo",
-    description: "Conteúdo ocupando a janela toda, para monitores largos",
+    get label() {
+      return t("Amplo");
+    },
+    get description() {
+      return t("Conteúdo ocupando a janela toda, para monitores largos");
+    },
     values: {
       density: "comfortable",
       radius: "round",
@@ -203,8 +338,12 @@ export const LAYOUT_PRESETS: LayoutPreset[] = [
   },
   {
     id: "minimal",
-    label: "Minimalista",
-    description: "Só contornos, cantos retos e sem animações",
+    get label() {
+      return t("Minimalista");
+    },
+    get description() {
+      return t("Só contornos, cantos retos e sem animações");
+    },
     values: {
       density: "comfortable",
       radius: "square",

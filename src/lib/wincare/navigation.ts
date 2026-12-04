@@ -15,6 +15,7 @@ import {
   Wrench,
 } from "lucide-react";
 
+import { t } from "@/lib/i18n";
 export interface NavItem {
   title: string;
   url: string;
@@ -29,46 +30,148 @@ export interface NavItem {
  */
 export const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
   {
-    label: "Visão geral",
+    get label() {
+      return t("Visão geral");
+    },
     items: [
-      { title: "Dashboard", url: "/", icon: LayoutDashboard, shortcut: "1" },
-      { title: "Monitoramento", url: "/monitoramento", icon: Activity, shortcut: "2" },
-      { title: "Inteligência", url: "/inteligencia", icon: Brain, shortcut: "3" },
+      {
+        get title() {
+          return t("Dashboard");
+        },
+        url: "/",
+        icon: LayoutDashboard,
+        shortcut: "1",
+      },
+      {
+        get title() {
+          return t("Monitoramento");
+        },
+        url: "/monitoramento",
+        icon: Activity,
+        shortcut: "2",
+      },
+      {
+        get title() {
+          return t("Inteligência");
+        },
+        url: "/inteligencia",
+        icon: Brain,
+        shortcut: "3",
+      },
     ],
   },
   {
-    label: "Manutenção",
+    get label() {
+      return t("Manutenção");
+    },
     items: [
-      { title: "Reparo", url: "/reparo", icon: Wrench, shortcut: "4" },
-      { title: "Limpeza", url: "/limpeza", icon: Brush, shortcut: "5" },
-      { title: "Programas", url: "/programas", icon: PackageX, shortcut: "6" },
-      { title: "Disco", url: "/disco", icon: HardDrive, shortcut: "7" },
-      { title: "Inicialização", url: "/inicializacao", icon: Rocket, shortcut: "8" },
-      { title: "Agendamento", url: "/agendamento", icon: CalendarClock, shortcut: "9" },
+      {
+        get title() {
+          return t("Reparo");
+        },
+        url: "/reparo",
+        icon: Wrench,
+        shortcut: "4",
+      },
+      {
+        get title() {
+          return t("Limpeza");
+        },
+        url: "/limpeza",
+        icon: Brush,
+        shortcut: "5",
+      },
+      {
+        get title() {
+          return t("Programas");
+        },
+        url: "/programas",
+        icon: PackageX,
+        shortcut: "6",
+      },
+      {
+        get title() {
+          return t("Disco");
+        },
+        url: "/disco",
+        icon: HardDrive,
+        shortcut: "7",
+      },
+      {
+        get title() {
+          return t("Inicialização");
+        },
+        url: "/inicializacao",
+        icon: Rocket,
+        shortcut: "8",
+      },
+      {
+        get title() {
+          return t("Agendamento");
+        },
+        url: "/agendamento",
+        icon: CalendarClock,
+        shortcut: "9",
+      },
     ],
   },
   {
-    label: "Sistema",
+    get label() {
+      return t("Sistema");
+    },
     items: [
-      { title: "Sistema", url: "/sistema", icon: Gauge },
-      { title: "Redes", url: "/redes", icon: Network },
+      {
+        get title() {
+          return t("Sistema");
+        },
+        url: "/sistema",
+        icon: Gauge,
+      },
+      {
+        get title() {
+          return t("Redes");
+        },
+        url: "/redes",
+        icon: Network,
+      },
     ],
   },
   {
-    label: "Registro",
+    get label() {
+      return t("Registro");
+    },
     items: [
-      { title: "Histórico", url: "/historico", icon: History },
-      { title: "Logs", url: "/logs", icon: ScrollText },
-      { title: "Configurações", url: "/configuracoes", icon: Settings, shortcut: "0" },
+      {
+        get title() {
+          return t("Histórico");
+        },
+        url: "/historico",
+        icon: History,
+      },
+      {
+        get title() {
+          return t("Logs");
+        },
+        url: "/logs",
+        icon: ScrollText,
+      },
+      {
+        get title() {
+          return t("Configurações");
+        },
+        url: "/configuracoes",
+        icon: Settings,
+        shortcut: "0",
+      },
     ],
   },
 ];
 
 const NAV_ITEMS = NAV_GROUPS.flatMap((group) => group.items);
 
-export const PAGE_TITLES: Record<string, string> = Object.fromEntries(
-  NAV_ITEMS.map((item) => [item.url, item.title]),
-);
+/** Título da página pela rota, no idioma atual. */
+export const pageTitle = (pathname: string) =>
+  NAV_ITEMS.find((item) => item.url === pathname)?.title;
 
 /** Páginas com atalho, na ordem 1…9 e depois 0. */
 export const SHORTCUT_PAGES = NAV_ITEMS.filter((item) => item.shortcut).sort(
@@ -77,4 +180,4 @@ export const SHORTCUT_PAGES = NAV_ITEMS.filter((item) => item.shortcut).sort(
 
 /** Rótulo legível do atalho de uma página ("Alt+1"). */
 export const pageShortcutLabel = (item: NavItem) =>
-  item.shortcut ? `Alt+${item.shortcut}` : undefined;
+  item.shortcut ? t("Alt+{shortcut}", { shortcut: item.shortcut }) : undefined;

@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils";
 import { cleanCleaner, scanCleaner } from "@/lib/wincare/bridge";
 import { formatBytes } from "@/lib/wincare/report";
 import type { CleanerCategory, CleanerItem } from "@/lib/wincare/types";
-import { plural } from "@/lib/wincare/format";
+
 import { invalidateSystemData } from "@/lib/wincare/systemData";
 import { TONE_CALLOUT } from "@/lib/wincare/tone";
 import { useResource } from "@/lib/wincare/useResource";
@@ -27,20 +27,33 @@ import { Panel, PanelHeader } from "./Panel";
 import { EmptyState, LoadingState, ResourceView } from "./States";
 import { StatusBadge } from "./StatusBadge";
 
+import { t, tn, intlLocale } from "@/lib/i18n";
 const CATEGORY: Record<CleanerCategory, { label: string; hint: string; risky: boolean }> = {
   cache: {
-    label: "Cache",
-    hint: "Arquivos temporários. Sites podem carregar mais devagar na próxima visita.",
+    get label() {
+      return t("Cache");
+    },
+    get hint() {
+      return t("Arquivos temporários. Sites podem carregar mais devagar na próxima visita.");
+    },
     risky: false,
   },
   cookies: {
-    label: "Cookies",
-    hint: "Você sairá das contas conectadas nos sites.",
+    get label() {
+      return t("Cookies");
+    },
+    get hint() {
+      return t("Você sairá das contas conectadas nos sites.");
+    },
     risky: true,
   },
   history: {
-    label: "Histórico",
-    hint: "Apaga o histórico de navegação. Senhas e favoritos são mantidos.",
+    get label() {
+      return t("Histórico");
+    },
+    get hint() {
+      return t("Apaga o histórico de navegação. Senhas e favoritos são mantidos.");
+    },
     risky: true,
   },
 };
@@ -87,7 +100,7 @@ async function scan() {
 export function BrowserCleaner() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const resource = useResource(scan, {
-    errorMessage: "Não foi possível analisar os navegadores e aplicativos.",
+    errorMessage: t("Não foi possível analisar os navegadores e aplicativos."),
     onLoad: (list) => setSelected(defaultSelection(list)),
   });
   const { reload: refresh, refreshing, status } = resource;
@@ -122,19 +135,21 @@ export function BrowserCleaner() {
       if (!out.ok) throw new Error(out.reason);
       invalidateSystemData("folders");
       const kept = out.skipped
-        ? ` ${plural(out.skipped, "arquivo em uso foi mantido", "arquivos em uso foram mantidos")}.`
+        ? ` ${tn(out.skipped, "{n} arquivo em uso foi mantido", "{n} arquivos em uso foram mantidos")}.`
         : "";
-      toast.success(`${formatBytes(out.freedBytes ?? 0)} liberados`, {
-        description: `${plural(out.removed ?? 0, "arquivo removido", "arquivos removidos")}.${kept}`,
+      toast.success(t("{size} liberados", { size: formatBytes(out.freedBytes ?? 0) }), {
+        description: `${tn(out.removed ?? 0, "{n} arquivo removido", "{n} arquivos removidos")}.${kept}`,
       });
       if (out.blocked?.length) {
-        toast.warning("Alguns itens não foram limpos", {
-          description: `Feche ${out.blocked.join(", ")} para limpar cookies e histórico.`,
+        toast.warning(t("Alguns itens não foram limpos"), {
+          description: t("Feche {blocked} para limpar cookies e histórico.", {
+            blocked: out.blocked.join(", "),
+          }),
         });
       }
       await refresh();
     } catch (err) {
-      toast.error("Não foi possível concluir a limpeza.", {
+      toast.error(t("Não foi possível concluir a limpeza."), {
         description: err instanceof Error ? err.message : undefined,
       });
     } finally {
@@ -149,8 +164,10 @@ export function BrowserCleaner() {
     <Panel variant="hero" padding="lg" data-wincare-cleaner>
       <PanelHeader
         icon={Sparkles}
-        title="Navegadores e aplicativos"
-        description="Veja exatamente o que será apagado antes de limpar. Senhas, favoritos e extensões nunca são tocados."
+        title={t("Navegadores e aplicativos")}
+        description={t(
+          "Veja exatamente o que será apagado antes de limpar. Senhas, favoritos e extensões nunca são tocados.",
+        )}
         actions={
           <>
             <Button
@@ -162,7 +179,7 @@ export function BrowserCleaner() {
               className="rounded-full"
             >
               {loading ? <Loader2 className="animate-spin" /> : <RefreshCw />}
-              Analisar de novo
+              {t("Analisar de novo")}
             </Button>
             <Button
               type="button"
@@ -171,7 +188,9 @@ export function BrowserCleaner() {
               className="rounded-full px-5"
             >
               {cleaning ? <Loader2 className="animate-spin" /> : <Trash2 />}
-              {cleaning ? "Limpando…" : `Limpar ${formatBytes(selectedBytes)}`}
+              {cleaning
+                ? t("Limpando…")
+                : t("Limpar {selectedBytes}", { selectedBytes: formatBytes(selectedBytes) })}
             </Button>
           </>
         }
@@ -179,24 +198,32 @@ export function BrowserCleaner() {
 
       <ResourceView
         resource={resource}
-        errorTitle="Não foi possível analisar os navegadores e aplicativos"
+        errorTitle={t("Não foi possível analisar os navegadores e aplicativos")}
         loading={
-          <LoadingState label="Medindo caches e dados de navegação (pode levar até um minuto)…" />
+          <LoadingState
+            label={t("Medindo caches e dados de navegação (pode levar até um minuto)…")}
+          />
         }
       >
         {() =>
           groups.length === 0 ? (
             <EmptyState
               icon={PartyPopper}
-              title="Nada para limpar"
-              description="Não encontramos caches ou dados de navegação nos navegadores e apps conhecidos."
+              title={t("Nada para limpar")}
+              description={t(
+                "Não encontramos caches ou dados de navegação nos navegadores e apps conhecidos.",
+              )}
             />
           ) : (
             <>
               <p className="text-xs text-muted-foreground">
-                {formatBytes(totalBytes)} encontrados em{" "}
-                {plural(groups.length, "aplicativo", "aplicativos")}. Cookies e histórico ficam
-                desmarcados até você escolher.
+                {t(
+                  "{totalBytes} encontrados em {plural}. Cookies e histórico ficam desmarcados até você escolher.",
+                  {
+                    totalBytes: formatBytes(totalBytes),
+                    plural: tn(groups.length, "{n} aplicativo", "{n} aplicativos"),
+                  },
+                )}
               </p>
               <div className="space-y-2">
                 {groups.map((group) => {
@@ -218,7 +245,9 @@ export function BrowserCleaner() {
                         <span className="min-w-0 flex-1">
                           <span className="flex flex-wrap items-center gap-2">
                             <span className="text-sm font-medium">{group.appName}</span>
-                            {group.running && <StatusBadge tone="warning">Aberto</StatusBadge>}
+                            {group.running && (
+                              <StatusBadge tone="warning">{t("Aberto")}</StatusBadge>
+                            )}
                           </span>
                           <span className="block text-xs text-muted-foreground">
                             {chosen.length
@@ -226,7 +255,7 @@ export function BrowserCleaner() {
                                   .map((i) => CATEGORY[i.category].label)
                                   .filter(unique)
                                   .join(", ")
-                              : "Nada selecionado"}
+                              : t("Nada selecionado")}
                           </span>
                         </span>
                         <span className="shrink-0 text-sm font-semibold whitespace-nowrap tabular-nums">
@@ -243,7 +272,7 @@ export function BrowserCleaner() {
                         <div
                           id={`cleaner-group-${group.appId}`}
                           role="group"
-                          aria-label={`Itens de ${group.appName}`}
+                          aria-label={t("Itens de {appName}", { appName: group.appName })}
                           className="animate-fade-in divide-y divide-border/60 border-t border-border/60"
                         >
                           {group.items.map((item) => (
@@ -268,8 +297,8 @@ export function BrowserCleaner() {
 
       <ConfirmModal
         open={confirming}
-        title={`Limpar ${formatBytes(selectedBytes)}?`}
-        confirmLabel="Limpar agora"
+        title={t("Limpar {selectedBytes}?", { selectedBytes: formatBytes(selectedBytes) })}
+        confirmLabel={t("Limpar agora")}
         destructive={hasRiskySelection}
         onCancel={() => setConfirming(false)}
         onConfirm={() => void clean()}
@@ -290,7 +319,7 @@ export function BrowserCleaner() {
         {hasRiskySelection && (
           <p className={cn("flex items-start gap-2 rounded-xl border p-3", TONE_CALLOUT.warning)}>
             <CircleAlert className="mt-0.5 size-4 shrink-0" />
-            Cookies e histórico não podem ser recuperados depois de apagados.
+            {t("Cookies e histórico não podem ser recuperados depois de apagados.")}
           </p>
         )}
       </ConfirmModal>
@@ -338,7 +367,9 @@ function CleanerRow({
             )}
           </label>
           <p id={`cleaner-${item.id}-hint`} className="text-xs text-muted-foreground">
-            {locked ? `Feche ${item.appName} para limpar este item.` : meta.hint}
+            {locked
+              ? t("Feche {appName} para limpar este item.", { appName: item.appName })
+              : meta.hint}
           </p>
           {item.samples.length > 0 && (
             <button
@@ -348,8 +379,10 @@ function CleanerRow({
               className="mt-1 text-xs font-medium text-primary hover:underline"
             >
               {showFiles
-                ? "Ocultar arquivos"
-                : `Ver arquivos (${item.fileCount.toLocaleString("pt-BR")})`}
+                ? t("Ocultar arquivos")
+                : t("Ver arquivos ({fileCount})", {
+                    fileCount: item.fileCount.toLocaleString(intlLocale()),
+                  })}
             </button>
           )}
           {showFiles && (
@@ -364,7 +397,7 @@ function CleanerRow({
               ))}
               {remaining > 0 && (
                 <li className="pt-1 font-sans italic">
-                  e mais {remaining.toLocaleString("pt-BR")} arquivos menores
+                  {t("e mais")} {remaining.toLocaleString(intlLocale())} {t("arquivos menores")}
                 </li>
               )}
             </ul>

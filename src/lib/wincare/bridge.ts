@@ -18,6 +18,7 @@ import type {
   CleanerItem,
   CleanerResult,
   DiskDrive,
+  DiskHealthResult,
   DiskUsageFolder,
   InstalledProgram,
   LeftoverItem,
@@ -38,6 +39,7 @@ import type {
   UninstallResult,
 } from "./types";
 
+import { intlLocale, t } from "@/lib/i18n";
 /**
  * Bridge to the native layer.
  *
@@ -135,6 +137,8 @@ export interface NativeBridge {
   diskUsage: () => Promise<DiskUsageFolder[]>;
   clearDiskFolder: (id: string) => Promise<{ ok: boolean; reason?: string; freedBytes?: number }>;
   storageIntel?: () => Promise<StorageIntelResult>;
+  /** Saúde dos discos físicos; `details` pede administrador (contadores SMART). */
+  diskHealth?: (details?: boolean) => Promise<DiskHealthResult>;
   optimizeMemory?: () => Promise<MemoryOptimizeResult>;
   powerPlan?: (payload?: {
     action?: "list" | "set";
@@ -203,6 +207,7 @@ export function getNative(): NativeBridge | null {
 
 export const isNative = () => getNative() !== null;
 
+/* i18n-ignore-start: saída simulada do console do Windows (no app real vem no idioma do Windows). */
 const SIM_OUTPUT: Record<string, string[]> = {
   "restore-point": ["Criando ponto de restauração...", "Ponto de restauração criado."],
   sfc: [
@@ -363,39 +368,105 @@ const SIM_OUTPUT: Record<string, string[]> = {
   ],
 };
 
+/* i18n-ignore-end */
+
 const SIM_RESULT: Record<string, string> = {
-  sfc: "Nenhuma violação de integridade encontrada.",
-  "restore-point": "Ponto de restauração criado.",
-  "dism-check": "Imagem íntegra.",
-  "dism-scan": "Nenhuma corrupção detectada.",
-  "dism-restore": "Imagem restaurada com êxito.",
-  chkdsk: "Sistema de arquivos sem problemas.",
-  "chkdsk-fix": "Verificação agendada para a próxima reinicialização.",
-  "wu-cache": "Cache do Windows Update limpo (1,8 GB).",
-  temp: "2,7 GB liberados.",
-  prefetch: "142 MB liberados.",
-  "icon-cache": "Cache de ícones recriado.",
-  smart: "Todos os discos com status OK.",
-  "disk-space": "2 unidades analisadas.",
-  "optimize-drives": "Unidades otimizadas.",
-  "shutdown-1": "Desligamento agendado (1 min).",
-  "shutdown-5": "Desligamento agendado (5 min).",
-  "shutdown-15": "Desligamento agendado (15 min).",
-  "shutdown-60": "Desligamento agendado (1 h).",
-  "shutdown-abort": "Desligamento cancelado.",
-  "ping-google": "4 respostas, 0% perda (~13 ms).",
-  "ping-cloudflare": "4 respostas, 0% perda (~8 ms).",
-  "dns-google": "google.com → 142.250.190.14",
-  "dns-cloudflare": "cloudflare.com → 104.16.132.229",
-  "tracert-google": "Rota até google.com (3 saltos).",
-  "ipconfig-all": "Configuração de adaptores listada.",
-  flushdns: "Cache DNS liberado.",
-  "renew-ip": "IP renovado com êxito.",
-  winsock: "Winsock reiniciado — reinicie o PC.",
-  tcpip: "TCP/IP reiniciado — reinicie o PC.",
-  speedtest: "Download ≈ 94 Mbps.",
-  "wifi-profiles": "2 perfis Wi‑Fi listados.",
-  "wifi-interfaces": "Wi‑Fi conectado (88%).",
+  get sfc() {
+    return t("Nenhuma violação de integridade encontrada.");
+  },
+  get "restore-point"() {
+    return t("Ponto de restauração criado.");
+  },
+  get "dism-check"() {
+    return t("Imagem íntegra.");
+  },
+  get "dism-scan"() {
+    return t("Nenhuma corrupção detectada.");
+  },
+  get "dism-restore"() {
+    return t("Imagem restaurada com êxito.");
+  },
+  get chkdsk() {
+    return t("Sistema de arquivos sem problemas.");
+  },
+  get "chkdsk-fix"() {
+    return t("Verificação agendada para a próxima reinicialização.");
+  },
+  get "wu-cache"() {
+    return t("Cache do Windows Update limpo (1,8 GB).");
+  },
+  get temp() {
+    return t("2,7 GB liberados.");
+  },
+  get prefetch() {
+    return t("142 MB liberados.");
+  },
+  get "icon-cache"() {
+    return t("Cache de ícones recriado.");
+  },
+  get smart() {
+    return t("Todos os discos com status OK.");
+  },
+  get "disk-space"() {
+    return t("2 unidades analisadas.");
+  },
+  get "optimize-drives"() {
+    return t("Unidades otimizadas.");
+  },
+  get "shutdown-1"() {
+    return t("Desligamento agendado (1 min).");
+  },
+  get "shutdown-5"() {
+    return t("Desligamento agendado (5 min).");
+  },
+  get "shutdown-15"() {
+    return t("Desligamento agendado (15 min).");
+  },
+  get "shutdown-60"() {
+    return t("Desligamento agendado (1 h).");
+  },
+  get "shutdown-abort"() {
+    return t("Desligamento cancelado.");
+  },
+  get "ping-google"() {
+    return t("4 respostas, 0% perda (~13 ms).");
+  },
+  get "ping-cloudflare"() {
+    return t("4 respostas, 0% perda (~8 ms).");
+  },
+  get "dns-google"() {
+    return t("google.com → 142.250.190.14");
+  },
+  get "dns-cloudflare"() {
+    return t("cloudflare.com → 104.16.132.229");
+  },
+  get "tracert-google"() {
+    return t("Rota até google.com (3 saltos).");
+  },
+  get "ipconfig-all"() {
+    return t("Configuração de adaptores listada.");
+  },
+  get flushdns() {
+    return t("Cache DNS liberado.");
+  },
+  get "renew-ip"() {
+    return t("IP renovado com êxito.");
+  },
+  get winsock() {
+    return t("Winsock reiniciado — reinicie o PC.");
+  },
+  get tcpip() {
+    return t("TCP/IP reiniciado — reinicie o PC.");
+  },
+  get speedtest() {
+    return t("Download ≈ 94 Mbps.");
+  },
+  get "wifi-profiles"() {
+    return t("2 perfis Wi‑Fi listados.");
+  },
+  get "wifi-interfaces"() {
+    return t("Wi‑Fi conectado (88%).");
+  },
 };
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -406,19 +477,19 @@ export async function simulateRun(
 ): Promise<{ code: number; result: string }> {
   if (tool.launcher) {
     await sleep(700);
-    onData(`Abrindo ${tool.name} (${tool.command})...`);
+    onData(t("Abrindo {name} ({command})...", { name: tool.name, command: tool.command }));
     await sleep(500);
-    onData("Ferramenta nativa aberta em uma nova janela.");
-    return { code: 0, result: `${tool.name} aberto.` };
+    onData(t("Ferramenta nativa aberta em uma nova janela."));
+    return { code: 0, result: t("{name} aberto.", { name: tool.name }) };
   }
 
-  const lines = SIM_OUTPUT[tool.id] ?? ["Executando...", "Concluído."];
+  const lines = SIM_OUTPUT[tool.id] ?? [t("Executando..."), t("Concluído.")];
   const step = Math.max(400, (tool.estimate ?? 6000) / lines.length);
   for (const line of lines) {
     await sleep(step);
     onData(line);
   }
-  return { code: 0, result: SIM_RESULT[tool.id] ?? "Comando concluído com êxito." };
+  return { code: 0, result: SIM_RESULT[tool.id] ?? t("Comando concluído com êxito.") };
 }
 
 export const SIMULATED_SYSTEM: SystemInfo = {
@@ -431,9 +502,14 @@ export const SIMULATED_SYSTEM: SystemInfo = {
   memoryUsedGb: 14.7,
   diskUsage: 72,
   diskTotalGb: 476,
+  // i18n-ignore-start: campos antigos, no formato que systemText.ts lê (a tela usa uptimeSeconds).
   uptime: "2 dias, 06:14",
   defenderStatus: "Ativo e atualizado",
   lastUpdate: "24/07/2026",
+  // i18n-ignore-end
+  uptimeSeconds: 2 * 86400 + 6 * 3600 + 14 * 60,
+  defenderOn: true,
+  lastUpdateAt: "2026-07-24",
   health: 87,
   simulated: true,
   cpuTemperature: 48,
@@ -565,13 +641,20 @@ export const SIMULATED_BATTERY: BatteryReport = {
   runtime: { fullChargeSec: 15000, designSec: 17220 },
   acShare: 0.92,
   onBattery: false,
-  activePlan: { guid: "381b4222-f694-41f0-9685-ff5bb260df2e", name: "Equilibrado" },
+  activePlan: {
+    guid: "381b4222-f694-41f0-9685-ff5bb260df2e",
+    get name() {
+      return t("Equilibrado");
+    },
+  },
 };
 
 export const SIMULATED_DISK_USAGE: DiskUsageFolder[] = [
   {
     id: "temp-user",
-    label: "Temporários do usuário",
+    get label() {
+      return t("Temporários do usuário");
+    },
     path: "C:\\Users\\Usuario\\AppData\\Local\\Temp",
     sizeBytes: 2_450_000_000,
     clearable: true,
@@ -579,29 +662,39 @@ export const SIMULATED_DISK_USAGE: DiskUsageFolder[] = [
   },
   {
     id: "temp-win",
-    label: "Temp do Windows",
+    get label() {
+      return t("Temp do Windows");
+    },
     path: "C:\\Windows\\Temp",
     sizeBytes: 820_000_000,
     clearable: true,
   },
   {
     id: "downloads",
-    label: "Downloads",
+    get label() {
+      return t("Downloads");
+    },
     path: "C:\\Users\\Usuario\\Downloads",
     sizeBytes: 6_100_000_000,
     clearable: false,
-    hint: "Revise manualmente antes de apagar",
+    get hint() {
+      return t("Revise manualmente antes de apagar");
+    },
   },
   {
     id: "recycle",
-    label: "Lixeira",
+    get label() {
+      return t("Lixeira");
+    },
     path: "RecycleBin",
     sizeBytes: 1_200_000_000,
     clearable: true,
   },
   {
     id: "inet-cache",
-    label: "Cache do Internet Explorer/Edge legado",
+    get label() {
+      return t("Cache do Internet Explorer/Edge legado");
+    },
     path: "C:\\Users\\Usuario\\AppData\\Local\\Microsoft\\Windows\\INetCache",
     sizeBytes: 340_000_000,
     clearable: true,
@@ -812,7 +905,9 @@ const SIMULATED_LEFTOVERS: LeftoverItem[] = [
     id: "lo-1",
     kind: "folder",
     path: "C:\\Users\\Usuario\\AppData\\Roaming\\Programa",
-    reason: "Pasta com o nome do programa",
+    get reason() {
+      return t("Pasta com o nome do programa");
+    },
     sizeBytes: 214_000_000,
     fileCount: 412,
     requiresAdmin: false,
@@ -821,7 +916,9 @@ const SIMULATED_LEFTOVERS: LeftoverItem[] = [
     id: "lo-2",
     kind: "folder",
     path: "C:\\Program Files\\Programa",
-    reason: "Pasta de instalação informada pelo programa",
+    get reason() {
+      return t("Pasta de instalação informada pelo programa");
+    },
     sizeBytes: 38_000_000,
     fileCount: 57,
     requiresAdmin: true,
@@ -830,7 +927,9 @@ const SIMULATED_LEFTOVERS: LeftoverItem[] = [
     id: "lo-3",
     kind: "registry",
     path: "HKCU\\Software\\Programa",
-    reason: "Configurações do programa",
+    get reason() {
+      return t("Configurações do programa");
+    },
     sizeBytes: 0,
     fileCount: 0,
     requiresAdmin: false,
@@ -862,24 +961,46 @@ const SIMULATED_SCHEDULE_HISTORY: ScheduleHistoryEntry[] = [
   {
     id: "h1",
     job: "cleanup",
-    label: "Limpeza agendada",
+    get label() {
+      return t("Limpeza agendada");
+    },
     startedAt: "2026-11-01T12:00:04",
     finishedAt: "2026-11-01T12:00:41",
     ok: true,
-    summary: "6.214 arquivos removidos, 183 mantidos (recentes ou em uso).",
+    get summary() {
+      return t("6.214 arquivos removidos, 183 mantidos (recentes ou em uso).");
+    },
     freedBytes: 2_140_000_000,
-    steps: [{ name: "Temporários e caches", ok: true }],
+    steps: [
+      {
+        get name() {
+          return t("Temporários e caches");
+        },
+        ok: true,
+      },
+    ],
   },
   {
     id: "h2",
     job: "cleanup",
-    label: "Limpeza agendada",
+    get label() {
+      return t("Limpeza agendada");
+    },
     startedAt: "2026-10-25T12:00:02",
     finishedAt: "2026-10-25T12:00:29",
     ok: true,
-    summary: "4.871 arquivos removidos, 96 mantidos (recentes ou em uso).",
+    get summary() {
+      return t("4.871 arquivos removidos, 96 mantidos (recentes ou em uso).");
+    },
     freedBytes: 1_320_000_000,
-    steps: [{ name: "Temporários e caches", ok: true }],
+    steps: [
+      {
+        get name() {
+          return t("Temporários e caches");
+        },
+        ok: true,
+      },
+    ],
   },
 ];
 
@@ -892,9 +1013,9 @@ export async function createRestorePoint(description: string): Promise<RestorePo
   recordDemoEvent({
     kind: "safety",
     action: "restore-point",
-    title: "Ponto de restauração criado",
+    title: t("Ponto de restauração criado"),
   });
-  return { ok: true, status: "created", message: "Ponto de restauração criado (demonstração)." };
+  return { ok: true, status: "created", message: t("Ponto de restauração criado (demonstração).") };
 }
 
 export async function scanCleaner(): Promise<{
@@ -920,8 +1041,12 @@ export async function cleanCleaner(ids: string[]): Promise<CleanerResult> {
     recordDemoEvent({
       kind: "cleanup",
       action: "cleaner",
-      title: "Navegadores e apps limpos",
-      detail: `${apps.slice(0, 3).join(", ")}${apps.length > 3 ? ` e mais ${apps.length - 3}` : ""} · ${removed.toLocaleString("pt-BR")} arquivos`,
+      title: t("Navegadores e apps limpos"),
+      detail: t("{join}{v} · {removed} arquivos", {
+        join: apps.slice(0, 3).join(", "),
+        v: apps.length > 3 ? t(" e mais {length}", { length: apps.length - 3 }) : "",
+        removed: removed.toLocaleString(intlLocale()),
+      }),
       freedBytes,
     });
   }
@@ -948,7 +1073,7 @@ export async function uninstallProgram(id: string): Promise<UninstallResult> {
   recordDemoEvent({
     kind: "uninstall",
     action: "uninstall",
-    title: `${program?.name ?? "Programa"} desinstalado`,
+    title: t("{name} desinstalado", { name: program?.name ?? t("Programa") }),
     subject: program?.name,
     freedBytes: program?.sizeBytes,
     estimated: true,
@@ -974,10 +1099,10 @@ export async function removeLeftovers(ids: string[]): Promise<LeftoverRemoval> {
       kind: "cleanup",
       action: "leftovers",
       title: demoLeftoversProgram
-        ? `Sobras de ${demoLeftoversProgram} removidas`
-        : "Sobras de programa removidas",
+        ? t("Sobras de {demoLeftoversProgram} removidas", { demoLeftoversProgram })
+        : t("Sobras de programa removidas"),
       subject: demoLeftoversProgram || undefined,
-      detail: `${items.length} ${items.length === 1 ? "item removido" : "itens removidos"}`,
+      detail: `${items.length} ${items.length === 1 ? t("item removido") : t("itens removidos")}`,
       freedBytes,
     });
   }
@@ -1037,7 +1162,7 @@ export async function loadBatteryReport(): Promise<BatteryReport> {
   if (native?.batteryReport) {
     const report = await native.batteryReport();
     if (!report.ok && report.reason !== "not-windows") {
-      throw new Error(report.reason || "Não foi possível ler a bateria.");
+      throw new Error(report.reason || t("Não foi possível ler a bateria."));
     }
     return report;
   }
@@ -1053,7 +1178,7 @@ export async function openFullBatteryReport(): Promise<{
 }> {
   const native = getNative();
   if (native?.openBatteryReport) return native.openBatteryReport();
-  return { ok: false, demo: true, reason: "Disponível só no app para Windows." };
+  return { ok: false, demo: true, reason: t("Disponível só no app para Windows.") };
 }
 
 /* Histórico de manutenção: gravado pelo processo principal; demonstração no navegador. */

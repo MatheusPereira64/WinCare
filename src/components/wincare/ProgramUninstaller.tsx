@@ -24,7 +24,7 @@ import {
   scanLeftovers,
   uninstallProgram,
 } from "@/lib/wincare/bridge";
-import { formatAge, plural } from "@/lib/wincare/format";
+import { formatAge } from "@/lib/wincare/format";
 import { formatBytes } from "@/lib/wincare/report";
 import { useStore } from "@/lib/wincare/store";
 import type { InstalledProgram, LeftoverItem, LeftoverRemoval } from "@/lib/wincare/types";
@@ -39,6 +39,7 @@ import { EmptyState, LoadingState, ResourceView } from "./States";
 import { StatusBadge } from "./StatusBadge";
 import { PageHeader } from "./PageHeader";
 
+import { intlLocale, t, tn } from "@/lib/i18n";
 type SortKey = "name" | "size" | "date" | "lastUsed";
 type FilterKey = "all" | "idle" | "large" | "recent" | "user";
 
@@ -49,18 +50,63 @@ const IDLE_DAYS = 90;
 const DAY_MS = 86_400_000;
 
 const SORT_OPTIONS: { value: SortKey; label: string }[] = [
-  { value: "name", label: "Nome" },
-  { value: "size", label: "Tamanho" },
-  { value: "date", label: "Mais recentes" },
-  { value: "lastUsed", label: "Menos usados" },
+  {
+    value: "name",
+    get label() {
+      return t("Nome");
+    },
+  },
+  {
+    value: "size",
+    get label() {
+      return t("Tamanho");
+    },
+  },
+  {
+    value: "date",
+    get label() {
+      return t("Mais recentes");
+    },
+  },
+  {
+    value: "lastUsed",
+    get label() {
+      return t("Menos usados");
+    },
+  },
 ];
 
 const FILTER_OPTIONS: { value: FilterKey; label: string }[] = [
-  { value: "all", label: "Todos" },
-  { value: "idle", label: "Encostados" },
-  { value: "large", label: "Grandes" },
-  { value: "recent", label: `Últimos ${RECENT_DAYS} dias` },
-  { value: "user", label: "Só deste usuário" },
+  {
+    value: "all",
+    get label() {
+      return t("Todos");
+    },
+  },
+  {
+    value: "idle",
+    get label() {
+      return t("Encostados");
+    },
+  },
+  {
+    value: "large",
+    get label() {
+      return t("Grandes");
+    },
+  },
+  {
+    value: "recent",
+    get label() {
+      return t("Últimos {RECENT_DAYS} dias", { RECENT_DAYS });
+    },
+  },
+  {
+    value: "user",
+    get label() {
+      return t("Só deste usuário");
+    },
+  },
 ];
 
 const firstLetter = (name: string) => {
@@ -79,11 +125,11 @@ function isIdle(program: InstalledProgram, now: number) {
 
 function lastUseLabel(program: InstalledProgram) {
   if (typeof program.lastUsedAt !== "number") return null;
-  return `aberto ${formatAge(program.lastUsedAt)}`;
+  return t("aberto {age}", { age: formatAge(program.lastUsedAt) });
 }
 
 const formatDate = (iso: string | null) =>
-  iso ? new Date(`${iso}T12:00:00`).toLocaleDateString("pt-BR") : "Data desconhecida";
+  iso ? new Date(`${iso}T12:00:00`).toLocaleDateString(intlLocale()) : t("Data desconhecida");
 
 function ProgramIcon({ program }: { program: InstalledProgram }) {
   if (program.icon) {
@@ -109,7 +155,7 @@ async function loadPrograms() {
 
 export function ProgramUninstaller() {
   const resource = useResource(loadPrograms, {
-    errorMessage: "Não foi possível listar os programas.",
+    errorMessage: t("Não foi possível listar os programas."),
   });
   const { reload: refresh, refreshing, status } = resource;
   const programs = useMemo(() => resource.data ?? [], [resource.data]);
@@ -171,17 +217,20 @@ export function ProgramUninstaller() {
     <div className="space-y-6" data-wincare-programs>
       <PageHeader
         icon={PackageX}
-        title="Programas"
-        subtitle="Desinstale programas e remova o que eles deixaram para trás."
+        title={t("Programas")}
+        subtitle={t("Desinstale programas e remova o que eles deixaram para trás.")}
         badges={
           status === "ready" && (
             <>
               <StatusBadge>
-                {programs.length} instalados · {formatBytes(totalBytes)}
+                {t("{length} instalados · {totalBytes}", {
+                  length: programs.length,
+                  totalBytes: formatBytes(totalBytes),
+                })}
               </StatusBadge>
               {idleCount > 0 && (
-                <StatusBadge tone="warning" title="Sem abrir há 3 meses ou mais">
-                  {plural(idleCount, "encostado", "encostados")}
+                <StatusBadge tone="warning" title={t("Sem abrir há 3 meses ou mais")}>
+                  {tn(idleCount, "{n} encostado", "{n} encostados")}
                 </StatusBadge>
               )}
             </>
@@ -195,9 +244,9 @@ export function ProgramUninstaller() {
               size="sm"
               className="rounded-full"
               onClick={() => void openWindowsTarget("start ms-settings:appsfeatures")}
-              title="Apps da Microsoft Store são geridos pelo próprio Windows"
+              title={t("Apps da Microsoft Store são geridos pelo próprio Windows")}
             >
-              <ExternalLink /> Apps da Store
+              <ExternalLink /> {t("Apps da Store")}
             </Button>
             <Button
               type="button"
@@ -208,7 +257,7 @@ export function ProgramUninstaller() {
               onClick={() => void refresh()}
             >
               {loading || refreshing ? <Loader2 className="animate-spin" /> : <RefreshCw />}
-              Atualizar
+              {t("Atualizar")}
             </Button>
           </>
         }
@@ -219,9 +268,9 @@ export function ProgramUninstaller() {
       <Panel padding="sm" className="gap-3">
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-medium text-muted-foreground">Mostrar</span>
+            <span className="text-xs font-medium text-muted-foreground">{t("Mostrar")}</span>
             <ChoiceChips
-              label="Filtrar programas"
+              label={t("Filtrar programas")}
               value={filter}
               options={FILTER_OPTIONS}
               onChange={(v) => {
@@ -231,9 +280,9 @@ export function ProgramUninstaller() {
             />
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-medium text-muted-foreground">Ordenar por</span>
+            <span className="text-xs font-medium text-muted-foreground">{t("Ordenar por")}</span>
             <ChoiceChips
-              label="Ordenar programas"
+              label={t("Ordenar programas")}
               value={sort}
               options={SORT_OPTIONS}
               onChange={setSort}
@@ -242,19 +291,20 @@ export function ProgramUninstaller() {
         </div>
         {filter === "idle" && (
           <p className="text-xs text-muted-foreground">
-            Programas que você não abre há 3 meses ou mais, segundo o registro de uso do Windows.
-            Apps que só rodam em segundo plano podem não ter esse registro e não aparecem aqui.
+            {t(
+              "Programas que você não abre há 3 meses ou mais, segundo o registro de uso do Windows. Apps que só rodam em segundo plano podem não ter esse registro e não aparecem aqui.",
+            )}
           </p>
         )}
         {picked.size > 0 && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/30 bg-primary/5 px-3 py-2">
             <span className="text-sm">
-              {plural(picked.size, "programa selecionado", "programas selecionados")} ·{" "}
+              {tn(picked.size, "{n} programa selecionado", "{n} programas selecionados")} ·{" "}
               {formatBytes(pickedPrograms.reduce((n, p) => n + p.sizeBytes, 0))}
             </span>
             <div className="flex gap-2">
               <Button type="button" size="sm" variant="ghost" onClick={() => setPicked(new Set())}>
-                Limpar seleção
+                {t("Limpar seleção")}
               </Button>
               <Button
                 type="button"
@@ -264,7 +314,7 @@ export function ProgramUninstaller() {
                   setPicked(new Set());
                 }}
               >
-                <Trash2 /> Desinstalar em sequência
+                <Trash2 /> {t("Desinstalar em sequência")}
               </Button>
             </div>
           </div>
@@ -272,13 +322,13 @@ export function ProgramUninstaller() {
         {letters.length > 1 && (
           <ChoiceChips
             variant="letter"
-            label="Filtrar pela inicial"
+            label={t("Filtrar pela inicial")}
             value={letter}
             onChange={setLetter}
             options={["Todas", ...letters].map((l) => ({
               value: l,
-              label: l,
-              ariaLabel: l === "#" ? "Números e símbolos" : undefined,
+              label: l === "Todas" ? t("Todas") : l,
+              ariaLabel: l === "#" ? t("Números e símbolos") : undefined,
             }))}
           />
         )}
@@ -286,18 +336,18 @@ export function ProgramUninstaller() {
 
       <ResourceView
         resource={resource}
-        errorTitle="Não foi possível listar os programas"
-        loading={<LoadingState label="Lendo os programas instalados…" rows={6} />}
+        errorTitle={t("Não foi possível listar os programas")}
+        loading={<LoadingState label={t("Lendo os programas instalados…")} rows={6} />}
       >
         {() =>
           visible.length === 0 ? (
             <EmptyState
               icon={PackageSearch}
-              title="Nenhum programa aqui"
+              title={t("Nenhum programa aqui")}
               description={
                 programs.length === 0
-                  ? "O Windows não informou nenhum programa instalado."
-                  : "Nenhum programa corresponde a este filtro."
+                  ? t("O Windows não informou nenhum programa instalado.")
+                  : t("Nenhum programa corresponde a este filtro.")
               }
               action={
                 <Button
@@ -309,12 +359,12 @@ export function ProgramUninstaller() {
                     setLetter("Todas");
                   }}
                 >
-                  Mostrar todos
+                  {t("Mostrar todos")}
                 </Button>
               }
             />
           ) : (
-            <ListPanel label="Programas instalados">
+            <ListPanel label={t("Programas instalados")}>
               {visible.map((program) => (
                 <li
                   key={program.id}
@@ -323,7 +373,9 @@ export function ProgramUninstaller() {
                   <Checkbox
                     checked={picked.has(program.id)}
                     onCheckedChange={() => togglePicked(program.id)}
-                    aria-label={`Selecionar ${program.name} para desinstalar em sequência`}
+                    aria-label={t("Selecionar {name} para desinstalar em sequência", {
+                      name: program.name,
+                    })}
                   />
                   <ProgramIcon program={program} />
                   <div className="min-w-0 flex-1">
@@ -334,14 +386,14 @@ export function ProgramUninstaller() {
                       {program.critical && (
                         <StatusBadge
                           tone="warning"
-                          title="Outros programas costumam depender deste componente"
+                          title={t("Outros programas costumam depender deste componente")}
                         >
-                          Componente
+                          {t("Componente")}
                         </StatusBadge>
                       )}
                       {isIdle(program, openedAt) && (
-                        <StatusBadge tone="neutral" title="Sem abrir há 3 meses ou mais">
-                          Encostado
+                        <StatusBadge tone="neutral" title={t("Sem abrir há 3 meses ou mais")}>
+                          {t("Encostado")}
                         </StatusBadge>
                       )}
                     </div>
@@ -364,10 +416,10 @@ export function ProgramUninstaller() {
                     variant="outline"
                     size="sm"
                     className="shrink-0 rounded-full"
-                    aria-label={`Desinstalar ${program.name}`}
+                    aria-label={t("Desinstalar {name}", { name: program.name })}
                     onClick={() => startQueue([program])}
                   >
-                    <Trash2 /> Desinstalar
+                    <Trash2 /> {t("Desinstalar")}
                   </Button>
                 </li>
               ))}
@@ -380,7 +432,14 @@ export function ProgramUninstaller() {
         <UninstallWizard
           key={target.id}
           program={target}
-          position={queueSize > 1 ? `${queueSize - queue.length + 1} de ${queueSize}` : undefined}
+          position={
+            queueSize > 1
+              ? t("{current} de {total}", {
+                  current: queueSize - queue.length + 1,
+                  total: queueSize,
+                })
+              : undefined
+          }
           onClose={() => setQueue((q) => q.slice(1))}
           onFinished={() => void refresh()}
         />
@@ -436,7 +495,7 @@ function UninstallWizard({
         setStage("still-installed");
         return;
       }
-      setError(out.reason ?? "Não foi possível procurar resíduos.");
+      setError(out.reason ?? t("Não foi possível procurar resíduos."));
       setStage("confirm");
       return;
     }
@@ -450,11 +509,14 @@ function UninstallWizard({
     setError(null);
     if (wantRestorePoint) {
       setStage("restore-point");
-      const point = await createRestorePoint(`antes de remover ${program.name}`);
+      const point = await createRestorePoint(t("antes de remover {name}", { name: program.name }));
       if (!point.ok) {
         setWantRestorePoint(false);
         setError(
-          `O ponto de restauração não foi criado (${point.message ?? "erro desconhecido"}). Você pode tentar de novo ou desinstalar sem ele.`,
+          t(
+            "O ponto de restauração não foi criado ({message}). Você pode tentar de novo ou desinstalar sem ele.",
+            { message: point.message ?? t("erro desconhecido") },
+          ),
         );
         setStage("confirm");
         return;
@@ -469,8 +531,8 @@ function UninstallWizard({
       }
       setError(
         out.reason === "cancelled"
-          ? "O desinstalador não foi aberto: a permissão foi negada."
-          : (out.message ?? "Não foi possível abrir o desinstalador."),
+          ? t("O desinstalador não foi aberto: a permissão foi negada.")
+          : (out.message ?? t("Não foi possível abrir o desinstalador.")),
       );
       setStage("confirm");
       return;
@@ -508,10 +570,10 @@ function UninstallWizard({
         return (
           <>
             <Button type="button" variant="outline" onClick={close}>
-              Cancelar
+              {t("Cancelar")}
             </Button>
             <Button type="button" variant="destructive" onClick={() => void startUninstall()}>
-              Abrir desinstalador
+              {t("Abrir desinstalador")}
             </Button>
           </>
         );
@@ -519,10 +581,10 @@ function UninstallWizard({
         return (
           <>
             <Button type="button" variant="outline" onClick={close}>
-              Fechar
+              {t("Fechar")}
             </Button>
             <Button type="button" onClick={() => void findLeftovers()}>
-              <RefreshCw /> Verificar de novo
+              <RefreshCw /> {t("Verificar de novo")}
             </Button>
           </>
         );
@@ -530,7 +592,7 @@ function UninstallWizard({
         return (
           <>
             <Button type="button" variant="outline" onClick={close}>
-              Manter tudo
+              {t("Manter tudo")}
             </Button>
             <Button
               type="button"
@@ -538,7 +600,7 @@ function UninstallWizard({
               disabled={selected.size === 0}
               onClick={() => void remove()}
             >
-              <Trash2 /> Remover {selected.size} {selected.size === 1 ? "item" : "itens"}
+              <Trash2 /> {tn(selected.size, "Remover {n} item", "Remover {n} itens")}
               {selectedBytes > 0 && ` (${formatBytes(selectedBytes)})`}
             </Button>
           </>
@@ -546,13 +608,13 @@ function UninstallWizard({
       case "done":
         return (
           <Button type="button" onClick={close}>
-            Concluir
+            {t("Concluir")}
           </Button>
         );
       default:
         return (
           <Button type="button" variant="outline" disabled>
-            Aguarde…
+            {t("Aguarde…")}
           </Button>
         );
     }
@@ -566,7 +628,7 @@ function UninstallWizard({
       className="max-w-2xl"
       title={
         <span className="min-w-0 truncate">
-          Desinstalar {program.name}
+          {t("Desinstalar {name}", { name: program.name })}
           {position && (
             <span className="ml-2 text-xs font-normal text-muted-foreground">({position})</span>
           )}
@@ -579,23 +641,24 @@ function UninstallWizard({
       {stage === "confirm" && (
         <>
           <p>
-            Vamos abrir o desinstalador do próprio programa. Depois que ele terminar, o WinCare
-            procura pastas e chaves de registro que ficaram para trás e mostra a lista antes de
-            remover qualquer coisa.
+            {t(
+              "Vamos abrir o desinstalador do próprio programa. Depois que ele terminar, o WinCare procura pastas e chaves de registro que ficaram para trás e mostra a lista antes de remover qualquer coisa.",
+            )}
           </p>
           {program.critical && (
             <p className={cn("flex items-start gap-2 rounded-xl border p-3", TONE_CALLOUT.warning)}>
               <CircleAlert className="mt-0.5 size-4 shrink-0" />
-              Este é um componente usado por outros programas. Eles podem parar de funcionar sem
-              ele.
+              {t(
+                "Este é um componente usado por outros programas. Eles podem parar de funcionar sem ele.",
+              )}
             </p>
           )}
           <CheckboxCard
             checked={wantRestorePoint}
             onCheckedChange={setWantRestorePoint}
             icon={ShieldCheck}
-            title="Criar ponto de restauração antes"
-            description="Recomendado para drivers e programas grandes."
+            title={t("Criar ponto de restauração antes")}
+            description={t("Recomendado para drivers e programas grandes.")}
           />
           {error && (
             <p role="alert" className="flex items-start gap-2 text-destructive">
@@ -607,25 +670,31 @@ function UninstallWizard({
       )}
 
       {stage === "restore-point" && (
-        <Waiting title="Criando ponto de restauração…" hint="Isso pode levar até um minuto." />
+        <Waiting
+          title={t("Criando ponto de restauração…")}
+          hint={t("Isso pode levar até um minuto.")}
+        />
       )}
       {stage === "uninstalling" && (
         <Waiting
-          title="Siga as instruções do desinstalador"
-          hint="A janela do programa pode ter aberto atrás do WinCare. Quando terminar, seguimos sozinhos para a próxima etapa."
+          title={t("Siga as instruções do desinstalador")}
+          hint={t(
+            "A janela do programa pode ter aberto atrás do WinCare. Quando terminar, seguimos sozinhos para a próxima etapa.",
+          )}
         />
       )}
       {stage === "scanning" && (
-        <Waiting title="Procurando resíduos…" hint="Verificando pastas e registro." />
+        <Waiting title={t("Procurando resíduos…")} hint={t("Verificando pastas e registro.")} />
       )}
-      {stage === "removing" && <Waiting title="Removendo os itens selecionados…" />}
+      {stage === "removing" && <Waiting title={t("Removendo os itens selecionados…")} />}
 
       {stage === "still-installed" && (
         <p className={cn("flex items-start gap-2 rounded-xl border p-3", TONE_CALLOUT.warning)}>
           <CircleAlert className="mt-0.5 size-4 shrink-0" />
           <span>
-            O programa ainda aparece como instalado. Se o desinstalador continua aberto, termine por
-            lá e verifique de novo. Nada será apagado enquanto ele estiver instalado.
+            {t(
+              "O programa ainda aparece como instalado. Se o desinstalador continua aberto, termine por lá e verifique de novo. Nada será apagado enquanto ele estiver instalado.",
+            )}
           </span>
         </p>
       )}
@@ -633,8 +702,11 @@ function UninstallWizard({
       {stage === "leftovers" && (
         <>
           <p>
-            Encontramos {leftovers.length} {leftovers.length === 1 ? "item" : "itens"} com o nome
-            deste programa. Revise antes de remover e desmarque o que quiser manter.
+            {tn(
+              leftovers.length,
+              "Encontramos {n} item com o nome deste programa. Revise antes de remover e desmarque o que quiser manter.",
+              "Encontramos {n} itens com o nome deste programa. Revise antes de remover e desmarque o que quiser manter.",
+            )}
           </p>
           <ul className="space-y-2">
             {leftovers.map((item) => (
@@ -654,12 +726,12 @@ function UninstallWizard({
           <p className="flex items-start gap-2 text-foreground">
             <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-success" />
             {removal
-              ? `${removal.removed} ${removal.removed === 1 ? "item removido" : "itens removidos"}${removal.freedBytes > 0 ? `, ${formatBytes(removal.freedBytes)} liberados` : ""}.`
-              : "Programa desinstalado, sem resíduos encontrados."}
+              ? `${removal.removed} ${removal.removed === 1 ? t("item removido") : t("itens removidos")}${removal.freedBytes > 0 ? t(", {freedBytes} liberados", { freedBytes: formatBytes(removal.freedBytes) }) : ""}.`
+              : t("Programa desinstalado, sem resíduos encontrados.")}
           </p>
           {removal?.failed.length ? (
             <div className={cn("rounded-xl border p-3", TONE_CALLOUT.warning)}>
-              <p className="font-medium">Não foi possível remover:</p>
+              <p className="font-medium">{t("Não foi possível remover:")}</p>
               <ul className="mt-1 space-y-1 text-xs">
                 {removal.failed.map((f) => (
                   <li key={f.path} className="break-all">
@@ -671,8 +743,9 @@ function UninstallWizard({
           ) : null}
           {removal?.backupDir && (
             <p className="text-xs break-all">
-              Backup do registro salvo em <code className="font-mono">{removal.backupDir}</code>.
-              Abra o arquivo .reg para restaurar.
+              {t("Backup do registro salvo em")}{" "}
+              <code className="font-mono">{removal.backupDir}</code>
+              {t(". Abra o arquivo .reg para restaurar.")}
             </p>
           )}
         </div>
@@ -703,10 +776,10 @@ function LeftoverRow({
   const Icon = item.kind === "folder" ? FolderOpen : FileKey2;
   const destiny =
     item.kind === "registry"
-      ? "Backup .reg antes"
+      ? t("Backup .reg antes")
       : item.requiresAdmin
-        ? "Remoção permanente"
-        : "Vai para a Lixeira";
+        ? t("Remoção permanente")
+        : t("Vai para a Lixeira");
   return (
     <li>
       <label className="surface-inset flex cursor-pointer flex-wrap items-start gap-x-3 gap-y-2 p-3 hover:bg-muted/30">
@@ -723,7 +796,10 @@ function LeftoverRow({
             {item.reason}
             {item.kind === "folder" && (
               <span className="tabular-nums">
-                · {formatBytes(item.sizeBytes)} em {item.fileCount} arquivos
+                {t("· {size} em {files}", {
+                  size: formatBytes(item.sizeBytes),
+                  files: tn(item.fileCount, "{n} arquivo", "{n} arquivos"),
+                })}
               </span>
             )}
           </span>

@@ -1,15 +1,18 @@
 import { summarizeBattery } from "./battery";
 import type { AppPath, HealthSample, StartupWatchItem } from "./intelligence";
 import { diagnoseStartup } from "./startupAdvice";
+import { defenderOn, lastUpdateDate, uptimeDays } from "./systemText";
 import type {
   BatteryReport,
   DiskDrive,
   DiskUsageFolder,
+  PhysicalDiskHealth,
   ScheduleEntry,
   StartupItem,
   SystemInfo,
 } from "./types";
 
+import { t, tn } from "@/lib/i18n";
 /*
  * Motor único de recomendações (Dashboard e Inteligência).
  *
@@ -51,6 +54,8 @@ export interface RecommendationInput {
   trend?: HealthSample[];
   /** Relatório de bateria; ausente/sem bateria = regra não roda (desktop). */
   battery?: BatteryReport | null;
+  /** Discos físicos com a avaliação da tela Disco; null/ausente = não lido. */
+  diskHealth?: PhysicalDiskHealth[] | null;
   now?: Date;
 }
 
@@ -61,9 +66,15 @@ const SEVERITY_ORDER: Record<RecommendationSeverity, number> = {
 };
 
 export const SEVERITY_LABEL: Record<RecommendationSeverity, string> = {
-  critical: "Crítico",
-  warning: "Atenção",
-  tip: "Dica",
+  get critical() {
+    return t("Crítico");
+  },
+  get warning() {
+    return t("Atenção");
+  },
+  get tip() {
+    return t("Dica");
+  },
 };
 
 const DISK_CRITICAL_PCT = 90;
@@ -73,13 +84,6 @@ const UPTIME_STALE_DAYS = 7;
 const TEMP_BYTES = 1_500_000_000;
 const DAY_MS = 86_400_000;
 
-function parseBrDate(value: string) {
-  const m = value.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
-  return m ? new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1])) : null;
-}
-
-const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
-
 /** Hash curto e estável (djb2) para ids que dependem de uma lista. */
 function shortHash(value: string) {
   let h = 5381;
@@ -88,23 +92,29 @@ function shortHash(value: string) {
 }
 
 function diskRule(letter: string, usedPct: number, freeGb?: number): Recommendation | null {
-  const free = typeof freeGb === "number" ? `${freeGb} GB livres` : null;
+  const free = typeof freeGb === "number" ? t("{freeGb} GB livres", { freeGb }) : null;
   if (usedPct >= DISK_CRITICAL_PCT) {
     return {
       id: `disk-${letter}`,
       severity: "critical",
-      title: `Unidade ${letter} quase cheia`,
-      detail: `${usedPct}% usados${free ? `, ${free}` : ""}. Com pouco espaço o Windows fica lento e as atualizações podem falhar.`,
-      action: { label: "Liberar espaço", to: "/limpeza" },
+      title: t("Unidade {letter} quase cheia", { letter }),
+      detail: t(
+        "{usedPct}% usados{v}. Com pouco espaço o Windows fica lento e as atualizações podem falhar.",
+        { usedPct, v: free ? `, ${free}` : "" },
+      ),
+      action: { label: t("Liberar espaço"), to: "/limpeza" },
     };
   }
   if (usedPct >= DISK_WARNING_PCT) {
     return {
       id: `disk-${letter}`,
       severity: "warning",
-      title: `Pouco espaço livre em ${letter}`,
-      detail: `${usedPct}% usados${free ? `, ${free}` : ""}. Vale limpar temporários e revisar arquivos grandes.`,
-      action: { label: "Ver o que ocupa espaço", to: "/disco" },
+      title: t("Pouco espaço livre em {letter}", { letter }),
+      detail: t("{usedPct}% usados{v}. Vale limpar temporários e revisar arquivos grandes.", {
+        usedPct,
+        v: free ? `, ${free}` : "",
+      }),
+      action: { label: t("Ver o que ocupa espaço"), to: "/disco" },
     };
   }
   return null;
@@ -120,6 +130,7 @@ export function buildRecommendations(input: RecommendationInput): Recommendation
     newcomers = [],
     trend = [],
     battery,
+    diskHealth,
   } = input;
   const now = input.now ?? new Date();
   const list: Recommendation[] = [];
@@ -138,24 +149,49 @@ export function buildRecommendations(input: RecommendationInput): Recommendation
     push(diskRule("C:", Math.round(info.diskUsage)));
   }
 
+  // Disco que o Windows marcou (a mesma avaliação da tela Disco e do alerta em
+  // segundo plano): um aviso por disco, para adiar um não esconder outro.
+  for (const d of diskHealth ?? []) {
+    const level = d.assessment?.level;
+    if (level !== "warn" && level !== "bad") continue;
+    const name = `${d.model}${d.letters.length ? ` (${d.letters.join(" ")})` : ""}`;
+    // O motivo mais grave (a tela Disco lista todos).
+    const note = d.assessment.notes.find((n) => n.level === level) ?? d.assessment.notes[0];
+    const fallback =
+      level === "bad"
+        ? t("o Windows indica risco de falha. Copie seus arquivos importantes agora.")
+        : t("o Windows encontrou problemas. Faça backup e acompanhe.");
+    push({
+      id: `disk-health:${shortHash(`${d.id}|${d.model}`)}`,
+      severity: level === "bad" ? "critical" : "warning",
+      title: level === "bad" ? t("Um disco pode estar falhando") : t("Um disco precisa de atenção"),
+      detail: `${name}: ${note?.text ?? fallback}`,
+      action: { label: t("Ver discos"), to: "/disco" },
+    });
+  }
+
   if (disks.some((d) => d.smart && d.smart !== "OK")) {
     push({
       id: "smart",
       severity: "critical",
-      title: "Um disco relatou problema",
-      detail: "O autodiagnóstico SMART não está OK. Faça backup dos seus arquivos o quanto antes.",
-      action: { label: "Ver discos", to: "/disco" },
+      title: t("Um disco relatou problema"),
+      detail: t(
+        "O autodiagnóstico SMART não está OK. Faça backup dos seus arquivos o quanto antes.",
+      ),
+      action: { label: t("Ver discos"), to: "/disco" },
     });
   }
 
-  const defender = (info.defenderStatus || "").toLowerCase();
-  if (defender.includes("desativ") || defender.includes("off") || defender === "false") {
+  if (defenderOn(info) === false) {
     push({
       id: "defender",
       severity: "critical",
-      title: "Proteção em tempo real desativada",
-      detail: "O Windows Defender não está protegendo o computador agora.",
-      action: { label: "Abrir Segurança do Windows", command: "start ms-settings:windowsdefender" },
+      title: t("Proteção em tempo real desativada"),
+      detail: t("O Windows Defender não está protegendo o computador agora."),
+      action: {
+        label: t("Abrir Segurança do Windows"),
+        command: "start ms-settings:windowsdefender",
+      },
     });
   }
 
@@ -163,10 +199,11 @@ export function buildRecommendations(input: RecommendationInput): Recommendation
     push({
       id: "thermals",
       severity: "critical",
-      title: "Temperatura elevada",
-      detail:
+      title: t("Temperatura elevada"),
+      detail: t(
         "CPU ou GPU acima de 85 °C. Verifique a ventilação, a poeira e se o notebook está sobre uma superfície macia.",
-      action: { label: "Ver sensores", to: "/monitoramento" },
+      ),
+      action: { label: t("Ver sensores"), to: "/monitoramento" },
     });
   }
 
@@ -174,9 +211,11 @@ export function buildRecommendations(input: RecommendationInput): Recommendation
     push({
       id: "ram-high",
       severity: "critical",
-      title: "Memória quase no limite",
-      detail: `${info.memoryUsage}% da RAM em uso. Otimize a memória ou feche programas pesados.`,
-      action: { label: "Otimizar memória", to: "/monitoramento" },
+      title: t("Memória quase no limite"),
+      detail: t("{memoryUsage}% da RAM em uso. Otimize a memória ou feche programas pesados.", {
+        memoryUsage: info.memoryUsage,
+      }),
+      action: { label: t("Otimizar memória"), to: "/monitoramento" },
     });
   }
 
@@ -187,31 +226,35 @@ export function buildRecommendations(input: RecommendationInput): Recommendation
       push({
         id: "boot-heavy",
         severity: "critical",
-        title: "Inicialização pesada",
+        title: t("Inicialização pesada"),
         detail: diagnosis.summary,
-        action: { label: "Revisar inicialização", to: "/inicializacao" },
+        action: { label: t("Revisar inicialização"), to: "/inicializacao" },
       });
     } else if (toDisable > 0) {
       push({
         id: "boot-apps",
         severity: "warning",
-        title: "Há programas que podem sair da inicialização",
-        detail: `${toDisable} ${plural(toDisable, "programa sugerido", "programas sugeridos")} para desativar.`,
-        action: { label: "Revisar inicialização", to: "/inicializacao" },
+        title: t("Há programas que podem sair da inicialização"),
+        detail: tn(
+          toDisable,
+          "{n} programa sugerido para desativar.",
+          "{n} programas sugeridos para desativar.",
+        ),
+        action: { label: t("Revisar inicialização"), to: "/inicializacao" },
       });
     }
   }
 
-  const lastUpdate = parseBrDate(info.lastUpdate);
+  const lastUpdate = lastUpdateDate(info);
   if (lastUpdate) {
     const days = Math.floor((now.getTime() - lastUpdate.getTime()) / DAY_MS);
     if (days >= UPDATE_STALE_DAYS) {
       push({
         id: "windows-update",
         severity: "warning",
-        title: "Windows sem atualizar há tempo",
-        detail: `A última atualização instalada foi há ${days} dias.`,
-        action: { label: "Abrir Windows Update", command: "start ms-settings:windowsupdate" },
+        title: t("Windows sem atualizar há tempo"),
+        detail: t("A última atualização instalada foi há {days} dias.", { days }),
+        action: { label: t("Abrir Windows Update"), command: "start ms-settings:windowsupdate" },
       });
     }
   }
@@ -223,9 +266,9 @@ export function buildRecommendations(input: RecommendationInput): Recommendation
     push({
       id: "temp-files",
       severity: "warning",
-      title: "Arquivos temporários ocupando espaço",
-      detail: "Há mais de 1,5 GB nas pastas Temp. A limpeza é segura e rápida.",
-      action: { label: "Limpar agora", to: "/limpeza" },
+      title: t("Arquivos temporários ocupando espaço"),
+      detail: t("Há mais de 1,5 GB nas pastas Temp. A limpeza é segura e rápida."),
+      action: { label: t("Limpar agora"), to: "/limpeza" },
     });
   }
 
@@ -233,9 +276,11 @@ export function buildRecommendations(input: RecommendationInput): Recommendation
     push({
       id: "cpu-load",
       severity: "warning",
-      title: "Processador muito ocupado",
-      detail: `${info.cpuUsage}% de uso. Veja quais processos estão pesando.`,
-      action: { label: "Ver processos", to: "/monitoramento" },
+      title: t("Processador muito ocupado"),
+      detail: t("{cpuUsage}% de uso. Veja quais processos estão pesando.", {
+        cpuUsage: info.cpuUsage,
+      }),
+      action: { label: t("Ver processos"), to: "/monitoramento" },
     });
   }
 
@@ -251,9 +296,13 @@ export function buildRecommendations(input: RecommendationInput): Recommendation
     push({
       id: `startup-new:${signature}`,
       severity: "warning",
-      title: `${newcomers.length} ${plural(newcomers.length, "programa novo", "programas novos")} na inicialização`,
+      title: tn(
+        newcomers.length,
+        "{n} programa novo na inicialização",
+        "{n} programas novos na inicialização",
+      ),
       detail: newcomers.map((n) => n.name).join(", "),
-      action: { label: "Revisar inicialização", to: "/inicializacao" },
+      action: { label: t("Revisar inicialização"), to: "/inicializacao" },
     });
   }
 
@@ -265,10 +314,11 @@ export function buildRecommendations(input: RecommendationInput): Recommendation
       push({
         id: "health-drop",
         severity: "warning",
-        title: "Saúde em queda",
-        detail:
+        title: t("Saúde em queda"),
+        detail: t(
           "O índice de saúde caiu em relação às medições anteriores. Veja o que mudou na linha do tempo.",
-        action: { label: "Ver histórico", to: "/inteligencia" },
+        ),
+        action: { label: t("Ver histórico"), to: "/inteligencia" },
       });
     }
   }
@@ -279,20 +329,25 @@ export function buildRecommendations(input: RecommendationInput): Recommendation
     push({
       id: "battery-worn",
       severity: "warning",
-      title: "Bateria muito desgastada",
-      detail: `Ela segura ${batterySummary.healthPct}% da carga original, então a autonomia longe da tomada é bem menor. É desgaste normal de uso; na tomada o notebook funciona igual.`,
-      action: { label: "Ver bateria", to: "/sistema" },
+      title: t("Bateria muito desgastada"),
+      detail: t(
+        "Ela segura {healthPct}% da carga original, então a autonomia longe da tomada é bem menor. É desgaste normal de uso; na tomada o notebook funciona igual.",
+        { healthPct: batterySummary.healthPct },
+      ),
+      action: { label: t("Ver bateria"), to: "/sistema" },
     });
   }
 
-  const uptimeDays = Number(info.uptime.match(/^(\d+) dias?/)?.[1] ?? 0);
-  if (uptimeDays >= UPTIME_STALE_DAYS) {
+  if (uptimeDays(info) >= UPTIME_STALE_DAYS) {
     push({
       id: "uptime",
       severity: "tip",
-      title: "Reinicie o computador",
-      detail: `Ligado há ${uptimeDays} dias sem reiniciar. Reiniciar conclui atualizações e libera memória.`,
-      action: { label: "Ver opções de energia", to: "/sistema" },
+      title: t("Reinicie o computador"),
+      detail: t(
+        "Ligado há {uptimeDays} dias sem reiniciar. Reiniciar conclui atualizações e libera memória.",
+        { uptimeDays },
+      ),
+      action: { label: t("Ver opções de energia"), to: "/sistema" },
     });
   }
 
@@ -300,9 +355,9 @@ export function buildRecommendations(input: RecommendationInput): Recommendation
     push({
       id: "schedule",
       severity: "tip",
-      title: "Automatize a manutenção",
-      detail: "Agende a limpeza para rodar sozinha toda semana, mesmo com o WinCare fechado.",
-      action: { label: "Agendar", to: "/agendamento" },
+      title: t("Automatize a manutenção"),
+      detail: t("Agende a limpeza para rodar sozinha toda semana, mesmo com o WinCare fechado."),
+      action: { label: t("Agendar"), to: "/agendamento" },
     });
   }
 

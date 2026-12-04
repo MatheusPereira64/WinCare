@@ -7,6 +7,7 @@
 import { dayKey, startOfDay, startOfWeek } from "./history";
 import type { HealthDay, MaintenanceEvent, MaintenanceHistory } from "./types";
 
+import { t, intlLocale } from "@/lib/i18n";
 const DAY = 86_400_000;
 const GB = 1024 ** 3;
 const MB = 1024 ** 2;
@@ -36,8 +37,12 @@ const MANUAL: Seed[] = [
     hour: 19.5,
     kind: "cleanup",
     action: "cleaner",
-    title: "Navegadores e apps limpos",
-    detail: "Google Chrome, Discord, Spotify · 4.212 arquivos",
+    get title() {
+      return t("Navegadores e apps limpos");
+    },
+    get detail() {
+      return t("Google Chrome, Discord, Spotify · 4.212 arquivos");
+    },
     freedBytes: 1.35 * GB,
   },
   {
@@ -45,7 +50,9 @@ const MANUAL: Seed[] = [
     hour: 21.2,
     kind: "optimize",
     action: "startup-disable",
-    title: "Discord não abre mais com o Windows",
+    get title() {
+      return t("Discord não abre mais com o Windows");
+    },
     subject: "Discord",
   },
   {
@@ -53,7 +60,9 @@ const MANUAL: Seed[] = [
     hour: 21.3,
     kind: "optimize",
     action: "startup-disable",
-    title: "Steam não abre mais com o Windows",
+    get title() {
+      return t("Steam não abre mais com o Windows");
+    },
     subject: "Steam",
   },
   {
@@ -61,7 +70,9 @@ const MANUAL: Seed[] = [
     hour: 14.1,
     kind: "uninstall",
     action: "uninstall",
-    title: "Blender desinstalado",
+    get title() {
+      return t("Blender desinstalado");
+    },
     subject: "Blender",
     freedBytes: 1.6 * GB,
     estimated: true,
@@ -71,9 +82,13 @@ const MANUAL: Seed[] = [
     hour: 14.2,
     kind: "cleanup",
     action: "leftovers",
-    title: "Sobras de Blender removidas",
+    get title() {
+      return t("Sobras de Blender removidas");
+    },
     subject: "Blender",
-    detail: "3 itens removidos",
+    get detail() {
+      return t("3 itens removidos");
+    },
     freedBytes: 214 * MB,
   },
   {
@@ -81,14 +96,18 @@ const MANUAL: Seed[] = [
     hour: 10.0,
     kind: "safety",
     action: "restore-point",
-    title: "Ponto de restauração criado",
+    get title() {
+      return t("Ponto de restauração criado");
+    },
   },
   {
     daysAgo: 5,
     hour: 10.3,
     kind: "repair",
     action: "sfc",
-    title: "Arquivos do sistema verificados e reparados (SFC)",
+    get title() {
+      return t("Arquivos do sistema verificados e reparados (SFC)");
+    },
     durationMs: 14 * 60_000,
   },
   {
@@ -96,15 +115,21 @@ const MANUAL: Seed[] = [
     hour: 16.7,
     kind: "optimize",
     action: "memory",
-    title: "Memória otimizada",
-    detail: "812 MB de RAM liberados",
+    get title() {
+      return t("Memória otimizada");
+    },
+    get detail() {
+      return t("812 MB de RAM liberados");
+    },
   },
   {
     daysAgo: 12,
     hour: 9.4,
     kind: "cleanup",
     action: "temp",
-    title: "Arquivos temporários limpos",
+    get title() {
+      return t("Arquivos temporários limpos");
+    },
     freedBytes: 2.7 * GB,
     durationMs: 48_000,
   },
@@ -113,7 +138,9 @@ const MANUAL: Seed[] = [
     hour: 20.1,
     kind: "repair",
     action: "dism-restore",
-    title: "Imagem do Windows restaurada (DISM)",
+    get title() {
+      return t("Imagem do Windows restaurada (DISM)");
+    },
     durationMs: 22 * 60_000,
   },
   {
@@ -121,7 +148,9 @@ const MANUAL: Seed[] = [
     hour: 11.6,
     kind: "check",
     action: "chkdsk",
-    title: "Disco verificado (CHKDSK)",
+    get title() {
+      return t("Disco verificado (CHKDSK)");
+    },
     durationMs: 6 * 60_000,
   },
   {
@@ -129,7 +158,9 @@ const MANUAL: Seed[] = [
     hour: 18.9,
     kind: "uninstall",
     action: "uninstall",
-    title: "OBS Studio desinstalado",
+    get title() {
+      return t("OBS Studio desinstalado");
+    },
     subject: "OBS Studio",
     freedBytes: 0.55 * GB,
     estimated: true,
@@ -139,9 +170,13 @@ const MANUAL: Seed[] = [
     hour: 22.4,
     kind: "repair",
     action: "dism-restore",
-    title: "Imagem do Windows restaurada (DISM)",
+    get title() {
+      return t("Imagem do Windows restaurada (DISM)");
+    },
     ok: false,
-    detail: "Erro 0x800f081f: os arquivos de origem não foram encontrados.",
+    get detail() {
+      return t("Erro 0x800f081f: os arquivos de origem não foram encontrados.");
+    },
     durationMs: 9 * 60_000,
   },
   {
@@ -149,7 +184,9 @@ const MANUAL: Seed[] = [
     hour: 9.8,
     kind: "repair",
     action: "sfc",
-    title: "Arquivos do sistema verificados e reparados (SFC)",
+    get title() {
+      return t("Arquivos do sistema verificados e reparados (SFC)");
+    },
     durationMs: 17 * 60_000,
   },
   {
@@ -157,15 +194,21 @@ const MANUAL: Seed[] = [
     hour: 13.3,
     kind: "repair",
     action: "flushdns",
-    title: "Cache de DNS limpo",
+    get title() {
+      return t("Cache de DNS limpo");
+    },
   },
   {
     daysAgo: 47,
     hour: 17.2,
     kind: "cleanup",
     action: "cleaner",
-    title: "Navegadores e apps limpos",
-    detail: "Microsoft Edge, Visual Studio Code · 1.870 arquivos",
+    get title() {
+      return t("Navegadores e apps limpos");
+    },
+    get detail() {
+      return t("Microsoft Edge, Visual Studio Code · 1.870 arquivos");
+    },
     freedBytes: 0.9 * GB,
   },
   {
@@ -173,7 +216,9 @@ const MANUAL: Seed[] = [
     hour: 15.5,
     kind: "uninstall",
     action: "uninstall",
-    title: "GIMP 2.10 desinstalado",
+    get title() {
+      return t("GIMP 2.10 desinstalado");
+    },
     subject: "GIMP 2.10",
     freedBytes: 0.9 * GB,
     estimated: true,
@@ -183,14 +228,18 @@ const MANUAL: Seed[] = [
     hour: 8.9,
     kind: "repair",
     action: "wu-cache",
-    title: "Cache do Windows Update limpo",
+    get title() {
+      return t("Cache do Windows Update limpo");
+    },
   },
   {
     daysAgo: 70,
     hour: 12.2,
     kind: "cleanup",
     action: "temp",
-    title: "Arquivos temporários limpos",
+    get title() {
+      return t("Arquivos temporários limpos");
+    },
     freedBytes: 1.1 * GB,
   },
   {
@@ -198,7 +247,9 @@ const MANUAL: Seed[] = [
     hour: 19.0,
     kind: "check",
     action: "chkdsk",
-    title: "Disco verificado (CHKDSK)",
+    get title() {
+      return t("Disco verificado (CHKDSK)");
+    },
     durationMs: 5 * 60_000,
   },
   {
@@ -206,8 +257,12 @@ const MANUAL: Seed[] = [
     hour: 10.6,
     kind: "cleanup",
     action: "cleaner",
-    title: "Navegadores e apps limpos",
-    detail: "Google Chrome, Steam · 6.034 arquivos",
+    get title() {
+      return t("Navegadores e apps limpos");
+    },
+    get detail() {
+      return t("Google Chrome, Steam · 6.034 arquivos");
+    },
     freedBytes: 2.2 * GB,
   },
 ];
@@ -237,10 +292,11 @@ function build(now: number) {
       ts: ts + 41_000,
       kind: "cleanup",
       action: "scheduled-cleanup",
-      title: "Limpeza agendada",
-      detail: `${removed.toLocaleString("pt-BR")} arquivos removidos, ${Math.round(
-        80 + random() * 150,
-      )} mantidos (recentes ou em uso).`,
+      title: t("Limpeza agendada"),
+      detail: t("{removed} arquivos removidos, {v} mantidos (recentes ou em uso).", {
+        removed: removed.toLocaleString(intlLocale()),
+        v: Math.round(80 + random() * 150),
+      }),
       ok: true,
       source: "scheduled",
       freedBytes: Math.round((0.6 + random() * 1.8) * GB),
@@ -307,46 +363,102 @@ const DEMO_TOOLS: Record<
   sfc: {
     kind: "repair",
     action: "sfc",
-    title: "Arquivos do sistema verificados e reparados (SFC)",
+    get title() {
+      return t("Arquivos do sistema verificados e reparados (SFC)");
+    },
   },
   "dism-restore": {
     kind: "repair",
     action: "dism-restore",
-    title: "Imagem do Windows restaurada (DISM)",
+    get title() {
+      return t("Imagem do Windows restaurada (DISM)");
+    },
   },
   "dism-scan": {
     kind: "check",
     action: "dism-scan",
-    title: "Imagem do Windows verificada (DISM ScanHealth)",
+    get title() {
+      return t("Imagem do Windows verificada (DISM ScanHealth)");
+    },
   },
   "dism-check": {
     kind: "check",
     action: "dism-check",
-    title: "Verificação rápida da imagem do Windows (DISM)",
+    get title() {
+      return t("Verificação rápida da imagem do Windows (DISM)");
+    },
   },
-  chkdsk: { kind: "check", action: "chkdsk", title: "Disco verificado (CHKDSK)" },
+  chkdsk: {
+    kind: "check",
+    action: "chkdsk",
+    get title() {
+      return t("Disco verificado (CHKDSK)");
+    },
+  },
   "chkdsk-fix": {
     kind: "repair",
     action: "chkdsk-fix",
-    title: "Correção do disco agendada (CHKDSK)",
+    get title() {
+      return t("Correção do disco agendada (CHKDSK)");
+    },
   },
-  "wu-cache": { kind: "repair", action: "wu-cache", title: "Cache do Windows Update limpo" },
+  "wu-cache": {
+    kind: "repair",
+    action: "wu-cache",
+    get title() {
+      return t("Cache do Windows Update limpo");
+    },
+  },
   temp: {
     kind: "cleanup",
     action: "temp",
-    title: "Arquivos temporários limpos",
+    get title() {
+      return t("Arquivos temporários limpos");
+    },
     freedBytes: 2.7 * GB,
   },
-  prefetch: { kind: "cleanup", action: "prefetch", title: "Prefetch limpo" },
+  prefetch: {
+    kind: "cleanup",
+    action: "prefetch",
+    get title() {
+      return t("Prefetch limpo");
+    },
+  },
   "icon-cache": {
     kind: "repair",
     action: "icon-cache",
-    title: "Cache de ícones e miniaturas recriado",
+    get title() {
+      return t("Cache de ícones e miniaturas recriado");
+    },
   },
-  flushdns: { kind: "repair", action: "flushdns", title: "Cache de DNS limpo" },
-  "renew-ip": { kind: "repair", action: "renew-ip", title: "Endereço IP renovado" },
-  winsock: { kind: "repair", action: "winsock", title: "Winsock redefinido" },
-  tcpip: { kind: "repair", action: "tcpip", title: "Protocolo TCP/IP redefinido" },
+  flushdns: {
+    kind: "repair",
+    action: "flushdns",
+    get title() {
+      return t("Cache de DNS limpo");
+    },
+  },
+  "renew-ip": {
+    kind: "repair",
+    action: "renew-ip",
+    get title() {
+      return t("Endereço IP renovado");
+    },
+  },
+  winsock: {
+    kind: "repair",
+    action: "winsock",
+    get title() {
+      return t("Winsock redefinido");
+    },
+  },
+  tcpip: {
+    kind: "repair",
+    action: "tcpip",
+    get title() {
+      return t("Protocolo TCP/IP redefinido");
+    },
+  },
 };
 
 export function recordDemoToolRun(toolId: string, ok: boolean, durationMs: number) {

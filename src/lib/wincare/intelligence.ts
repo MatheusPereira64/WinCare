@@ -1,6 +1,8 @@
 import { diagnoseStartup, enrichStartupItems } from "./startupAdvice";
 import type { DiskUsageFolder, StartupItem, SystemInfo, TopProcess } from "./types";
 
+import { intlLocale, t } from "@/lib/i18n";
+import { defenderText } from "./systemText";
 export type ProfileId = "balanced" | "gaming" | "work" | "battery";
 
 export interface HealthSample {
@@ -102,35 +104,107 @@ export interface Finding {
 }
 
 export const SYMPTOMS: SymptomDef[] = [
-  { id: "slow", title: "Meu PC está lento", hint: "RAM, CPU, inicialização e disco" },
-  { id: "stutter", title: "Meu jogo está travando", hint: "GPU, RAM, overlays e disco" },
-  { id: "hot", title: "O PC esquenta demais", hint: "Temperatura de CPU e GPU" },
-  { id: "space", title: "Acabou o espaço", hint: "Disco C: e pastas grandes" },
-  { id: "boot", title: "Demora para ligar", hint: "Programas na inicialização" },
-  { id: "net", title: "A internet está ruim", hint: "DNS, ping e pilha de rede" },
+  {
+    id: "slow",
+    get title() {
+      return t("Meu PC está lento");
+    },
+    get hint() {
+      return t("RAM, CPU, inicialização e disco");
+    },
+  },
+  {
+    id: "stutter",
+    get title() {
+      return t("Meu jogo está travando");
+    },
+    get hint() {
+      return t("GPU, RAM, overlays e disco");
+    },
+  },
+  {
+    id: "hot",
+    get title() {
+      return t("O PC esquenta demais");
+    },
+    get hint() {
+      return t("Temperatura de CPU e GPU");
+    },
+  },
+  {
+    id: "space",
+    get title() {
+      return t("Acabou o espaço");
+    },
+    get hint() {
+      return t("Disco C: e pastas grandes");
+    },
+  },
+  {
+    id: "boot",
+    get title() {
+      return t("Demora para ligar");
+    },
+    get hint() {
+      return t("Programas na inicialização");
+    },
+  },
+  {
+    id: "net",
+    get title() {
+      return t("A internet está ruim");
+    },
+    get hint() {
+      return t("DNS, ping e pilha de rede");
+    },
+  },
 ];
 
 export const PROFILE_META: Record<ProfileId, { title: string; detail: string; planHint: string }> =
   {
     balanced: {
-      title: "Equilibrado",
-      detail: "Uso misto: desempenho e consumo no meio-termo do Windows.",
-      planHint: "Plano Equilibrado",
+      get title() {
+        return t("Equilibrado");
+      },
+      get detail() {
+        return t("Uso misto: desempenho e consumo no meio-termo do Windows.");
+      },
+      get planHint() {
+        return t("Plano Equilibrado");
+      },
     },
     gaming: {
-      title: "Jogos",
-      detail: "Prioriza desempenho: plano de alto desempenho e monitoramento da sessão.",
-      planHint: "Alto desempenho",
+      get title() {
+        return t("Jogos");
+      },
+      get detail() {
+        return t("Prioriza desempenho: plano de alto desempenho e monitoramento da sessão.");
+      },
+      get planHint() {
+        return t("Alto desempenho");
+      },
     },
     work: {
-      title: "Trabalho",
-      detail: "Estável para escritório: plano equilibrado e menos distrações de launchers.",
-      planHint: "Plano Equilibrado",
+      get title() {
+        return t("Trabalho");
+      },
+      get detail() {
+        return t("Estável para escritório: plano equilibrado e menos distrações de launchers.");
+      },
+      get planHint() {
+        return t("Plano Equilibrado");
+      },
     },
     battery: {
-      title: "Bateria",
-      detail: "Economia de energia para notebook: reduz desempenho em troca de autonomia.",
-      planHint: "Economia de energia",
+      get title() {
+        return t("Bateria");
+      },
+      get detail() {
+        return t("Economia de energia para notebook: reduz desempenho em troca de autonomia.");
+      },
+      get planHint() {
+        return t("Economia de energia");
+      },
     },
   };
 
@@ -162,7 +236,9 @@ export function snapshotFromState(
   return {
     id: `${Date.now()}-${Math.random().toString(16).slice(2, 8)}`,
     ts: Date.now(),
-    label: label || `Captura ${new Date().toLocaleString("pt-BR")}`,
+    label:
+      label ||
+      t("Captura {toLocaleString}", { toLocaleString: new Date().toLocaleString(intlLocale()) }),
     health: Math.round(info.health || 0),
     cpu: Math.round(info.cpuUsage || 0),
     ram: Math.round(info.memoryUsage || 0),
@@ -170,7 +246,7 @@ export function snapshotFromState(
     gpu: typeof info.gpuUsage === "number" ? Math.round(info.gpuUsage) : null,
     startupEnabled: enabled.length,
     startupMemMb: mem,
-    defender: info.defenderStatus,
+    defender: defenderText(info),
     topProcess: top?.[0]?.name,
   };
 }
@@ -192,11 +268,11 @@ export function detectGameProcess(processes: TopProcess[], gpuUsage: number | nu
 }
 
 export function sessionNote(session: GamingSession) {
-  if (session.avgRam >= 85) return "RAM alta durante o jogo — feche o navegador e overlays.";
-  if ((session.maxGpu ?? 0) >= 95) return "GPU no limite. Reduza qualidade ou limite FPS.";
-  if (session.avgCpu >= 80) return "CPU saturada. Feche apps em segundo plano.";
-  if (session.samples >= 4) return "Sessão estável. Sem gargalo evidente nos sensores.";
-  return "Amostra curta — jogue uns minutos com o WinCare aberto para um relatório melhor.";
+  if (session.avgRam >= 85) return t("RAM alta durante o jogo — feche o navegador e overlays.");
+  if ((session.maxGpu ?? 0) >= 95) return t("GPU no limite. Reduza qualidade ou limite FPS.");
+  if (session.avgCpu >= 80) return t("CPU saturada. Feche apps em segundo plano.");
+  if (session.samples >= 4) return t("Sessão estável. Sem gargalo evidente nos sensores.");
+  return t("Amostra curta — jogue uns minutos com o WinCare aberto para um relatório melhor.");
 }
 
 export function diagnoseSymptom(
@@ -216,22 +292,22 @@ export function diagnoseSymptom(
     findings.push({
       id: "ram",
       tone: info.memoryUsage >= 85 ? "bad" : info.memoryUsage >= 72 ? "warn" : "ok",
-      title: `Memória em ${info.memoryUsage}%`,
+      title: t("Memória em {memoryUsage}%", { memoryUsage: info.memoryUsage }),
       detail:
         info.memoryUsage >= 85
-          ? "Memória saturada — o Windows começa a usar disco (swap) e tudo fica lento."
-          : "Uso de memória dentro do aceitável.",
+          ? t("Memória saturada — o Windows começa a usar disco (swap) e tudo fica lento.")
+          : t("Uso de memória dentro do aceitável."),
       href: "/monitoramento",
-      action: "Ver processos",
+      action: t("Ver processos"),
     });
     findings.push({
       id: "cpu",
       tone: info.cpuUsage >= 85 ? "bad" : info.cpuUsage >= 70 ? "warn" : "ok",
-      title: `CPU em ${info.cpuUsage}%`,
+      title: t("CPU em {cpuUsage}%", { cpuUsage: info.cpuUsage }),
       detail:
         info.cpuUsage >= 85
-          ? "Processador ocupado. Feche o que não estiver usando."
-          : "CPU sem saturação no momento.",
+          ? t("Processador ocupado. Feche o que não estiver usando.")
+          : t("CPU sem saturação no momento."),
       href: "/monitoramento",
     });
   };
@@ -241,21 +317,28 @@ export function diagnoseSymptom(
     findings.push({
       id: "boot",
       tone: diagnosis.load === "heavy" ? "bad" : diagnosis.load === "moderate" ? "warn" : "ok",
-      title: `Inicialização ${diagnosis.load === "heavy" ? "pesada" : diagnosis.load === "moderate" ? "moderada" : "leve"}`,
+      title: t("Inicialização {v}", {
+        v:
+          diagnosis.load === "heavy"
+            ? t("pesada")
+            : diagnosis.load === "moderate"
+              ? t("moderada")
+              : t("leve"),
+      }),
       detail: diagnosis.summary,
       href: "/inicializacao",
-      action: "Revisar inicialização",
+      action: t("Revisar inicialização"),
     });
     findings.push({
       id: "disk",
       tone: info.diskUsage >= 90 ? "bad" : info.diskUsage >= 80 ? "warn" : "ok",
-      title: `Disco C: ${info.diskUsage}% usado`,
+      title: t("Disco C: {diskUsage}% usado", { diskUsage: info.diskUsage }),
       detail:
         info.diskUsage >= 80
-          ? "Pouco espaço deixa o sistema lento, principalmente em HDD."
-          : "Espaço em disco suficiente.",
+          ? t("Pouco espaço deixa o sistema lento, principalmente em HDD.")
+          : t("Espaço em disco suficiente."),
       href: "/disco",
-      action: "Analisar disco",
+      action: t("Analisar disco"),
     });
   }
 
@@ -263,19 +346,24 @@ export function diagnoseSymptom(
     findings.push({
       id: "gpu",
       tone: (info.gpuUsage ?? 0) >= 95 ? "warn" : "ok",
-      title: typeof info.gpuUsage === "number" ? `GPU em ${info.gpuUsage}%` : "GPU sem leitura",
+      title:
+        typeof info.gpuUsage === "number"
+          ? t("GPU em {gpuUsage}%", { gpuUsage: info.gpuUsage })
+          : t("GPU sem leitura"),
       detail:
         (info.gpuUsage ?? 0) >= 95
-          ? "Placa de vídeo no teto. Baixe qualidade gráfica ou ative gerador de quadros com cuidado."
-          : "GPU não parece saturada neste instante — abra o jogo com o WinCare ao fundo.",
+          ? t(
+              "Placa de vídeo no teto. Baixe qualidade gráfica ou ative gerador de quadros com cuidado.",
+            )
+          : t("GPU não parece saturada neste instante — abra o jogo com o WinCare ao fundo."),
       href: "/inteligencia",
-      action: "Perfil Jogos",
+      action: t("Perfil Jogos"),
     });
     findings.push({
       id: "vram-ram",
       tone: info.memoryUsage >= 88 ? "bad" : "ok",
-      title: `RAM em ${info.memoryUsage}%`,
-      detail: "Jogos travam quando a memória acaba e o Windows pagina no disco.",
+      title: t("RAM em {memoryUsage}%", { memoryUsage: info.memoryUsage }),
+      detail: t("Jogos travam quando a memória acaba e o Windows pagina no disco."),
       href: "/monitoramento",
     });
     const overlay = processes.find((p) => OVERLAY_RE.test(p.name));
@@ -283,17 +371,19 @@ export function diagnoseSymptom(
       id: "overlay",
       tone: overlay ? "warn" : "ok",
       title: overlay
-        ? `Sobreposição (overlay) ativa: ${overlay.name}`
-        : "Nenhuma sobreposição pesada agora",
+        ? t("Sobreposição (overlay) ativa: {name}", { name: overlay.name })
+        : t("Nenhuma sobreposição pesada agora"),
       detail: overlay
-        ? "Discord, Afterburner e as sobreposições da NVIDIA podem causar travadas. Teste desligando."
-        : "Nenhuma sobreposição conhecida entre os processos que mais usam recursos.",
+        ? t(
+            "Discord, Afterburner e as sobreposições da NVIDIA podem causar travadas. Teste desligando.",
+          )
+        : t("Nenhuma sobreposição conhecida entre os processos que mais usam recursos."),
     });
     findings.push({
       id: "disk-game",
       tone: info.diskUsage >= 92 ? "bad" : "ok",
-      title: `Disco ${info.diskUsage}% usado`,
-      detail: "Disco cheio aumenta as travadas ao carregar texturas e shaders.",
+      title: t("Disco {diskUsage}% usado", { diskUsage: info.diskUsage }),
+      detail: t("Disco cheio aumenta as travadas ao carregar texturas e shaders."),
       href: "/disco",
     });
   }
@@ -304,28 +394,31 @@ export function diagnoseSymptom(
     findings.push({
       id: "cpu-temp",
       tone: (cpuT ?? 0) >= 85 ? "bad" : (cpuT ?? 0) >= 75 ? "warn" : cpuT == null ? "warn" : "ok",
-      title: cpuT == null ? "Temperatura da CPU indisponível" : `CPU ${cpuT} °C`,
+      title: cpuT == null ? t("Temperatura da CPU indisponível") : t("CPU {cpuT} °C", { cpuT }),
       detail:
         (cpuT ?? 0) >= 85
-          ? "Acima de 85 °C com carga. Limpe o cooler e evite superfície macia no notebook."
-          : "Sem superaquecimento evidente de CPU.",
+          ? t("Acima de 85 °C com carga. Limpe o cooler e evite superfície macia no notebook.")
+          : t("Sem superaquecimento evidente de CPU."),
       href: "/monitoramento",
     });
     findings.push({
       id: "gpu-temp",
       tone: (gpuT ?? 0) >= 85 ? "bad" : (gpuT ?? 0) >= 78 ? "warn" : gpuT == null ? "warn" : "ok",
-      title: gpuT == null ? "Temperatura da GPU indisponível" : `GPU ${gpuT} °C`,
-      detail:
+      title: gpuT == null ? t("Temperatura da GPU indisponível") : t("GPU {gpuT} °C", { gpuT }),
+      detail: t(
         "Em jogos, 70–80 °C é comum; acima de 85 °C vale revisar pasta térmica e fluxo de ar.",
+      ),
       href: "/monitoramento",
     });
     findings.push({
       id: "power",
       tone: "ok",
-      title: "Plano de energia",
-      detail: "Em notebook, Alto desempenho esquenta mais. Use Bateria se estiver longe da tomada.",
+      title: t("Plano de energia"),
+      detail: t(
+        "Em notebook, Alto desempenho esquenta mais. Use Bateria se estiver longe da tomada.",
+      ),
       href: "/inteligencia",
-      action: "Ver perfis",
+      action: t("Ver perfis"),
     });
   }
 
@@ -333,9 +426,13 @@ export function diagnoseSymptom(
     findings.push({
       id: "c-drive",
       tone: info.diskUsage >= 90 ? "bad" : info.diskUsage >= 80 ? "warn" : "ok",
-      title: `C: ${info.diskUsage}% usado (${info.diskTotalGb} GB)`,
-      detail:
+      title: t("C: {diskUsage}% usado ({diskTotalGb} GB)", {
+        diskUsage: info.diskUsage,
+        diskTotalGb: info.diskTotalGb,
+      }),
+      detail: t(
         "O Windows precisa de alguns GB livres para hibernação, updates e arquivo de paginação.",
+      ),
       href: "/disco",
     });
     const big = [...folders].sort((a, b) => b.sizeBytes - a.sizeBytes)[0];
@@ -343,19 +440,19 @@ export function diagnoseSymptom(
       findings.push({
         id: "folder",
         tone: big.sizeBytes >= 2_000_000_000 ? "warn" : "ok",
-        title: `${big.label} é a pasta mais pesada da análise rápida`,
-        detail: "Use a inteligência de armazenamento para arquivos grandes e duplicados.",
+        title: t("{label} é a pasta mais pesada da análise rápida", { label: big.label }),
+        detail: t("Use a inteligência de armazenamento para arquivos grandes e duplicados."),
         href: "/disco",
-        action: "Ver arquivos",
+        action: t("Ver arquivos"),
       });
     }
     findings.push({
       id: "cleanup",
       tone: "ok",
-      title: "Limpeza segura",
-      detail: "Temp do usuário e Lixeira podem ser esvaziados sem desinstalar programas.",
+      title: t("Limpeza segura"),
+      detail: t("Temp do usuário e Lixeira podem ser esvaziados sem desinstalar programas."),
       href: "/limpeza",
-      action: "Abrir limpeza",
+      action: t("Abrir limpeza"),
     });
   }
 
@@ -363,21 +460,23 @@ export function diagnoseSymptom(
     findings.push({
       id: "count",
       tone: diagnosis.enabledCount >= 10 ? "bad" : diagnosis.enabledCount >= 6 ? "warn" : "ok",
-      title: `${diagnosis.enabledCount} programas abrem com o Windows`,
+      title: t("{enabledCount} programas abrem com o Windows", {
+        enabledCount: diagnosis.enabledCount,
+      }),
       detail: diagnosis.summary,
       href: "/inicializacao",
-      action: "Revisar inicialização",
+      action: t("Revisar inicialização"),
     });
     const disable = diagnosis.recommendations.filter((r) => r.advice === "disable");
     findings.push({
       id: "suggest",
       tone: disable.length ? "warn" : "ok",
       title: disable.length
-        ? `${disable.length} sugeridos para desativar`
-        : "Nenhum programa pesado na inicialização",
+        ? t("{length} sugeridos para desativar", { length: disable.length })
+        : t("Nenhum programa pesado na inicialização"),
       detail: disable.length
         ? disable.map((d) => d.name).join(", ")
-        : "Os itens ativos parecem essenciais ou leves.",
+        : t("Os itens ativos parecem essenciais ou leves."),
       href: "/inicializacao",
     });
   }
@@ -386,23 +485,23 @@ export function diagnoseSymptom(
     findings.push({
       id: "dns",
       tone: "ok",
-      title: "Teste DNS e ping",
-      detail: "Rode Ping e DNS na aba Redes para ver perda de pacotes e latência real.",
+      title: t("Teste DNS e ping"),
+      detail: t("Rode Ping e DNS na aba Redes para ver perda de pacotes e latência real."),
       href: "/redes",
-      action: "Testar rede",
+      action: t("Testar rede"),
     });
     findings.push({
       id: "flush",
       tone: "ok",
-      title: "Cache DNS",
-      detail: "Se sites abrem em um dispositivo e não neste PC, limpe o cache DNS.",
+      title: t("Cache DNS"),
+      detail: t("Se sites abrem em um dispositivo e não neste PC, limpe o cache DNS."),
       href: "/redes",
     });
     findings.push({
       id: "reset",
       tone: "warn",
-      title: "Reset da pilha (último recurso)",
-      detail: "Winsock / TCP-IP resolvem falhas graves, mas podem pedir reinício.",
+      title: t("Reset da pilha (último recurso)"),
+      detail: t("Winsock / TCP-IP resolvem falhas graves, mas podem pedir reinício."),
       href: "/redes",
     });
   }
@@ -431,13 +530,13 @@ export function diffSnapshots(a: SystemSnapshot, b: SystemSnapshot) {
   };
 
   return [
-    row("Saúde", a.health, b.health, "up"),
+    row(t("Saúde"), a.health, b.health, "up"),
     row("CPU %", a.cpu, b.cpu, "down"),
-    row("Memória %", a.ram, b.ram, "down"),
-    row("Disco %", a.disk, b.disk, "down"),
+    row(t("Memória %"), a.ram, b.ram, "down"),
+    row(t("Disco %"), a.disk, b.disk, "down"),
     row("GPU %", a.gpu ?? "—", b.gpu ?? "—", "down"),
-    row("Programas na inicialização", a.startupEnabled, b.startupEnabled, "down"),
-    row("Memória da inicialização (MB)", a.startupMemMb, b.startupMemMb, "down"),
+    row(t("Programas na inicialização"), a.startupEnabled, b.startupEnabled, "down"),
+    row(t("Memória da inicialização (MB)"), a.startupMemMb, b.startupMemMb, "down"),
   ];
 }
 

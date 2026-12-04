@@ -4,6 +4,7 @@ import { getBackgroundState, onBackgroundChanged, updateBackgroundSettings } fro
 import type { BackgroundSettingsPatch, BackgroundState } from "./types";
 import { useResource } from "./useResource";
 
+import { t } from "@/lib/i18n";
 async function load(): Promise<BackgroundState> {
   const state = await getBackgroundState();
   if (!state.ok) throw new Error(state.reason);
@@ -16,7 +17,7 @@ async function load(): Promise<BackgroundState> {
  */
 export function useBackground() {
   const resource = useResource(load, {
-    errorMessage: "Não foi possível ler as opções de segundo plano.",
+    errorMessage: t("Não foi possível ler as opções de segundo plano."),
   });
   const { setData } = resource;
 

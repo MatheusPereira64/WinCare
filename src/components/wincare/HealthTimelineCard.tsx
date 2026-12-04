@@ -11,8 +11,9 @@ import { diffSnapshots, snapshotFromState, type HealthSample } from "@/lib/winca
 import { intelActions, useIntel } from "@/lib/wincare/intelligenceStore";
 import type { StartupItem, SystemInfo, TopProcess } from "@/lib/wincare/types";
 
+import { t, intlLocale } from "@/lib/i18n";
 function formatWhen(ts: number) {
-  return new Date(ts).toLocaleString("pt-BR", {
+  return new Date(ts).toLocaleString(intlLocale(), {
     day: "2-digit",
     month: "short",
     hour: "2-digit",
@@ -32,25 +33,27 @@ export function HealthTimelineCard({ samples }: { samples: HealthSample[] }) {
     <Panel className="@container">
       <PanelHeader
         icon={Activity}
-        title="Linha do tempo da saúde"
-        description={`Uma medição a cada ~10 min enquanto o WinCare está aberto.${last ? ` Última: ${formatWhen(last.ts)}.` : ""}`}
+        title={t("Linha do tempo da saúde")}
+        description={t("Uma medição a cada ~10 min enquanto o WinCare está aberto.{v}", {
+          v: last ? t(" Última: {ts}.", { ts: formatWhen(last.ts) }) : "",
+        })}
         actions={
           last && (
             <p className="text-sm tabular-nums text-muted-foreground">
-              Saúde {last.health}%{" "}
+              {t("Saúde {health}%", { health: last.health })}{" "}
               <span className={delta >= 0 ? "text-success" : "text-destructive"}>
                 ({delta >= 0 ? "+" : ""}
-                {delta} desde o início)
+                {t("{delta} desde o início)", { delta })}
               </span>
             </p>
           )
         }
       />
 
-      <div className="grid gap-4 @lg:grid-cols-3" role="list" aria-label="Tendências">
-        <Meter label="Saúde" values={health} suffix="%" />
+      <div className="grid gap-4 @lg:grid-cols-3" role="list" aria-label={t("Tendências")}>
+        <Meter label={t("Saúde")} values={health} suffix="%" />
         <Meter label="CPU" values={cpu} suffix="%" />
-        <Meter label="Memória" values={ram} suffix="%" />
+        <Meter label={t("Memória")} values={ram} suffix="%" />
       </div>
     </Panel>
   );
@@ -67,7 +70,7 @@ function Meter({ label, values, suffix }: { label: string; values: number[]; suf
         </p>
       </div>
       <div className="mt-2 text-primary">
-        <Sparkline values={values} label={`${label}: tendência`} suffix={suffix} />
+        <Sparkline values={values} label={t("{label}: tendência", { label })} suffix={suffix} />
       </div>
     </div>
   );
@@ -93,15 +96,17 @@ export function SnapshotCompareCard({
   const capture = () => {
     const snap = snapshotFromState(info, startup, processes);
     intelActions.addSnapshot(snap);
-    toast.success("Captura salva", { description: snap.label });
+    toast.success(t("Captura salva"), { description: snap.label });
   };
 
   return (
     <Panel className="@container">
       <PanelHeader
         icon={Camera}
-        title="Antes e depois"
-        description="Capture o estado do PC, faça uma limpeza ou mude a inicialização e compare os números."
+        title={t("Antes e depois")}
+        description={t(
+          "Capture o estado do PC, faça uma limpeza ou mude a inicialização e compare os números.",
+        )}
         actions={
           <Button
             type="button"
@@ -109,7 +114,7 @@ export function SnapshotCompareCard({
             onClick={capture}
             disabled={info.hostname === "…"}
           >
-            <Camera /> Capturar agora
+            <Camera /> {t("Capturar agora")}
           </Button>
         }
       />
@@ -118,20 +123,23 @@ export function SnapshotCompareCard({
         <EmptyState
           size="sm"
           icon={Camera}
-          title="Nenhuma captura ainda"
-          description="Capture o estado atual antes de uma limpeza para comparar depois."
+          title={t("Nenhuma captura ainda")}
+          description={t("Capture o estado atual antes de uma limpeza para comparar depois.")}
         />
       )}
 
       {snapshots.length > 0 && (
-        <ul className="divide-y divide-border/60" aria-label="Capturas">
+        <ul className="divide-y divide-border/60" aria-label={t("Capturas")}>
           {snapshots.slice(0, 6).map((snap) => (
             <li key={snap.id} className="flex items-center gap-3 py-2">
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium">{snap.label}</p>
                 <p className="text-xs text-muted-foreground">
-                  Saúde {snap.health}% · memória {snap.ram}% · {snap.startupEnabled} na
-                  inicialização
+                  {t("Saúde {health}% · memória {ram}% · {startupEnabled} na inicialização", {
+                    health: snap.health,
+                    ram: snap.ram,
+                    startupEnabled: snap.startupEnabled,
+                  })}
                 </p>
               </div>
               <Button
@@ -139,7 +147,7 @@ export function SnapshotCompareCard({
                 size="icon"
                 variant="ghost"
                 className="shrink-0"
-                aria-label={`Remover ${snap.label}`}
+                aria-label={t("Remover {label}", { label: snap.label })}
                 onClick={() => intelActions.removeSnapshot(snap.id)}
               >
                 <Trash2 className="size-4" />
@@ -152,13 +160,13 @@ export function SnapshotCompareCard({
       {snapshots.length >= 2 && left && right && (
         <div className="space-y-3 border-t border-border/60 pt-3">
           <PickerRow
-            label="Antes"
+            label={t("Antes")}
             selectedId={left.id}
             snapshots={snapshots}
             onSelect={setLeftId}
           />
           <PickerRow
-            label="Depois"
+            label={t("Depois")}
             selectedId={right.id}
             snapshots={snapshots}
             onSelect={setRightId}
@@ -214,7 +222,7 @@ function PickerRow({
         {label}
       </p>
       <ChoiceChips
-        label={`Captura ${label.toLowerCase()}`}
+        label={t("Captura {label}", { label: label.toLowerCase() })}
         value={selectedId}
         onChange={onSelect}
         options={snapshots.map((snap) => ({ value: snap.id, label: formatWhen(snap.ts) }))}

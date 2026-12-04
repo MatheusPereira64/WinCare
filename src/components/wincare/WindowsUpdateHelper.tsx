@@ -5,13 +5,14 @@ import { Clock, ExternalLink, History, RefreshCcwDot, Wrench } from "lucide-reac
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { openWindowsTarget } from "@/lib/wincare/bridge";
-import { formatDecimal, plural } from "@/lib/wincare/format";
+import { formatDecimal } from "@/lib/wincare/format";
 import { pageHidden } from "@/lib/wincare/pageVisibility";
 import { isWindowsUpdateProcess } from "@/lib/wincare/processHints";
 import { listProcesses, type ProcessInfo } from "@/lib/wincare/systemTools";
 import { TONE_CALLOUT } from "@/lib/wincare/tone";
 import { Panel, PanelHeader } from "./Panel";
 
+import { t, tn } from "@/lib/i18n";
 /** A partir disso (% do processador) o Windows Update está "pesando". */
 const BUSY_PCT = 10;
 /** Depois disso trabalhando sem parar, vale sugerir destravar. */
@@ -63,14 +64,17 @@ export function WindowsUpdateHelper() {
       <PanelHeader
         icon={RefreshCcwDot}
         tone={slow ? "warning" : "primary"}
-        title="O Windows Update está trabalhando"
+        title={t("O Windows Update está trabalhando")}
         description={
           <>
-            <strong className="text-foreground">{main?.name ?? "TiWorker"}</strong> está usando{" "}
-            {formatDecimal(total, 0)}% do processador
-            {minutes >= 2 && <> há {plural(minutes, "minuto", "minutos")}</>}. É o Windows
-            instalando atualizações: pode deixar o PC mais lento por alguns minutos — às vezes até
-            uma hora, principalmente depois de atualizações grandes. Evite desligar o PC no meio.
+            <strong className="text-foreground">{main?.name ?? t("TiWorker")}</strong>{" "}
+            {t("está usando {total}% do processador", { total: formatDecimal(total, 0) })}
+            {minutes >= 2 && (
+              <> {t("há {plural}", { plural: tn(minutes, "{n} minuto", "{n} minutos") })}</>
+            )}
+            {t(
+              ". É o Windows instalando atualizações: pode deixar o PC mais lento por alguns minutos — às vezes até uma hora, principalmente depois de atualizações grandes. Evite desligar o PC no meio.",
+            )}
           </>
         }
       />
@@ -78,15 +82,16 @@ export function WindowsUpdateHelper() {
       {slow && (
         <div className={cn("space-y-2 rounded-xl border p-3 text-sm", TONE_CALLOUT.warning)}>
           <p className="flex items-center gap-2 font-medium">
-            <Clock aria-hidden className="size-4" /> Está demorando mais que o normal
+            <Clock aria-hidden className="size-4" /> {t("Está demorando mais que o normal")}
           </p>
           <p className="text-foreground/80">
-            Quando o Windows Update trava, limpar o cache dele e reparar a imagem do Windows costuma
-            resolver. Reinicie o PC antes, se ainda não reiniciou.
+            {t(
+              "Quando o Windows Update trava, limpar o cache dele e reparar a imagem do Windows costuma resolver. Reinicie o PC antes, se ainda não reiniciou.",
+            )}
           </p>
           <Button asChild size="sm" variant="outline">
             <Link to="/reparo">
-              <Wrench /> Ver reparos (cache do Windows Update e DISM)
+              <Wrench /> {t("Ver reparos (cache do Windows Update e DISM)")}
             </Link>
           </Button>
         </div>
@@ -99,7 +104,7 @@ export function WindowsUpdateHelper() {
           variant="secondary"
           onClick={() => void openWindowsTarget("start ms-settings:windowsupdate")}
         >
-          <ExternalLink /> Abrir Windows Update
+          <ExternalLink /> {t("Abrir Windows Update")}
         </Button>
         <Button
           type="button"
@@ -107,7 +112,7 @@ export function WindowsUpdateHelper() {
           variant="ghost"
           onClick={() => void openWindowsTarget("start ms-settings:windowsupdate-history")}
         >
-          <History /> Histórico de atualizações
+          <History /> {t("Histórico de atualizações")}
         </Button>
       </div>
     </Panel>

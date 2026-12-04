@@ -8,6 +8,7 @@
 import { getNative } from "./bridge";
 import * as demo from "./explorerDemo";
 
+import { t } from "@/lib/i18n";
 export type FileCategory =
   | "all"
   | "video"
@@ -305,13 +306,31 @@ export async function exportTable(
 }
 
 export const CATEGORY_LABEL: Record<FileCategory, string> = {
-  all: "Tudo",
-  video: "Vídeos",
-  image: "Imagens",
-  audio: "Músicas e áudio",
-  document: "Documentos",
-  archive: "Compactados",
-  installer: "Instaladores",
-  diskImage: "Imagens de disco",
-  other: "Outros",
+  get all() {
+    return t("Tudo");
+  },
+  get video() {
+    return t("Vídeos");
+  },
+  get image() {
+    return t("Imagens");
+  },
+  get audio() {
+    return t("Músicas e áudio");
+  },
+  get document() {
+    return t("Documentos");
+  },
+  get archive() {
+    return t("Compactados");
+  },
+  get installer() {
+    return t("Instaladores");
+  },
+  get diskImage() {
+    return t("Imagens de disco");
+  },
+  get other() {
+    return t("Outros");
+  },
 };

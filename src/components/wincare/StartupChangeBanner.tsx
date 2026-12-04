@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import { intelActions, useIntel } from "@/lib/wincare/intelligenceStore";
 import { TONE_CALLOUT } from "@/lib/wincare/tone";
 
+import { t } from "@/lib/i18n";
 /** Aviso de programas novos na inicialização (some ao confirmar). */
 export function StartupChangeBanner() {
   const known = useIntel((s) => s.startupKnown);
@@ -24,10 +25,12 @@ export function StartupChangeBanner() {
       <div className="flex min-w-0 items-start gap-2">
         <Bell aria-hidden className="mt-0.5 size-4 shrink-0" />
         <div className="min-w-0">
-          <p className="text-sm font-medium text-foreground">Novos programas na inicialização</p>
+          <p className="text-sm font-medium text-foreground">
+            {t("Novos programas na inicialização")}
+          </p>
           <p className="mt-1 text-xs text-muted-foreground">
-            {added.map((a) => a.name).join(", ")} — apareceram desde a última vez que o WinCare
-            conferiu a inicialização.
+            {added.map((a) => a.name).join(", ")}{" "}
+            {t("— apareceram desde a última vez que o WinCare conferiu a inicialização.")}
           </p>
         </div>
       </div>
@@ -37,7 +40,7 @@ export function StartupChangeBanner() {
         variant="secondary"
         onClick={() => intelActions.dismissStartupNews()}
       >
-        Entendi
+        {t("Entendi")}
       </Button>
     </div>
   );

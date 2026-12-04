@@ -7,6 +7,7 @@ import type { Tone } from "@/lib/wincare/tone";
 import { Panel, PanelHeader } from "./Panel";
 import { StatusBadge } from "./StatusBadge";
 
+import { t } from "@/lib/i18n";
 interface Props {
   diagnosis: StartupDiagnosis;
   busyId: string | null;
@@ -30,7 +31,7 @@ export function StartupDiagnosisCard({ diagnosis, busyId, onDisable, onDisableSu
       <PanelHeader
         icon={Gauge}
         tone={LOAD_TONE[diagnosis.load]}
-        title="Diagnóstico"
+        title={t("Diagnóstico")}
         badges={
           <StatusBadge tone={LOAD_TONE[diagnosis.load]}>
             {LOAD_LABEL[diagnosis.load]} · {diagnosis.score}%
@@ -40,27 +41,28 @@ export function StartupDiagnosisCard({ diagnosis, busyId, onDisable, onDisableSu
       />
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
-        <span className="sr-only">Resumo:</span>
+        <span className="sr-only">{t("Resumo:")}</span>
         <span className="inline-flex items-center gap-1.5">
           <Rocket aria-hidden className="size-3.5" />
-          <span className="tabular-nums text-foreground">{diagnosis.enabledCount}</span> de{" "}
-          {diagnosis.totalCount} ativos
+          <span className="tabular-nums text-foreground">{diagnosis.enabledCount}</span>{" "}
+          {t("de {total} ativos", { total: diagnosis.totalCount })}
         </span>
         <span className="inline-flex items-center gap-1.5">
           <MemoryStick aria-hidden className="size-3.5" />
-          <span className="tabular-nums text-foreground">{diagnosis.totalMemMb} MB</span> na memória
+          <span className="tabular-nums text-foreground">{diagnosis.totalMemMb} MB</span>{" "}
+          {t("na memória")}
         </span>
         <span className="inline-flex items-center gap-1.5">
           <ShieldAlert aria-hidden className="size-3.5" />
           <span className="tabular-nums text-foreground">{diagnosis.highImpactEnabled}</span>{" "}
-          impacto alto
+          {t("impacto alto")}
         </span>
       </div>
 
       {suggested.length > 0 && (
         <div className="space-y-2 border-t border-border/60 pt-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-sm font-medium">Sugeridos para desativar</p>
+            <p className="text-sm font-medium">{t("Sugeridos para desativar")}</p>
             <Button
               type="button"
               size="sm"
@@ -68,7 +70,7 @@ export function StartupDiagnosisCard({ diagnosis, busyId, onDisable, onDisableSu
               disabled={!!busyId}
               onClick={onDisableSuggested}
             >
-              Desativar os {suggested.length} sugeridos
+              {t("Desativar os {length} sugeridos", { length: suggested.length })}
             </Button>
           </div>
           <ul className="divide-y divide-border/60">
@@ -92,10 +94,10 @@ export function StartupDiagnosisCard({ diagnosis, busyId, onDisable, onDisableSu
                   variant="outline"
                   className="shrink-0"
                   disabled={busyId === rec.id || !!busyId}
-                  aria-label={`Desativar ${rec.name}`}
+                  aria-label={t("Desativar {name}", { name: rec.name })}
                   onClick={() => onDisable(rec.id)}
                 >
-                  Desativar
+                  {t("Desativar")}
                 </Button>
               </li>
             ))}

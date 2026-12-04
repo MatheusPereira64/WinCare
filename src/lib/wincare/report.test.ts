@@ -52,6 +52,18 @@ describe("buildDiagnosticReport", () => {
     expect(text).toContain("C: SSD X [SSD] — SMART OK, 125 GB livres / 500 GB (75% usado)");
   });
 
+  it("unidade sem disco identificado não inventa tipo nem SMART", () => {
+    const text = buildDiagnosticReport({
+      ...base,
+      disks: [
+        { letter: "Z:", model: "Unidade Z:", type: null, totalGb: 100, freeGb: 50, smart: null },
+      ],
+    });
+    expect(text).toContain(
+      "Z: Unidade Z: [tipo não informado] — SMART não informado, 50 GB livres / 100 GB (50% usado)",
+    );
+  });
+
   it("listas vazias viram uma linha explicando, não seção em branco", () => {
     const text = buildDiagnosticReport({ ...base, disks: [], startup: [] });
     expect(text).toContain("(nenhuma unidade listada)");

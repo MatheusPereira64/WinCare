@@ -22,6 +22,7 @@ import { ChoiceChips } from "@/components/wincare/ChoiceChips";
 import { KeyCombo, ShortcutTable } from "@/components/wincare/KeyboardShortcuts";
 import { openShortcutsHelp, shortcutSections } from "@/lib/wincare/shortcuts";
 import { AppearanceSettings } from "@/components/wincare/AppearanceSettings";
+import { LanguagePicker } from "@/components/wincare/LanguagePicker";
 import { PageHeader } from "@/components/wincare/PageHeader";
 import { ShortcutSettings } from "@/components/wincare/ShortcutSettings";
 import { PreferenceSwitches } from "@/components/wincare/Preferences";
@@ -33,19 +34,21 @@ import { isNative, getNative } from "@/lib/wincare/bridge";
 import { useAdmin } from "@/lib/wincare/useAdmin";
 import { formatZoom, MAX_ZOOM, MIN_ZOOM, ZOOM_LEVELS } from "@/lib/wincare/zoom";
 
+import { t } from "@/lib/i18n";
 export const Route = createFileRoute("/configuracoes")({
   head: () => ({
     meta: [
-      { title: "Configurações do WinCare | Tema e segurança" },
+      { title: t("Configurações do WinCare | Tema e segurança") },
       {
         name: "description",
-        content:
+        content: t(
           "Ajuste tema claro/escuro, zoom da interface, confirmação de comandos críticos, verificação automática ao iniciar e veja os atalhos.",
+        ),
       },
-      { property: "og:title", content: "Configurações do WinCare" },
+      { property: "og:title", content: t("Configurações do WinCare") },
       {
         property: "og:description",
-        content: "Tema, segurança e automação da central de manutenção.",
+        content: t("Tema, segurança e automação da central de manutenção."),
       },
     ],
   }),
@@ -69,14 +72,14 @@ function SettingsPage() {
   const handleRestartAsAdmin = async () => {
     const out = await restartAsAdmin();
     if (out.ok && out.reason === "already-elevated") {
-      toast.info("O WinCare já está em modo administrador.");
+      toast.info(t("O WinCare já está em modo administrador."));
       return;
     }
     if (out.ok) {
-      toast.info("Reabrindo como administrador…");
+      toast.info(t("Reabrindo como administrador…"));
       return;
     }
-    toast.error("Não foi possível pedir permissão de administrador.", {
+    toast.error(t("Não foi possível pedir permissão de administrador."), {
       description: out.reason,
     });
   };
@@ -85,16 +88,22 @@ function SettingsPage() {
     <div className="max-w-3xl space-y-6">
       <PageHeader
         icon={Settings}
-        title="Configurações"
-        subtitle="Preferências salvas localmente neste computador."
+        title={t("Configurações")}
+        subtitle={t("Preferências salvas localmente neste computador.")}
       />
+
+      <Panel padding="lg" className="gap-3">
+        <LanguagePicker />
+      </Panel>
 
       <Panel padding="lg" className="gap-5">
         <PanelHeader
           icon={Palette}
           size="sm"
-          title="Aparência"
-          description="Temas, cores e layout do WinCare. As mudanças valem na hora e ficam salvas."
+          title={t("Aparência")}
+          description={t(
+            "Temas, cores e layout do WinCare. As mudanças valem na hora e ficam salvas.",
+          )}
         />
 
         <AppearanceSettings />
@@ -104,10 +113,11 @@ function SettingsPage() {
             <div className="flex min-w-0 flex-1 items-start gap-3">
               <ZoomIn className="mt-0.5 size-5 shrink-0 text-primary" />
               <div className="min-w-0">
-                <Label id="zoom-label">Tamanho da interface</Label>
+                <Label id="zoom-label">{t("Tamanho da interface")}</Label>
                 <p id="zoom-desc" className="text-sm text-muted-foreground">
-                  Aumenta ou diminui textos e controles. As telas se reorganizam para caber na
-                  janela, útil em notebooks com escala de 125% ou 150%.
+                  {t(
+                    "Aumenta ou diminui textos e controles. As telas se reorganizam para caber na janela, útil em notebooks com escala de 125% ou 150%.",
+                  )}
                 </p>
               </div>
             </div>
@@ -122,7 +132,7 @@ function SettingsPage() {
                 variant="outline"
                 size="icon"
                 className="size-8 rounded-full"
-                aria-label="Diminuir zoom"
+                aria-label={t("Diminuir zoom")}
                 disabled={!native || zoom <= MIN_ZOOM}
                 onClick={() => actions.stepZoom("out")}
               >
@@ -139,7 +149,7 @@ function SettingsPage() {
                 variant="outline"
                 size="icon"
                 className="size-8 rounded-full"
-                aria-label="Aumentar zoom"
+                aria-label={t("Aumentar zoom")}
                 disabled={!native || zoom >= MAX_ZOOM}
                 onClick={() => actions.stepZoom("in")}
               >
@@ -148,7 +158,7 @@ function SettingsPage() {
             </div>
           </div>
           <ChoiceChips
-            label="Nível de zoom"
+            label={t("Nível de zoom")}
             value={zoom}
             options={ZOOM_OPTIONS}
             disabled={!native}
@@ -158,19 +168,22 @@ function SettingsPage() {
           <p className="pl-8 text-xs leading-relaxed text-muted-foreground">
             {native ? (
               <>
-                <Kbd>Ctrl</Kbd> + <Kbd>+</Kbd> aumenta, <Kbd>Ctrl</Kbd> + <Kbd>−</Kbd> diminui e{" "}
-                <Kbd>Ctrl</Kbd> + <Kbd>0</Kbd> volta para 100%. <Kbd>Ctrl</Kbd> + roda do mouse
-                também funciona. O nível fica salvo neste computador.
+                <Kbd>{t("Ctrl")}</Kbd> + <Kbd>+</Kbd> {t("aumenta,")} <Kbd>{t("Ctrl")}</Kbd> +{" "}
+                <Kbd>−</Kbd> {t("diminui e")}
+                <Kbd>{t("Ctrl")}</Kbd> + <Kbd>0</Kbd> {t("volta para 100%.")} <Kbd>{t("Ctrl")}</Kbd>{" "}
+                {t("+ roda do mouse também funciona. O nível fica salvo neste computador.")}
               </>
             ) : (
-              "No navegador, use o zoom do próprio navegador (Ctrl + / Ctrl −). No app desktop o nível escolhido fica salvo aqui."
+              t(
+                "No navegador, use o zoom do próprio navegador (Ctrl + / Ctrl −). No app desktop o nível escolhido fica salvo aqui.",
+              )
             )}
           </p>
         </div>
       </Panel>
 
       <Panel padding="lg" className="gap-5">
-        <PanelHeader icon={ShieldAlert} size="sm" title="Segurança e avisos" />
+        <PanelHeader icon={ShieldAlert} size="sm" title={t("Segurança e avisos")} />
         <PreferenceSwitches keys={["confirmCritical", "autoRestorePoint", "autoCheck"]} />
       </Panel>
 
@@ -184,17 +197,17 @@ function SettingsPage() {
         <PanelHeader
           icon={Keyboard}
           size="sm"
-          title="Atalhos de teclado"
+          title={t("Atalhos de teclado")}
           actions={
             <Button type="button" variant="secondary" size="sm" onClick={openShortcutsHelp}>
-              Ver todos <KeyCombo combos={[["?"]]} />
+              {t("Ver todos")} <KeyCombo combos={[["?"]]} />
             </Button>
           }
         />
         <p className="text-sm text-muted-foreground">
-          Todo o WinCare funciona só com o teclado e com o Narrador do Windows. Pressione{" "}
-          <KeyCombo combos={[["?"]]} /> ou <KeyCombo combos={[["F1"]]} /> em qualquer tela para ver
-          esta lista.
+          {t("Todo o WinCare funciona só com o teclado e com o Narrador do Windows. Pressione")}{" "}
+          <KeyCombo combos={[["?"]]} /> {t("ou")} <KeyCombo combos={[["F1"]]} />{" "}
+          {t("em qualquer tela para ver esta lista.")}
         </p>
         <div className="grid gap-x-8 gap-y-4 @2xl/main:grid-cols-2">
           {shortcutSections()
@@ -209,11 +222,13 @@ function SettingsPage() {
         <PanelHeader
           icon={ShieldCheck}
           size="sm"
-          title="Permissão de administrador"
+          title={t("Permissão de administrador")}
           badges={
             native && (
               <StatusBadge tone={elevated ? "success" : "warning"}>
-                {elevated ? "Executando como administrador" : "Executando como usuário padrão"}
+                {elevated
+                  ? t("Executando como administrador")
+                  : t("Executando como usuário padrão")}
               </StatusBadge>
             )
           }
@@ -221,19 +236,19 @@ function SettingsPage() {
         {native ? (
           <>
             <p className="text-sm text-muted-foreground">
-              Ferramentas como SFC, DISM e Prefetch precisam de permissão de administrador. Você
-              pode reabrir o WinCare como administrador (sem confirmar a cada comando) ou aprovar o
-              pedido do Windows só quando usar uma dessas ferramentas.
+              {t(
+                "Ferramentas como SFC, DISM e Prefetch precisam de permissão de administrador. Você pode reabrir o WinCare como administrador (sem confirmar a cada comando) ou aprovar o pedido do Windows só quando usar uma dessas ferramentas.",
+              )}
             </p>
             {elevated === false && (
               <Button className="w-fit" onClick={() => void handleRestartAsAdmin()}>
-                <ShieldCheck className="size-4" /> Reabrir como administrador
+                <ShieldCheck className="size-4" /> {t("Reabrir como administrador")}
               </Button>
             )}
           </>
         ) : (
           <p className="text-sm text-muted-foreground">
-            Disponível só no app desktop. No navegador os comandos são simulados.
+            {t("Disponível só no app desktop. No navegador os comandos são simulados.")}
           </p>
         )}
       </Panel>
@@ -242,8 +257,10 @@ function SettingsPage() {
         <PanelHeader
           icon={Trash2}
           size="sm"
-          title="Dados locais"
-          description="Apaga o histórico de execuções salvo neste computador. Use se alguma ferramenta ficou presa em “Executando…”."
+          title={t("Dados locais")}
+          description={t(
+            "Apaga o histórico de execuções salvo neste computador. Use se alguma ferramenta ficou presa em “Executando…”.",
+          )}
         />
         <Button
           variant="secondary"
@@ -254,15 +271,15 @@ function SettingsPage() {
             if (native?.clearStorage) {
               await native.clearStorage();
             }
-            toast.success("Histórico local apagado");
+            toast.success(t("Histórico local apagado"));
             window.location.reload();
           }}
         >
-          <Trash2 className="size-4" /> Limpar histórico local
+          <Trash2 className="size-4" /> {t("Limpar histórico local")}
         </Button>
         <p className="text-xs text-muted-foreground">
-          Também no menu do app (tecla <strong>Alt</strong>):{" "}
-          <strong>WinCare → Limpar histórico local</strong>.
+          {t("Também no menu do app (tecla")} <strong>{t("Alt")}</strong>):{" "}
+          <strong>{t("WinCare → Limpar histórico local")}</strong>.
         </p>
       </Panel>
 
@@ -270,8 +287,10 @@ function SettingsPage() {
         <PanelHeader
           icon={Sparkles}
           size="sm"
-          title="Introdução"
-          description="Mostra de novo os 4 passos da primeira execução: o que o WinCare faz e nunca faz, preferências, limpeza semanal e modo administrador."
+          title={t("Introdução")}
+          description={t(
+            "Mostra de novo os 4 passos da primeira execução: o que o WinCare faz e nunca faz, preferências, limpeza semanal e modo administrador.",
+          )}
           actions={
             <Button
               type="button"
@@ -279,7 +298,7 @@ function SettingsPage() {
               size="sm"
               onClick={() => actions.setOnboardingDone(false)}
             >
-              Rever a introdução
+              {t("Rever a introdução")}
             </Button>
           }
         />
@@ -289,13 +308,15 @@ function SettingsPage() {
         <PanelHeader
           icon={Monitor}
           size="sm"
-          title="Modo de execução"
+          title={t("Modo de execução")}
           badges={
             <StatusBadge tone="primary">
-              {isNative() ? "App desktop (Windows)" : "Demonstração (navegador)"}
+              {isNative() ? t("App desktop (Windows)") : t("Demonstração (navegador)")}
             </StatusBadge>
           }
-          description="No navegador os comandos são simulados com saídas realistas. No app desktop, cada botão executa o comando real no Windows e pede permissão de administrador quando necessário."
+          description={t(
+            "No navegador os comandos são simulados com saídas realistas. No app desktop, cada botão executa o comando real no Windows e pede permissão de administrador quando necessário.",
+          )}
         />
       </Panel>
     </div>

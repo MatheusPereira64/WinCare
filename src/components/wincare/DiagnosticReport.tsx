@@ -9,6 +9,7 @@ import { useStore } from "@/lib/wincare/store";
 import type { DiskDrive, SystemInfo } from "@/lib/wincare/types";
 import { Panel, PanelHeader } from "./Panel";
 
+import { t } from "@/lib/i18n";
 interface Props {
   system: SystemInfo;
   disks: DiskDrive[];
@@ -41,14 +42,14 @@ export function DiagnosticReportCard({ system, disks }: Props) {
       const out = await downloadOrSaveReport(content, name);
       if (!out.ok && out.reason === "cancelled") return;
       if (!out.ok) {
-        toast.error("Não foi possível salvar o relatório.", { description: out.reason });
+        toast.error(t("Não foi possível salvar o relatório."), { description: out.reason });
         return;
       }
-      toast.success("Relatório exportado", {
+      toast.success(t("Relatório exportado"), {
         description: out.path ?? name,
       });
     } catch (err) {
-      toast.error("Não foi possível gerar o relatório.", {
+      toast.error(t("Não foi possível gerar o relatório."), {
         description: err instanceof Error ? err.message : undefined,
       });
     } finally {
@@ -60,8 +61,10 @@ export function DiagnosticReportCard({ system, disks }: Props) {
     <Panel>
       <PanelHeader
         icon={FileText}
-        title="Relatório de diagnóstico"
-        description="Exporta um .txt com a saúde do PC, discos, pastas grandes, programas na inicialização e histórico recente — ideal para o suporte técnico."
+        title={t("Relatório de diagnóstico")}
+        description={t(
+          "Exporta um .txt com a saúde do PC, discos, pastas grandes, programas na inicialização e histórico recente — ideal para o suporte técnico.",
+        )}
         actions={
           <Button
             type="button"
@@ -70,7 +73,7 @@ export function DiagnosticReportCard({ system, disks }: Props) {
             className="rounded-full"
           >
             {busy ? <Loader2 className="animate-spin" /> : <Download />}
-            {busy ? "Gerando…" : "Exportar relatório"}
+            {busy ? t("Gerando…") : t("Exportar relatório")}
           </Button>
         }
       />

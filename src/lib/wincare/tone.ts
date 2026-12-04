@@ -4,6 +4,7 @@
  * Todo estado colorido da interface usa um destes cinco tons — nunca uma cor
  * solta. As classes ficam escritas por extenso para o Tailwind encontrá-las.
  */
+
 export type Tone = "neutral" | "primary" | "success" | "warning" | "danger";
 
 /** Texto/ícone no tom (>= 4,5:1 nos dois temas). */

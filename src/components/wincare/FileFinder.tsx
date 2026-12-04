@@ -14,7 +14,7 @@ import {
   type FindFilters,
   type FindResult,
 } from "@/lib/wincare/explorer";
-import { formatAge, plural } from "@/lib/wincare/format";
+import { formatAge } from "@/lib/wincare/format";
 import { formatBytes } from "@/lib/wincare/report";
 import { ChoiceChips } from "./ChoiceChips";
 import { ConfirmModal } from "./ConfirmModal";
@@ -23,6 +23,7 @@ import { ListPanel } from "./Panel";
 import { EmptyState, ErrorState, LoadingState } from "./States";
 import { StatusBadge } from "./StatusBadge";
 
+import { t, tn } from "@/lib/i18n";
 const CATEGORIES: FileCategory[] = [
   "all",
   "video",
@@ -35,7 +36,12 @@ const CATEGORIES: FileCategory[] = [
 ];
 
 const SIZES: { value: FindFilters["size"]; label: string }[] = [
-  { value: "any", label: "Qualquer" },
+  {
+    value: "any",
+    get label() {
+      return t("Qualquer");
+    },
+  },
   { value: "10mb", label: "10 MB+" },
   { value: "100mb", label: "100 MB+" },
   { value: "500mb", label: "500 MB+" },
@@ -44,16 +50,51 @@ const SIZES: { value: FindFilters["size"]; label: string }[] = [
 ];
 
 const AGES: { value: FindFilters["age"]; label: string }[] = [
-  { value: "any", label: "Qualquer data" },
-  { value: "30d", label: "Sem mexer há 1 mês" },
-  { value: "180d", label: "Há 6 meses" },
-  { value: "1y", label: "Há 1 ano" },
-  { value: "2y", label: "Há 2 anos" },
+  {
+    value: "any",
+    get label() {
+      return t("Qualquer data");
+    },
+  },
+  {
+    value: "30d",
+    get label() {
+      return t("Sem mexer há 1 mês");
+    },
+  },
+  {
+    value: "180d",
+    get label() {
+      return t("Há 6 meses");
+    },
+  },
+  {
+    value: "1y",
+    get label() {
+      return t("Há 1 ano");
+    },
+  },
+  {
+    value: "2y",
+    get label() {
+      return t("Há 2 anos");
+    },
+  },
 ];
 
 const SORTS: { value: FindFilters["sort"]; label: string }[] = [
-  { value: "size", label: "Maiores primeiro" },
-  { value: "oldest", label: "Mais antigos primeiro" },
+  {
+    value: "size",
+    get label() {
+      return t("Maiores primeiro");
+    },
+  },
+  {
+    value: "oldest",
+    get label() {
+      return t("Mais antigos primeiro");
+    },
+  },
 ];
 
 /**
@@ -83,7 +124,7 @@ export function FileFinder({ version, onChanged }: { version: number; onChanged:
     findFiles(filters)
       .then((out) => {
         if (!alive) return;
-        if (!out.ok) setError(out.reason || "A busca falhou.");
+        if (!out.ok) setError(out.reason || t("A busca falhou."));
         else {
           setError(null);
           setResult(out);
@@ -91,7 +132,7 @@ export function FileFinder({ version, onChanged }: { version: number; onChanged:
           setOwners(null);
         }
       })
-      .catch((e) => alive && setError(e instanceof Error ? e.message : "A busca falhou."))
+      .catch((e) => alive && setError(e instanceof Error ? e.message : t("A busca falhou.")))
       .finally(() => alive && setLoading(false));
     return () => {
       alive = false;
@@ -131,14 +172,18 @@ export function FileFinder({ version, onChanged }: { version: number; onChanged:
       const out = await trashItems([...selected], "files");
       if (out.removed) {
         toast.success(
-          `${plural(out.removed, "arquivo enviado", "arquivos enviados")} para a Lixeira.`,
+          t("{plural} para a Lixeira.", {
+            plural: tn(out.removed, "{n} arquivo enviado", "{n} arquivos enviados"),
+          }),
           {
-            description: `${formatBytes(out.freedBytes)} liberados. Dá para recuperar pela Lixeira.`,
+            description: t("{freedBytes} liberados. Dá para recuperar pela Lixeira.", {
+              freedBytes: formatBytes(out.freedBytes),
+            }),
           },
         );
       }
       if (out.failed.length) {
-        toast.warning(`${plural(out.failed.length, "arquivo ficou", "arquivos ficaram")}.`, {
+        toast.warning(`${tn(out.failed.length, "{n} arquivo ficou", "{n} arquivos ficaram")}.`, {
           description: out.failed[0].reason,
         });
       }
@@ -151,33 +196,33 @@ export function FileFinder({ version, onChanged }: { version: number; onChanged:
   return (
     <div className="space-y-4">
       <div className="grid gap-3 @3xl/main:grid-cols-2">
-        <FilterRow label="Tipo">
+        <FilterRow label={t("Tipo")}>
           <ChoiceChips
-            label="Tipo de arquivo"
+            label={t("Tipo de arquivo")}
             value={filters.category}
             options={CATEGORIES.map((c) => ({ value: c, label: CATEGORY_LABEL[c] }))}
             onChange={(v) => set("category", v)}
           />
         </FilterRow>
-        <FilterRow label="Tamanho">
+        <FilterRow label={t("Tamanho")}>
           <ChoiceChips
-            label="Tamanho mínimo"
+            label={t("Tamanho mínimo")}
             value={filters.size}
             options={SIZES}
             onChange={(v) => set("size", v)}
           />
         </FilterRow>
-        <FilterRow label="Última alteração">
+        <FilterRow label={t("Última alteração")}>
           <ChoiceChips
-            label="Última alteração"
+            label={t("Última alteração")}
             value={filters.age}
             options={AGES}
             onChange={(v) => set("age", v)}
           />
         </FilterRow>
-        <FilterRow label="Ordem">
+        <FilterRow label={t("Ordem")}>
           <ChoiceChips
-            label="Ordem"
+            label={t("Ordem")}
             value={filters.sort}
             options={SORTS}
             onChange={(v) => set("sort", v)}
@@ -188,20 +233,20 @@ export function FileFinder({ version, onChanged }: { version: number; onChanged:
       {error && !result ? (
         <ErrorState description={error} onRetry={() => setFilters({ ...filters })} />
       ) : !result ? (
-        <LoadingState label="Procurando arquivos…" rows={4} />
+        <LoadingState label={t("Procurando arquivos…")} rows={4} />
       ) : (
         <>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-sm" aria-live="polite">
               {loading ? (
-                <span className="text-muted-foreground">Atualizando…</span>
+                <span className="text-muted-foreground">{t("Atualizando…")}</span>
               ) : (
                 <>
-                  <strong>{plural(result.total, "arquivo", "arquivos")}</strong>{" "}
+                  <strong>{tn(result.total, "{n} arquivo", "{n} arquivos")}</strong>{" "}
                   <span className="text-muted-foreground">
                     · {formatBytes(result.totalBytes)}
                     {result.total > result.items.length &&
-                      ` · mostrando os ${result.items.length} primeiros`}
+                      t(" · mostrando os {length} primeiros", { length: result.items.length })}
                   </span>
                 </>
               )}
@@ -213,24 +258,24 @@ export function FileFinder({ version, onChanged }: { version: number; onChanged:
                 variant="ghost"
                 className="rounded-full"
                 disabled={!result.items.length || loadingOwners || !!owners}
-                title="Consulta no Windows a conta dona de cada arquivo da lista"
+                title={t("Consulta no Windows a conta dona de cada arquivo da lista")}
                 onClick={() => void loadOwners()}
               >
                 {loadingOwners ? <Loader2 className="animate-spin" /> : <UserRound />}
-                {owners ? "Donos carregados" : "Mostrar donos"}
+                {owners ? t("Donos carregados") : t("Mostrar donos")}
               </Button>
               <ExportButtons
                 disabled={!result.items.length}
                 build={() => ({
-                  title: "Arquivos encontrados",
+                  title: t("Arquivos encontrados"),
                   fileName: "WinCare-arquivos",
                   columns: [
-                    { key: "name", label: "Arquivo" },
-                    { key: "type", label: "Tipo" },
-                    { key: "size", label: "Tamanho", type: "bytes" },
-                    { key: "modified", label: "Alterado em", type: "date" },
-                    { key: "owner", label: "Dono" },
-                    { key: "path", label: "Caminho" },
+                    { key: "name", label: t("Arquivo") },
+                    { key: "type", label: t("Tipo") },
+                    { key: "size", label: t("Tamanho"), type: "bytes" },
+                    { key: "modified", label: t("Alterado em"), type: "date" },
+                    { key: "owner", label: t("Dono") },
+                    { key: "path", label: t("Caminho") },
                   ],
                   rows: result.items.map((i) => ({
                     name: i.name,
@@ -248,18 +293,18 @@ export function FileFinder({ version, onChanged }: { version: number; onChanged:
           {result.items.length === 0 ? (
             <EmptyState
               icon={SearchX}
-              title="Nada com esses filtros"
-              description="Tente um tamanho menor ou outro tipo de arquivo."
+              title={t("Nada com esses filtros")}
+              description={t("Tente um tamanho menor ou outro tipo de arquivo.")}
             />
           ) : (
-            <ListPanel label="Arquivos encontrados" className="max-h-[480px] overflow-y-auto">
+            <ListPanel label={t("Arquivos encontrados")} className="max-h-[480px] overflow-y-auto">
               {result.items.map((item) => (
                 <li key={item.id} className="flex items-center gap-3 px-4 py-2.5">
                   <Checkbox
                     checked={selected.has(item.id)}
                     disabled={!item.deletable}
                     onCheckedChange={() => toggle(item.id)}
-                    aria-label={`Selecionar ${item.name}`}
+                    aria-label={t("Selecionar {name}", { name: item.name })}
                   />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium" title={item.name}>
@@ -284,8 +329,8 @@ export function FileFinder({ version, onChanged }: { version: number; onChanged:
                     size="icon"
                     variant="ghost"
                     className="size-8 shrink-0 rounded-full"
-                    aria-label={`Mostrar ${item.name} no Explorador`}
-                    title="Mostrar no Explorador"
+                    aria-label={t("Mostrar {name} no Explorador", { name: item.name })}
+                    title={t("Mostrar no Explorador")}
                     onClick={() => void revealItem(item.id)}
                   >
                     <FolderOpen />
@@ -297,7 +342,9 @@ export function FileFinder({ version, onChanged }: { version: number; onChanged:
 
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs text-muted-foreground">
-              Arquivos do Windows e de programas aparecem na lista, mas não podem ser selecionados.
+              {t(
+                "Arquivos do Windows e de programas aparecem na lista, mas não podem ser selecionados.",
+              )}
             </p>
             <Button
               type="button"
@@ -305,7 +352,7 @@ export function FileFinder({ version, onChanged }: { version: number; onChanged:
               onClick={() => setConfirm(true)}
             >
               {trashing ? <Loader2 className="animate-spin" /> : <Trash2 />}
-              Mover {selectedItems.length || ""} para a Lixeira
+              {t("Mover")} {selectedItems.length || ""} {t("para a Lixeira")}
               {selectedItems.length > 0 && ` (${formatBytes(selectedBytes)})`}
             </Button>
           </div>
@@ -314,14 +361,19 @@ export function FileFinder({ version, onChanged }: { version: number; onChanged:
 
       <ConfirmModal
         open={confirm}
-        title="Mover para a Lixeira?"
-        confirmLabel="Mover para a Lixeira"
+        title={t("Mover para a Lixeira?")}
+        confirmLabel={t("Mover para a Lixeira")}
         onConfirm={() => void doTrash()}
         onCancel={() => setConfirm(false)}
       >
         <p className="text-sm text-muted-foreground">
-          {plural(selectedItems.length, "arquivo", "arquivos")} ({formatBytes(selectedBytes)}) vão
-          para a Lixeira do Windows. Até você esvaziar a Lixeira, dá para restaurar.
+          {t(
+            "{plural} ({selectedBytes}) vão para a Lixeira do Windows. Até você esvaziar a Lixeira, dá para restaurar.",
+            {
+              plural: tn(selectedItems.length, "{n} arquivo", "{n} arquivos"),
+              selectedBytes: formatBytes(selectedBytes),
+            },
+          )}
         </p>
       </ConfirmModal>
     </div>

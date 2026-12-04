@@ -11,6 +11,7 @@ import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useFocusTrap } from "@/lib/wincare/useFocusTrap";
+import { t } from "@/lib/i18n";
 
 const SIDEBAR_WIDTH = "16rem";
 const SIDEBAR_WIDTH_ICON = "3rem";
@@ -356,7 +357,7 @@ const SidebarTrigger = React.forwardRef<
       aria-expanded={expanded}
       aria-controls={SIDEBAR_PANEL_ID}
       aria-keyshortcuts="Control+B"
-      title="Barra lateral (Ctrl+B)"
+      title={t("Barra lateral (Ctrl+B)")}
       onClick={(event) => {
         onClick?.(event);
         toggleSidebar();
@@ -364,7 +365,7 @@ const SidebarTrigger = React.forwardRef<
       {...props}
     >
       <PanelLeft />
-      <span className="sr-only">Barra lateral</span>
+      <span className="sr-only">{t("Barra lateral")}</span>
     </Button>
   );
 });

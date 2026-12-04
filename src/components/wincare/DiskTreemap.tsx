@@ -12,13 +12,14 @@ import {
   type TreeChild,
   type TreeLevel,
 } from "@/lib/wincare/explorer";
-import { formatAge, formatDecimal, plural } from "@/lib/wincare/format";
+import { formatAge, formatDecimal } from "@/lib/wincare/format";
 import { formatBytes } from "@/lib/wincare/report";
 import { squarify } from "@/lib/wincare/treemap";
 import { ConfirmModal } from "./ConfirmModal";
 import { ExportButtons } from "./ExportButtons";
 import { ErrorState, LoadingState } from "./States";
 
+import { t, tn } from "@/lib/i18n";
 /* Cores do mapa: tons da marca (gráficos) em preenchimento suave + borda. */
 const DIR_TONES = [
   "bg-chart-1/25 border-chart-1/60 hover:bg-chart-1/40",
@@ -69,13 +70,13 @@ export function DiskTreemap({ version, onChanged }: { version: number; onChanged
       .then((out) => {
         if (!alive) return;
         if (!out.ok) {
-          setError(out.reason || "Não foi possível abrir a pasta.");
+          setError(out.reason || t("Não foi possível abrir a pasta."));
           return;
         }
         setError(null);
         setLevel(out);
       })
-      .catch((e) => alive && setError(e instanceof Error ? e.message : "Falha ao ler a pasta."))
+      .catch((e) => alive && setError(e instanceof Error ? e.message : t("Falha ao ler a pasta.")))
       .finally(() => alive && setLoading(false));
     return () => {
       alive = false;
@@ -114,13 +115,15 @@ export function DiskTreemap({ version, onChanged }: { version: number; onChanged
     setConfirmTrash(false);
     const out = await trashItems([selected.id], "files");
     if (out.removed) {
-      toast.success("Arquivo enviado para a Lixeira.", {
-        description: `${formatBytes(out.freedBytes)} liberados. Dá para recuperar pela Lixeira.`,
+      toast.success(t("Arquivo enviado para a Lixeira."), {
+        description: t("{freedBytes} liberados. Dá para recuperar pela Lixeira.", {
+          freedBytes: formatBytes(out.freedBytes),
+        }),
       });
       setSelected(null);
       onChanged();
     } else {
-      toast.error("O arquivo não foi removido.", {
+      toast.error(t("O arquivo não foi removido."), {
         description: out.failed[0]?.reason || out.reason,
       });
     }
@@ -133,7 +136,7 @@ export function DiskTreemap({ version, onChanged }: { version: number; onChanged
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <nav
-          aria-label="Caminho da pasta"
+          aria-label={t("Caminho da pasta")}
           className="flex min-w-0 flex-wrap items-center gap-1 text-sm"
         >
           {level?.breadcrumb.map((crumb, i) => {
@@ -164,7 +167,7 @@ export function DiskTreemap({ version, onChanged }: { version: number; onChanged
         {level && (
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
             <span>
-              {formatBytes(total)} · {plural(level.node.fileCount, "arquivo", "arquivos")}
+              {formatBytes(total)} · {tn(level.node.fileCount, "{n} arquivo", "{n} arquivos")}
             </span>
             <Button
               type="button"
@@ -173,7 +176,7 @@ export function DiskTreemap({ version, onChanged }: { version: number; onChanged
               className="h-7 rounded-full"
               onClick={() => void revealItem(level.node.id)}
             >
-              <FolderOpen className="size-3.5" /> Abrir pasta
+              <FolderOpen className="size-3.5" /> {t("Abrir pasta")}
             </Button>
           </div>
         )}
@@ -185,7 +188,7 @@ export function DiskTreemap({ version, onChanged }: { version: number; onChanged
         aria-hidden
       >
         {loading && !level && (
-          <LoadingState label="Montando o mapa…" variant="block" className="p-4" />
+          <LoadingState label={t("Montando o mapa…")} variant="block" className="p-4" />
         )}
         {rects.map((r) => {
           const child = byId.get(r.id);
@@ -253,15 +256,17 @@ export function DiskTreemap({ version, onChanged }: { version: number; onChanged
             <p className="text-xs text-muted-foreground">
               {formatBytes(selected.sizeBytes)}
               {selected.category && ` · ${CATEGORY_LABEL[selected.category]}`}
-              {selected.modifiedAt ? ` · alterado ${formatAge(selected.modifiedAt)}` : ""}
+              {selected.modifiedAt
+                ? t(" · alterado {modifiedAt}", { modifiedAt: formatAge(selected.modifiedAt) })
+                : ""}
             </p>
           </div>
           <div className="flex gap-2">
             <Button size="sm" variant="outline" onClick={() => void revealItem(selected.id)}>
-              <FolderOpen /> Mostrar no Explorador
+              <FolderOpen /> {t("Mostrar no Explorador")}
             </Button>
             <Button size="sm" variant="outline" onClick={() => setConfirmTrash(true)}>
-              <Trash2 /> Mover para a Lixeira
+              <Trash2 /> {t("Mover para a Lixeira")}
             </Button>
           </div>
         </div>
@@ -270,20 +275,23 @@ export function DiskTreemap({ version, onChanged }: { version: number; onChanged
       {level && (
         <div className="space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-sm font-semibold">O que ocupa {level.node.name}</h3>
+            <h3 className="text-sm font-semibold">
+              {t("O que ocupa {name}", { name: level.node.name })}
+            </h3>
             <ExportButtons
               build={() => ({
-                title: `Uso de espaço — ${level.node.path}`,
+                title: t("Uso de espaço — {path}", { path: level.node.path }),
                 fileName: "WinCare-mapa-do-disco",
                 columns: [
-                  { key: "name", label: "Item" },
-                  { key: "kind", label: "Tipo" },
-                  { key: "size", label: "Tamanho", type: "bytes" },
-                  { key: "share", label: "% da pasta", type: "number" },
+                  { key: "name", label: t("Item") },
+                  { key: "kind", label: t("Tipo") },
+                  { key: "size", label: t("Tamanho"), type: "bytes" },
+                  { key: "share", label: t("% da pasta"), type: "number" },
                 ],
                 rows: level.children.map((c) => ({
                   name: c.name,
-                  kind: c.kind === "dir" ? "Pasta" : c.kind === "file" ? "Arquivo" : "Outros",
+                  kind:
+                    c.kind === "dir" ? t("Pasta") : c.kind === "file" ? t("Arquivo") : t("Outros"),
                   size: c.sizeBytes,
                   share: Math.round(pct(c.sizeBytes, total) * 10) / 10,
                 })),
@@ -291,7 +299,7 @@ export function DiskTreemap({ version, onChanged }: { version: number; onChanged
             />
           </div>
           <ul
-            aria-label={`Itens de ${level.node.name}`}
+            aria-label={t("Itens de {name}", { name: level.node.name })}
             className="grid gap-1.5 @3xl/main:grid-cols-2"
           >
             {level.children.slice(0, 16).map((child) => (
@@ -331,15 +339,17 @@ export function DiskTreemap({ version, onChanged }: { version: number; onChanged
 
       <ConfirmModal
         open={confirmTrash}
-        title="Mover para a Lixeira?"
-        confirmLabel="Mover para a Lixeira"
+        title={t("Mover para a Lixeira?")}
+        confirmLabel={t("Mover para a Lixeira")}
         onConfirm={() => void doTrash()}
         onCancel={() => setConfirmTrash(false)}
       >
         <p className="text-sm text-muted-foreground">
-          <strong className="text-foreground">{selected?.name}</strong> (
-          {formatBytes(selected?.sizeBytes ?? 0)}) vai para a Lixeira do Windows. Se precisar, dá
-          para restaurar de lá. Arquivos do Windows e de programas nunca são removidos.
+          <strong className="text-foreground">{selected?.name}</strong>{" "}
+          {t(
+            "( {sizeBytes}) vai para a Lixeira do Windows. Se precisar, dá para restaurar de lá. Arquivos do Windows e de programas nunca são removidos.",
+            { sizeBytes: formatBytes(selected?.sizeBytes ?? 0) },
+          )}
         </p>
       </ConfirmModal>
     </div>

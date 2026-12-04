@@ -3,6 +3,7 @@ import { useId, useState } from "react";
 import { cn } from "@/lib/utils";
 import { monthLabel } from "@/lib/wincare/battery";
 
+import { t } from "@/lib/i18n";
 /** Rótulos em inteiros (como a saúde no card); a linha usa o valor exato. */
 const pct = (value: number) => `${Math.round(value)}%`;
 
@@ -33,14 +34,19 @@ export function BatteryCapacityChart({ points }: { points: Point[] }) {
   const first = points[0];
   const last = points[points.length - 1];
   const active = hover !== null ? points[hover] : null;
-  const summary = `Saúde da bateria de ${monthLabel(first.date)} a ${monthLabel(last.date)}: de ${pct(first.healthPct)} para ${pct(last.healthPct)}.`;
+  const summary = t("Saúde da bateria de {monthLabel} a {monthLabel2}: de {pct} para {pct2}.", {
+    monthLabel: monthLabel(first.date),
+    monthLabel2: monthLabel(last.date),
+    pct: pct(first.healthPct),
+    pct2: pct(last.healthPct),
+  });
 
   return (
     <figure className="space-y-2">
       <figcaption className="flex flex-wrap items-baseline justify-between gap-2">
-        <span className="text-sm font-medium">Capacidade ao longo do tempo</span>
+        <span className="text-sm font-medium">{t("Capacidade ao longo do tempo")}</span>
         <span className="text-xs text-muted-foreground">
-          % da carga original · tracejado = 100% (nova)
+          {t("% da carga original · tracejado = 100% (nova)")}
         </span>
       </figcaption>
       <div className="flex gap-2">
@@ -157,17 +163,17 @@ export function BatteryCapacityChart({ points }: { points: Point[] }) {
 
       <details className="text-xs text-muted-foreground">
         <summary className="cursor-pointer select-none rounded hover:text-foreground">
-          Ver em tabela
+          {t("Ver em tabela")}
         </summary>
         <table id={tableId} className="mt-2 w-full max-w-xs text-left tabular-nums">
-          <caption className="sr-only">Saúde da bateria por mês</caption>
+          <caption className="sr-only">{t("Saúde da bateria por mês")}</caption>
           <thead>
             <tr>
               <th scope="col" className="py-1 font-medium">
-                Mês
+                {t("Mês")}
               </th>
               <th scope="col" className="py-1 text-right font-medium">
-                Saúde
+                {t("Saúde")}
               </th>
             </tr>
           </thead>

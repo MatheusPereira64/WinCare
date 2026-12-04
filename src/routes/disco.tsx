@@ -14,19 +14,21 @@ import { StorageExplorer } from "@/components/wincare/StorageExplorer";
 import { ToolSection } from "@/components/wincare/ToolSection";
 import { useDiskList } from "@/lib/wincare/useSystem";
 
+import { t } from "@/lib/i18n";
 export const Route = createFileRoute("/disco")({
   head: () => ({
     meta: [
-      { title: "Integridade e saúde dos discos | WinCare" },
+      { title: t("Integridade e saúde dos discos | WinCare") },
       {
         name: "description",
-        content:
+        content: t(
           "Status SMART, mapa do disco, busca de arquivos grandes, duplicados e comparação ao longo do tempo.",
+        ),
       },
-      { property: "og:title", content: "Integridade e saúde dos discos | WinCare" },
+      { property: "og:title", content: t("Integridade e saúde dos discos | WinCare") },
       {
         property: "og:description",
-        content: "Acompanhe SMART, espaço livre e limpe pastas que ocupam disco.",
+        content: t("Acompanhe SMART, espaço livre e limpe pastas que ocupam disco."),
       },
     ],
   }),
@@ -41,8 +43,10 @@ function DiskPage() {
       <section className="space-y-4">
         <PageHeader
           icon={HardDrive}
-          title="Disco"
-          subtitle="Integridade das unidades instaladas, espaço disponível e pastas que mais ocupam."
+          title={t("Disco")}
+          subtitle={t(
+            "Integridade das unidades instaladas, espaço disponível e pastas que mais ocupam.",
+          )}
         />
 
         <DiskDashboard />
@@ -50,12 +54,14 @@ function DiskPage() {
         <DiskHealthPanel />
 
         {loading ? (
-          <LoadingState label="Lendo as unidades de disco…" variant="block" />
+          <LoadingState label={t("Lendo as unidades de disco…")} variant="block" />
         ) : disks.length === 0 ? (
           <EmptyState
             icon={HardDrive}
-            title="Nenhuma unidade informada"
-            description="O Windows não respondeu com as unidades de disco. Tente abrir esta página de novo em instantes."
+            title={t("Nenhuma unidade informada")}
+            description={t(
+              "O Windows não respondeu com as unidades de disco. Tente abrir esta página de novo em instantes.",
+            )}
           />
         ) : (
           <div className="grid gap-4 @4xl/main:grid-cols-2">
@@ -73,31 +79,42 @@ function DiskPage() {
                         >
                           {disk.letter} — {disk.model}
                         </p>
-                        <p className="text-xs text-muted-foreground">{disk.type}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {disk.type ?? t("Tipo não informado")}
+                        </p>
                       </div>
                     </div>
                     <StatusBadge
-                      tone={disk.smart === "OK" ? "success" : "danger"}
+                      tone={!disk.smart ? "neutral" : disk.smart === "OK" ? "success" : "danger"}
                       className="shrink-0"
-                      title="Autodiagnóstico do disco (SMART)"
+                      title={t("Autodiagnóstico do disco (SMART)")}
                     >
-                      SMART {disk.smart}
+                      {disk.smart ? `SMART ${disk.smart}` : t("SMART sem informação")}
                     </StatusBadge>
                   </div>
 
                   <Progress
                     value={used}
                     className="h-2"
-                    aria-label={`Uso da unidade ${disk.letter}`}
-                    aria-valuetext={`${used}% usado, ${disk.freeGb} GB livres de ${disk.totalGb} GB`}
+                    aria-label={t("Uso da unidade {letter}", { letter: disk.letter })}
+                    aria-valuetext={t("{used}% usado, {freeGb} GB livres de {totalGb} GB", {
+                      used,
+                      freeGb: disk.freeGb,
+                      totalGb: disk.totalGb,
+                    })}
                   />
                   <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
                     <span>
-                      {disk.freeGb} GB livres de {disk.totalGb} GB ({used}% usado)
+                      {t("{freeGb} GB livres de {totalGb} GB ({used}% usado)", {
+                        freeGb: disk.freeGb,
+                        totalGb: disk.totalGb,
+                        used,
+                      })}
                     </span>
                     {typeof disk.temperature === "number" && (
                       <span className="flex items-center gap-1">
-                        <Thermometer aria-hidden className="size-4" /> {disk.temperature} °C
+                        <Thermometer aria-hidden className="size-4" />{" "}
+                        {t("{temperature} °C", { temperature: disk.temperature })}
                       </span>
                     )}
                   </div>
@@ -114,8 +131,8 @@ function DiskPage() {
 
       <ToolSection
         embedded
-        title="Diagnóstico de armazenamento"
-        subtitle="Consultas SMART e de espaço executadas diretamente no Windows."
+        title={t("Diagnóstico de armazenamento")}
+        subtitle={t("Consultas SMART e de espaço executadas diretamente no Windows.")}
         categories={["disk"]}
       />
     </div>

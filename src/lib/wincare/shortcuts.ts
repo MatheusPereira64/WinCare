@@ -1,5 +1,6 @@
 import { SHORTCUT_PAGES } from "./navigation";
 
+import { t } from "@/lib/i18n";
 export interface Shortcut {
   keys: string[][];
   action: string;
@@ -9,45 +10,45 @@ export interface Shortcut {
 export function shortcutSections(): { title: string; items: Shortcut[] }[] {
   return [
     {
-      title: "Páginas",
+      title: t("Páginas"),
       items: SHORTCUT_PAGES.map((page) => ({
         keys: [["Alt", page.shortcut!]],
         action: page.title,
       })),
     },
     {
-      title: "Geral",
+      title: t("Geral"),
       items: [
-        { keys: [["?"], ["F1"]], action: "Mostrar os atalhos de teclado" },
+        { keys: [["?"], ["F1"]], action: t("Mostrar os atalhos de teclado") },
         {
           keys: [["Ctrl", "K"]],
-          action: "Pesquisar ferramenta (Reparo, Limpeza, Disco, Sistema, Redes)",
+          action: t("Pesquisar ferramenta (Reparo, Limpeza, Disco, Sistema, Redes)"),
         },
-        { keys: [["Ctrl", "B"]], action: "Mostrar ou recolher a barra lateral" },
-        { keys: [["Alt", "T"]], action: "Ir para as notificações" },
-        { keys: [["Esc"]], action: "Fechar diálogo ou barra lateral aberta por cima" },
+        { keys: [["Ctrl", "B"]], action: t("Mostrar ou recolher a barra lateral") },
+        { keys: [["Alt", "T"]], action: t("Ir para as notificações") },
+        { keys: [["Esc"]], action: t("Fechar diálogo ou barra lateral aberta por cima") },
       ],
     },
     {
-      title: "Navegar com o teclado",
+      title: t("Navegar com o teclado"),
       items: [
-        { keys: [["Tab"], ["Shift", "Tab"]], action: "Próximo / controle anterior" },
+        { keys: [["Tab"], ["Shift", "Tab"]], action: t("Próximo / controle anterior") },
         {
           keys: [
             ["←", "→"],
             ["Home", "End"],
           ],
-          action: "Trocar a opção em grupos de escolha e abas",
+          action: t("Trocar a opção em grupos de escolha e abas"),
         },
-        { keys: [["Enter"], ["Espaço"]], action: "Ativar botão, link ou interruptor" },
+        { keys: [[t("Enter")], [t("Espaço")]], action: t("Ativar botão, link ou interruptor") },
       ],
     },
     {
-      title: "Zoom",
+      title: t("Zoom"),
       items: [
-        { keys: [["Ctrl", "+"]], action: "Aumentar o zoom" },
-        { keys: [["Ctrl", "−"]], action: "Diminuir o zoom" },
-        { keys: [["Ctrl", "0"]], action: "Zoom padrão (100%)" },
+        { keys: [["Ctrl", "+"]], action: t("Aumentar o zoom") },
+        { keys: [["Ctrl", "−"]], action: t("Diminuir o zoom") },
+        { keys: [["Ctrl", "0"]], action: t("Zoom padrão (100%)") },
       ],
     },
   ];

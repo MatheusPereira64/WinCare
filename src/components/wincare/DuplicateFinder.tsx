@@ -13,7 +13,7 @@ import {
   type DuplicateGroup,
   type DuplicatesState,
 } from "@/lib/wincare/explorer";
-import { formatAge, plural } from "@/lib/wincare/format";
+import { formatAge } from "@/lib/wincare/format";
 import { formatBytes } from "@/lib/wincare/report";
 import { useJobPolling } from "@/lib/wincare/useJobPolling";
 import { ChoiceChips } from "./ChoiceChips";
@@ -22,6 +22,7 @@ import { ExportButtons } from "./ExportButtons";
 import { EmptyState, ErrorState } from "./States";
 import { StatusBadge } from "./StatusBadge";
 
+import { t, tn } from "@/lib/i18n";
 type Keep = "newest" | "oldest";
 type MinSize = "1mb" | "10mb" | "100mb";
 
@@ -70,7 +71,7 @@ export function DuplicateFinder({
   const start = async () => {
     const out = await duplicatesStart(minSize);
     if (out.ok === false) {
-      toast.error("Não foi possível procurar duplicados.", { description: out.reason });
+      toast.error(t("Não foi possível procurar duplicados."), { description: out.reason });
       return;
     }
     setState(out);
@@ -92,7 +93,7 @@ export function DuplicateFinder({
         // Nunca deixa marcar todas as cópias de um grupo.
         const others = group.files.filter((f) => f.id !== id);
         if (others.every((f) => next.has(f.id))) {
-          toast.info("Pelo menos uma cópia de cada arquivo fica no PC.");
+          toast.info(t("Pelo menos uma cópia de cada arquivo fica no PC."));
           return prev;
         }
         next.add(id);
@@ -107,9 +108,11 @@ export function DuplicateFinder({
       const out = await trashItems([...selected], "duplicates");
       if (out.removed) {
         toast.success(
-          `${plural(out.removed, "cópia enviada", "cópias enviadas")} para a Lixeira.`,
+          t("{plural} para a Lixeira.", {
+            plural: tn(out.removed, "{n} cópia enviada", "{n} cópias enviadas"),
+          }),
           {
-            description: `${formatBytes(out.freedBytes)} liberados.`,
+            description: t("{size} liberados.", { size: formatBytes(out.freedBytes) }),
           },
         );
       }
@@ -128,9 +131,11 @@ export function DuplicateFinder({
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="space-y-1.5">
-          <p className="text-xs font-medium text-muted-foreground">Comparar arquivos a partir de</p>
+          <p className="text-xs font-medium text-muted-foreground">
+            {t("Comparar arquivos a partir de")}
+          </p>
           <ChoiceChips
-            label="Tamanho mínimo"
+            label={t("Tamanho mínimo")}
             value={minSize}
             disabled={running}
             options={[
@@ -143,7 +148,7 @@ export function DuplicateFinder({
         </div>
         <Button type="button" onClick={() => void start()} disabled={running}>
           {running ? <Loader2 className="animate-spin" /> : <Play />}
-          {state?.state === "done" ? "Procurar de novo" : "Procurar duplicados"}
+          {state?.state === "done" ? t("Procurar de novo") : t("Procurar duplicados")}
         </Button>
       </div>
 
@@ -152,11 +157,13 @@ export function DuplicateFinder({
           <Progress
             value={progress.total ? (progress.done / progress.total) * 100 : 0}
             className="h-2"
-            aria-label="Progresso da comparação"
+            aria-label={t("Progresso da comparação")}
           />
           <p className="text-xs text-muted-foreground">
-            Comparando o conteúdo de {plural(progress.total, "arquivo", "arquivos")} do mesmo
-            tamanho… {progress.bytes ? `${formatBytes(progress.bytes)} lidos.` : ""}
+            {t("Comparando o conteúdo de {plural} do mesmo tamanho…", {
+              plural: tn(progress.total, "{n} arquivo", "{n} arquivos"),
+            })}{" "}
+            {progress.bytes ? t("{size} lidos.", { size: formatBytes(progress.bytes) }) : ""}
           </p>
         </div>
       )}
@@ -168,16 +175,18 @@ export function DuplicateFinder({
       {state?.state === "idle" && (
         <EmptyState
           icon={Copy}
-          title="Procure cópias do mesmo arquivo"
-          description="O WinCare compara o conteúdo, não o nome: acha cópias mesmo renomeadas. Nada é apagado sem você confirmar."
+          title={t("Procure cópias do mesmo arquivo")}
+          description={t(
+            "O WinCare compara o conteúdo, não o nome: acha cópias mesmo renomeadas. Nada é apagado sem você confirmar.",
+          )}
         />
       )}
 
       {state?.state === "done" && groups.length === 0 && (
         <EmptyState
           icon={Copy}
-          title="Nenhum duplicado encontrado"
-          description="Não há arquivos com conteúdo idêntico acima desse tamanho."
+          title={t("Nenhum duplicado encontrado")}
+          description={t("Não há arquivos com conteúdo idêntico acima desse tamanho.")}
         />
       )}
 
@@ -185,26 +194,28 @@ export function DuplicateFinder({
         <>
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/60 bg-card/50 px-4 py-3">
             <p className="text-sm">
-              <strong>{plural(groups.length, "grupo", "grupos")}</strong> de cópias ·{" "}
+              <strong>{tn(groups.length, "{n} grupo", "{n} grupos")}</strong> {t("de cópias ·")}{" "}
               <span className="text-muted-foreground">
-                {formatBytes(state.wastedBytes ?? 0)} ocupados por cópias extras
+                {t("{wastedBytes} ocupados por cópias extras", {
+                  wastedBytes: formatBytes(state.wastedBytes ?? 0),
+                })}
               </span>
             </p>
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs text-muted-foreground">Manter</span>
+              <span className="text-xs text-muted-foreground">{t("Manter")}</span>
               <ChoiceChips
-                label="Qual cópia manter"
+                label={t("Qual cópia manter")}
                 value={keep}
                 options={[
-                  { value: "newest", label: "A mais nova" },
-                  { value: "oldest", label: "A mais antiga" },
+                  { value: "newest", label: t("A mais nova") },
+                  { value: "oldest", label: t("A mais antiga") },
                 ]}
                 onChange={setKeep}
               />
             </div>
           </div>
 
-          <ul aria-label="Grupos de arquivos duplicados" className="space-y-3">
+          <ul aria-label={t("Grupos de arquivos duplicados")} className="space-y-3">
             {groups.map((group) => (
               <li
                 key={group.id}
@@ -215,8 +226,10 @@ export function DuplicateFinder({
                     {group.files[0]?.name}
                   </p>
                   <span className="text-xs text-muted-foreground">
-                    {plural(group.files.length, "cópia", "cópias")} de{" "}
-                    {formatBytes(group.sizeBytes)}
+                    {t("{copies} de {size}", {
+                      copies: tn(group.files.length, "{n} cópia", "{n} cópias"),
+                      size: formatBytes(group.sizeBytes),
+                    })}
                   </span>
                 </div>
                 <ul className="divide-y divide-border/50">
@@ -227,28 +240,28 @@ export function DuplicateFinder({
                         <Checkbox
                           checked={marked}
                           onCheckedChange={() => toggle(group, file.id)}
-                          aria-label={`Remover a cópia em ${file.path}`}
+                          aria-label={t("Remover a cópia em {path}", { path: file.path })}
                         />
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-xs" title={file.path}>
                             {file.path}
                           </p>
                           <p className="text-[11px] text-muted-foreground">
-                            alterado {formatAge(file.modifiedAt)}
+                            {t("alterado {age}", { age: formatAge(file.modifiedAt) })}
                           </p>
                         </div>
                         {marked ? (
-                          <StatusBadge tone="warning">Remover</StatusBadge>
+                          <StatusBadge tone="warning">{t("Remover")}</StatusBadge>
                         ) : (
-                          <StatusBadge tone="success">Fica</StatusBadge>
+                          <StatusBadge tone="success">{t("Fica")}</StatusBadge>
                         )}
                         <Button
                           type="button"
                           size="icon"
                           variant="ghost"
                           className="size-8 rounded-full"
-                          aria-label="Mostrar no Explorador"
-                          title="Mostrar no Explorador"
+                          aria-label={t("Mostrar no Explorador")}
+                          title={t("Mostrar no Explorador")}
                           onClick={() => void revealItem(file.id)}
                         >
                           <FolderOpen />
@@ -264,14 +277,14 @@ export function DuplicateFinder({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <ExportButtons
               build={() => ({
-                title: "Arquivos duplicados",
+                title: t("Arquivos duplicados"),
                 fileName: "WinCare-duplicados",
                 columns: [
-                  { key: "group", label: "Grupo", type: "number" },
-                  { key: "path", label: "Caminho" },
-                  { key: "size", label: "Tamanho", type: "bytes" },
-                  { key: "modified", label: "Alterado em", type: "date" },
-                  { key: "action", label: "Ação" },
+                  { key: "group", label: t("Grupo"), type: "number" },
+                  { key: "path", label: t("Caminho") },
+                  { key: "size", label: t("Tamanho"), type: "bytes" },
+                  { key: "modified", label: t("Alterado em"), type: "date" },
+                  { key: "action", label: t("Ação") },
                 ],
                 rows: groups.flatMap((g, gi) =>
                   g.files.map((f) => ({
@@ -279,7 +292,7 @@ export function DuplicateFinder({
                     path: f.path,
                     size: g.sizeBytes,
                     modified: f.modifiedAt,
-                    action: selected.has(f.id) ? "Remover" : "Manter",
+                    action: selected.has(f.id) ? t("Remover") : t("Manter"),
                   })),
                 ),
               })}
@@ -290,8 +303,11 @@ export function DuplicateFinder({
               onClick={() => setConfirm(true)}
             >
               {trashing ? <Loader2 className="animate-spin" /> : <Trash2 />}
-              Mover {selected.size} {selected.size === 1 ? "cópia" : "cópias"} para a Lixeira (
-              {formatBytes(selectedBytes)})
+              {t("Mover {size}", { size: selected.size })}{" "}
+              {selected.size === 1 ? t("cópia") : t("cópias")}{" "}
+              {t("para a Lixeira ( {selectedBytes})", {
+                selectedBytes: formatBytes(selectedBytes),
+              })}
             </Button>
           </div>
         </>
@@ -299,14 +315,17 @@ export function DuplicateFinder({
 
       <ConfirmModal
         open={confirm}
-        title="Remover as cópias marcadas?"
-        confirmLabel="Mover para a Lixeira"
+        title={t("Remover as cópias marcadas?")}
+        confirmLabel={t("Mover para a Lixeira")}
         onConfirm={() => void doTrash()}
         onCancel={() => setConfirm(false)}
       >
         <p className="text-sm text-muted-foreground">
-          {plural(selected.size, "cópia vai", "cópias vão")} para a Lixeira (
-          {formatBytes(selectedBytes)}). Em cada grupo pelo menos um arquivo continua no PC.
+          {tn(selected.size, "{n} cópia vai", "{n} cópias vão")}{" "}
+          {t(
+            "para a Lixeira ( {selectedBytes}). Em cada grupo pelo menos um arquivo continua no PC.",
+            { selectedBytes: formatBytes(selectedBytes) },
+          )}
         </p>
       </ConfirmModal>
     </div>

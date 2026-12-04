@@ -2,9 +2,11 @@
  * Números na interface seguem o pt-BR: vírgula decimal ("15,4 GB"), ponto de
  * milhar ("6.214 arquivos"). Use estas funções em vez de `toFixed`.
  */
+import { intlLocale, t, tn } from "@/lib/i18n";
+
 export function formatDecimal(value: number, digits = 1) {
   if (!Number.isFinite(value)) return "—";
-  return value.toLocaleString("pt-BR", {
+  return value.toLocaleString(intlLocale(), {
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
   });
@@ -13,24 +15,19 @@ export function formatDecimal(value: number, digits = 1) {
 /** Gigabytes com uma casa ("15,4"), sem a unidade. */
 export const formatGb = (value: number) => formatDecimal(value, 1);
 
-/** "1 programa" / "3 programas" — sem "programa(s)" na interface. */
-export function plural(count: number, one: string, many: string) {
-  return `${count.toLocaleString("pt-BR")} ${count === 1 ? one : many}`;
-}
-
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** "hoje", "há 3 dias", "há 5 meses", "há 2 anos" — para datas de arquivos e de uso. */
 export function formatAge(timestamp: number, now = Date.now()) {
   if (!Number.isFinite(timestamp) || timestamp <= 0) return "—";
   const days = Math.floor((now - timestamp) / DAY_MS);
-  if (days <= 0) return "hoje";
-  if (days === 1) return "ontem";
-  if (days < 30) return `há ${days} dias`;
+  if (days <= 0) return t("hoje");
+  if (days === 1) return t("ontem");
+  if (days < 30) return t("há {days} dias", { days });
   const months = Math.floor(days / 30.44);
-  if (months < 12) return `há ${plural(months, "mês", "meses")}`;
+  if (months < 12) return t("há {period}", { period: tn(months, "{n} mês", "{n} meses") });
   const years = Math.floor(days / 365.25);
-  return `há ${plural(years, "ano", "anos")}`;
+  return t("há {period}", { period: tn(years, "{n} ano", "{n} anos") });
 }
 
 /** Velocidade de rede: "850 KB/s", "12,4 MB/s". */

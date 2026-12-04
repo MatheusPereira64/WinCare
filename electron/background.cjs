@@ -8,19 +8,23 @@
  * Leve de propósito: roda no processo principal (sem janela), um timer por
  * minuto decide o que está na hora de verificar; disco a cada 5 min (statfs,
  * sem processo externo), temperatura a cada 3 min (aproveita a leitura do
- * Dashboard quando a janela está aberta), Defender a cada 30 min e Windows
- * Update a cada 6 h (PowerShell).
+ * Dashboard quando a janela está aberta), Defender e saúde dos discos a cada
+ * 30 min e Windows Update a cada 6 h (PowerShell). A saúde dos discos usa só o
+ * status que o Windows dá a cada disco (Get-PhysicalDisk): sem administrador.
  */
 const { execFile } = require("child_process");
 const fs = require("fs");
+const os = require("os");
 const path = require("path");
 const { app, ipcMain, Menu, nativeImage, Notification, Tray } = require("electron");
 
 const logger = require("./logger.cjs");
+const { intlLocale, onLocaleChange, t, tn } = require("./i18n.cjs");
 const alerts = require("./alerts.cjs");
-const { psFileJson } = require("./powershell.cjs");
-const { collectCpuTempC, collectGpuMetrics } = require("./system-metrics.cjs");
-const { listProcesses } = require("./system-tools.cjs");
+const { psFileJson, psQuote } = require("./powershell.cjs");
+const { collectNvidiaGpu, parseGpuJson } = require("./system-metrics.cjs");
+const { computeCpuPct } = require("./system-tools.cjs");
+const { readBasicHealth } = require("./disk-health.cjs");
 const history = require("./maintenance-history.cjs");
 const { describeDigest, isDigestDue, weeklyDigest } = require("./weekly-report.cjs");
 const { resolveSelfLaunch } = require("./scheduler.cjs");
@@ -52,6 +56,7 @@ const DEFAULT_SETTINGS = {
   monitor: {
     enabled: true,
     types: {
+      diskHealth: true,
       disk: true,
       temperature: true,
       defender: true,
@@ -229,14 +234,94 @@ function readSystemDrive() {
   };
 }
 
+/*
+ * Sensores a cada 3 min (temperatura e Windows Update pesando) num PowerShell
+ * só. Medido com a janela fechada: antes eram 3 processos por leitura
+ * (PowerShell da temperatura, nvidia-smi e o PowerShell do collect-gpu.ps1,
+ * que compila C# com Add-Type toda vez) + 1 PowerShell listando todos os
+ * processos para achar o TiWorker — 88 processos por hora. Agora: 1
+ * PowerShell por leitura (+ nvidia-smi só em PC com NVIDIA), e a fonte da
+ * temperatura da GPU é descoberta uma vez (de novo a cada 6 h): PC sem
+ * sensor de GPU não roda o collect-gpu.ps1 de 3 em 3 minutos.
+ */
+const GPU_SCRIPT = path.join(__dirname, "collect-gpu.ps1");
+const GPU_REDETECT_MS = 6 * 60 * 60_000;
+const WU_NAMES = ["TiWorker", "TrustedInstaller", "MoUsoCoreWorker"];
+
+const sensorsScript = (withGpuScript) => `
+$ErrorActionPreference = 'SilentlyContinue'
+$wu = @(Get-Process -Name ${WU_NAMES.join(",")} | ForEach-Object { @{ p = $_.Id; n = $_.ProcessName; c = [double]$_.CPU } })
+$temp = $null
+$row = Get-CimInstance Win32_PerfFormattedData_Counters_ThermalZoneInformation | Select-Object -First 1
+if ($row) {
+  $raw = if ($row.HighPrecisionTemperature -gt 0) { $row.HighPrecisionTemperature / 10.0 } else { [double]$row.Temperature }
+  $c = [math]::Round($raw - 273.15)
+  if ($c -ge 1 -and $c -le 120) { $temp = $c }
+}
+$gpu = $null
+${withGpuScript ? `$gpu = (& ${psQuote(GPU_SCRIPT)}) | Out-String` : ""}
+@{ wu = $wu; cpuTemp = $temp; gpu = $gpu } | ConvertTo-Json -Compress -Depth 4
+`;
+
+/** De onde vem a temperatura da GPU: "nvidia", "script" (AMD/Windows), "none" ou null (descobrir). */
+let gpuSource = null;
+let gpuSourceAt = 0;
+let sensorsCache = null;
+/** Base do % de CPU do Windows Update (pid → tempo de CPU da leitura anterior). */
+let wuSample = new Map();
+
+/**
+ * Uma leitura de sensores por rodada (as duas verificações de 3 min caem na
+ * mesma rodada). `withGpu`: só a temperatura precisa da GPU.
+ */
+function readSensors({ withGpu }) {
+  const fresh = sensorsCache && Date.now() - sensorsCache.at < 60_000;
+  if (fresh && (sensorsCache.withGpu || !withGpu)) return sensorsCache.promise;
+  const promise = (async () => {
+    if (gpuSource && Date.now() - gpuSourceAt > GPU_REDETECT_MS) gpuSource = null;
+    let gpuTemp = null;
+    let tryScript = withGpu && (gpuSource === "script" || gpuSource === null);
+    if (withGpu && (gpuSource === "nvidia" || gpuSource === null)) {
+      const nvidia = await collectNvidiaGpu().catch(() => null);
+      if (typeof nvidia?.temperature === "number") {
+        gpuTemp = nvidia.temperature;
+        tryScript = false;
+        if (!gpuSource) [gpuSource, gpuSourceAt] = ["nvidia", Date.now()];
+      }
+    }
+    const out = await psFileJson(sensorsScript(tryScript), 45000);
+    if (tryScript) {
+      const gpu = parseGpuJson(typeof out?.gpu === "string" ? out.gpu : null);
+      if (typeof gpu?.temperature === "number") gpuTemp = gpu.temperature;
+      if (!gpuSource) [gpuSource, gpuSourceAt] = [gpuTemp !== null ? "script" : "none", Date.now()];
+    } else if (withGpu && !gpuSource) {
+      [gpuSource, gpuSourceAt] = ["none", Date.now()];
+    }
+    const rows = (Array.isArray(out?.wu) ? out.wu : out?.wu ? [out.wu] : []).filter(Boolean);
+    const { list, sample } = computeCpuPct(rows, wuSample, Date.now(), os.cpus().length);
+    wuSample = sample;
+    return {
+      cpuTemp: typeof out?.cpuTemp === "number" ? out.cpuTemp : null,
+      gpuTemp,
+      wu: list,
+    };
+  })();
+  sensorsCache = { at: Date.now(), withGpu, promise };
+  promise.catch(() => {
+    if (sensorsCache?.promise === promise) sensorsCache = null;
+  });
+  return promise;
+}
+
 async function readTemperature() {
   // Janela aberta: o Dashboard já lê a cada poucos segundos; não roda outro processo.
   const recent = deps.getRecentSystemInfo?.();
   if (recent && Date.now() - recent.at < RECENT_INFO_MS) {
     return { cpu: recent.info.cpuTemperature ?? null, gpu: recent.info.gpuTemperature ?? null };
   }
-  const [cpu, gpu] = await Promise.all([collectCpuTempC(), collectGpuMetrics()]);
-  return { cpu: cpu ?? null, gpu: gpu?.temperature ?? null };
+  if (process.platform !== "win32") return null;
+  const sensors = await readSensors({ withGpu: true });
+  return { cpu: sensors.cpuTemp, gpu: sensors.gpuTemp };
 }
 
 const DEFENDER_SCRIPT = `
@@ -328,13 +413,10 @@ async function readPrograms() {
   return programs.length ? { programs } : null;
 }
 
-const WINDOWS_UPDATE_PROCESSES = new Set(["tiworker", "trustedinstaller", "mousocoreworker"]);
-
 /** CPU do Windows Update desde a leitura anterior (a 1ª leitura só prepara a base). */
 async function readWindowsUpdateBusy() {
   if (process.platform !== "win32") return null;
-  const list = await listProcesses({ limit: 80 });
-  const wu = list.filter((p) => WINDOWS_UPDATE_PROCESSES.has(String(p.name).toLowerCase()));
+  const { wu } = await readSensors({ withGpu: false });
   if (!wu.length) return { cpuPct: 0, name: null };
   if (wu.every((p) => p.cpuPct === null)) return null;
   const top = [...wu].sort((a, b) => (b.cpuPct ?? 0) - (a.cpuPct ?? 0))[0];
@@ -342,6 +424,7 @@ async function readWindowsUpdateBusy() {
 }
 
 const READERS = {
+  diskHealth: readBasicHealth,
   windowsUpdateBusy: readWindowsUpdateBusy,
   disk: async () => readSystemDrive(),
   diskGrowth: async () => readDriveUsage(),
@@ -353,6 +436,8 @@ const READERS = {
 
 function evaluate(type, reading, prev, now) {
   switch (type) {
+    case "diskHealth":
+      return alerts.evaluateDiskHealth(reading, prev);
     case "disk":
       return alerts.evaluateDisk(reading, !!prev.active);
     case "temperature":
@@ -374,37 +459,64 @@ function evaluate(type, reading, prev, now) {
 
 /** Texto curto do que foi lido (tela de Configurações: "o que está sendo vigiado"). */
 function summarize(type, reading, result) {
-  if (!reading) return "Não foi possível ler agora";
+  if (!reading) return t("Não foi possível ler agora");
   const gb = (b) =>
-    `${(Math.round((b / 1024 ** 3) * 10) / 10).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} GB`;
+    `${(Math.round((b / 1024 ** 3) * 10) / 10).toLocaleString(intlLocale(), { maximumFractionDigits: 1 })} GB`;
   switch (type) {
+    case "diskHealth": {
+      if (result?.active && result.streak > 0) {
+        return t("Sem problema na última leitura; o aviso some depois de mais algumas");
+      }
+      if (result?.active) return alerts.describeAlert(type, result.detail).short;
+      const n = reading.disks.length;
+      const unknown = reading.disks.filter((d) => d.level === "unknown").length;
+      return t("{n} {v} no Windows{v2}", {
+        n,
+        v: n === 1 ? t("disco sem problema") : t("discos sem problema"),
+        v2: unknown ? t(" ({unknown} sem status)", { unknown }) : "",
+      });
+    }
     case "disk":
-      return `${reading.drive}: ${gb(reading.freeBytes)} livres (${Math.round(result?.detail.usedPct ?? 0)}% usado)`;
+      return t("{drive}: {gb} livres ({usedPct}% usado)", {
+        drive: reading.drive,
+        gb: gb(reading.freeBytes),
+        usedPct: Math.round(result?.detail.usedPct ?? 0),
+      });
     case "temperature": {
       const parts = [];
       if (typeof reading.cpu === "number") parts.push(`CPU ${reading.cpu} °C`);
       if (typeof reading.gpu === "number") parts.push(`GPU ${reading.gpu} °C`);
-      return parts.length ? parts.join(" · ") : "Sem sensor de temperatura disponível";
+      return parts.length ? parts.join(" · ") : t("Sem sensor de temperatura disponível");
     }
     case "defender":
-      if (reading.realtime === true) return "Proteção em tempo real ligada";
+      if (reading.realtime === true) return t("Proteção em tempo real ligada");
       if (reading.realtime === false && reading.otherAntivirus.length) {
-        return `Defender desligado; protegido por ${reading.otherAntivirus.join(", ")}`;
+        return t("Defender desligado; protegido por {otherAntivirus}", {
+          otherAntivirus: reading.otherAntivirus.join(", "),
+        });
       }
-      if (reading.realtime === false) return "Proteção em tempo real desligada";
-      return "Não foi possível ler o Defender";
+      if (reading.realtime === false) return t("Proteção em tempo real desligada");
+      return t("Não foi possível ler o Defender");
     case "windowsUpdate":
       return result
-        ? `Última atualização há ${result.detail.days} ${result.detail.days === 1 ? "dia" : "dias"}`
-        : "Não foi possível ler o Windows Update";
+        ? tn(result.detail.days, "Última atualização há {n} dia", "Última atualização há {n} dias")
+        : t("Não foi possível ler o Windows Update");
     case "diskGrowth":
-      return `${reading.drives.length} ${reading.drives.length === 1 ? "unidade vigiada" : "unidades vigiadas"} (aviso com +1 GB em 30 min)`;
+      return t("{length} {v} (aviso com +1 GB em 30 min)", {
+        length: reading.drives.length,
+        v: reading.drives.length === 1 ? t("unidade vigiada") : t("unidades vigiadas"),
+      });
     case "newProgram":
-      return `${reading.programs.length.toLocaleString("pt-BR")} programas conhecidos`;
+      return t("{length} programas conhecidos", {
+        length: reading.programs.length.toLocaleString(intlLocale()),
+      });
     case "windowsUpdateBusy":
       return reading.name
-        ? `${reading.name}: ${Math.round(reading.cpuPct)}% do processador agora`
-        : "Windows Update parado";
+        ? t("{name}: {cpuPct}% do processador agora", {
+            name: reading.name,
+            cpuPct: Math.round(reading.cpuPct),
+          })
+        : t("Windows Update parado");
     default:
       return "";
   }
@@ -622,6 +734,8 @@ function createTray() {
     tray.on("double-click", () =>
       deps.onTrayDoubleClick ? deps.onTrayDoubleClick() : deps.openApp({}),
     );
+    // Windows avisa quando o mouse passa sobre o ícone: o painel carrega antes do clique.
+    if (deps.onTrayHover) tray.on("mouse-move", () => deps.onTrayHover());
     refreshTray();
   } catch (error) {
     tray = null;
@@ -712,8 +826,8 @@ function registerIpc() {
   });
   ipcMain.handle("wincare:testNotification", () => ({
     ok: showNotification({
-      title: "Notificação de teste do WinCare",
-      body: "É assim que o WinCare avisa quando algo importante acontecer. Clique para abrir.",
+      title: t("Notificação de teste do WinCare"),
+      body: t("É assim que o WinCare avisa quando algo importante acontecer. Clique para abrir."),
       route: "/configuracoes",
     }),
   }));
@@ -740,12 +854,18 @@ function registerIpc() {
  * @param {(info: object) => void} [options.promptUpdate] abre o app no aviso de atualização
  * @param {(bounds: Electron.Rectangle) => void} [options.onTrayClick]
  * @param {() => void} [options.onTrayDoubleClick]
+ * @param {() => void} [options.onTrayHover] mouse sobre o ícone (pré-carrega o painel)
  */
 function initBackground(options) {
   deps = options;
   startedAt = Date.now();
   loadSettings();
   registerIpc();
+  // Idioma trocado na tela: menu e dica da bandeja no idioma novo.
+  onLocaleChange(() => {
+    refreshTray();
+    emitChanged();
+  });
   ensureNotificationIdentity();
   createTray();
   startMonitor();
@@ -831,8 +951,8 @@ async function checkUpdateInBackground() {
     return;
   }
   showNotification({
-    title: `WinCare ${info.latestVersion} disponível`,
-    body: "Clique para ver o que mudou e atualizar. Leva menos de um minuto.",
+    title: t("WinCare {latestVersion} disponível", { latestVersion: info.latestVersion }),
+    body: t("Clique para ver o que mudou e atualizar. Leva menos de um minuto."),
     onClick: () => deps.promptUpdate(info),
   });
 }
@@ -846,8 +966,10 @@ function onHiddenToTray() {
   settings.trayHintShown = true;
   saveSettings();
   showNotification({
-    title: "O WinCare continua na bandeja",
-    body: "Ele avisa se algo importante acontecer. Para fechar de vez, clique com o botão direito no ícone e escolha Sair.",
+    title: t("O WinCare continua na bandeja"),
+    body: t(
+      "Ele avisa se algo importante acontecer. Para fechar de vez, clique com o botão direito no ícone e escolha Sair.",
+    ),
   });
 }
 
@@ -867,8 +989,15 @@ function disposeBackground() {
 
 const isAllowedRoute = (to) => typeof to === "string" && ROUTES.has(to);
 
+/** Notificação avulsa de outro módulo (ex.: fim da fila de atualizações). */
+function notify(message) {
+  if (!deps) return false;
+  return showNotification(message);
+}
+
 module.exports = {
   HIDDEN_ARG,
+  notify,
   disposeBackground,
   initBackground,
   isAllowedRoute,

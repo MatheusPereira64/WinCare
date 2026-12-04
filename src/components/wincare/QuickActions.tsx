@@ -4,25 +4,47 @@ import { CalendarClock, PackageX, Sparkles, Wrench } from "lucide-react";
 import { IconChip } from "./IconChip";
 import { Panel } from "./Panel";
 
+import { t } from "@/lib/i18n";
 const QUICK_ACTIONS = [
   {
     to: "/limpeza",
     icon: Sparkles,
-    title: "Liberar espaço",
-    hint: "Navegadores, apps e temporários",
+    get title() {
+      return t("Liberar espaço");
+    },
+    get hint() {
+      return t("Navegadores, apps e temporários");
+    },
   },
   {
     to: "/programas",
     icon: PackageX,
-    title: "Remover programas",
-    hint: "Desinstala e limpa resíduos",
+    get title() {
+      return t("Remover programas");
+    },
+    get hint() {
+      return t("Desinstala e limpa resíduos");
+    },
   },
-  { to: "/reparo", icon: Wrench, title: "Reparar o Windows", hint: "SFC, DISM e disco" },
+  {
+    to: "/reparo",
+    icon: Wrench,
+    get title() {
+      return t("Reparar o Windows");
+    },
+    get hint() {
+      return t("SFC, DISM e disco");
+    },
+  },
   {
     to: "/agendamento",
     icon: CalendarClock,
-    title: "Agendar manutenção",
-    hint: "Roda sozinha em horário fixo",
+    get title() {
+      return t("Agendar manutenção");
+    },
+    get hint() {
+      return t("Roda sozinha em horário fixo");
+    },
   },
 ] as const;
 
@@ -31,7 +53,7 @@ export function QuickActions() {
   return (
     <Panel className="@container gap-3" aria-labelledby="quick-actions-title" role="region">
       <h2 id="quick-actions-title" className="text-sm font-semibold tracking-tight">
-        Ações rápidas
+        {t("Ações rápidas")}
       </h2>
       <ul className="grid gap-2 @sm:grid-cols-2 @4xl:grid-cols-4">
         {QUICK_ACTIONS.map((action) => (

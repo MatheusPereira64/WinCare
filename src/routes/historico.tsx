@@ -30,27 +30,35 @@ import {
 } from "@/lib/wincare/history";
 import { useMaintenanceHistory, type LoadedHistory } from "@/lib/wincare/useMaintenanceHistory";
 
+import { t, intlLocale } from "@/lib/i18n";
 export const Route = createFileRoute("/historico")({
   head: () => ({
     meta: [
-      { title: "Histórico de manutenção | WinCare" },
+      { title: t("Histórico de manutenção | WinCare") },
       {
         name: "description",
-        content:
+        content: t(
           "Quanto o WinCare já ajudou o PC: espaço liberado, programas removidos, reparos e saúde ao longo do tempo.",
+        ),
       },
-      { property: "og:title", content: "Histórico de manutenção | WinCare" },
+      { property: "og:title", content: t("Histórico de manutenção | WinCare") },
       {
         property: "og:description",
-        content:
+        content: t(
           "Antes e depois da manutenção: totais de 7, 30 ou 90 dias, semanas e linha do tempo.",
+        ),
       },
     ],
   }),
   component: HistoryPage,
 });
 
-const PERIOD_OPTIONS = PERIODS.map((days) => ({ value: days, label: `${days} dias` }));
+const PERIOD_OPTIONS = PERIODS.map((days) => ({
+  value: days,
+  get label() {
+    return t("{days} dias", { days });
+  },
+}));
 
 type ExportFormat = "csv" | "json";
 
@@ -75,18 +83,20 @@ function HistoryPage() {
       const content =
         format === "csv" ? historyToCsv(periodEvents) : historyToJson(data, days, now);
       const out = await saveGeneratedFile(content, exportFileName(days, format, now), {
-        title: "Exportar histórico de manutenção",
+        title: t("Exportar histórico de manutenção"),
         mime: format === "csv" ? "text/csv;charset=utf-8" : "application/json",
       });
       if (out.ok) {
-        toast.success("Histórico exportado", {
-          description: out.path ?? `Últimos ${days} dias em ${format.toUpperCase()}.`,
+        toast.success(t("Histórico exportado"), {
+          description:
+            out.path ??
+            t("Últimos {days} dias em {format}.", { days, format: format.toUpperCase() }),
         });
       } else if (!out.cancelled) {
-        toast.error("Não foi possível exportar o histórico.", { description: out.reason });
+        toast.error(t("Não foi possível exportar o histórico."), { description: out.reason });
       }
     } catch (error) {
-      toast.error("Não foi possível exportar o histórico.", {
+      toast.error(t("Não foi possível exportar o histórico."), {
         description: error instanceof Error ? error.message : undefined,
       });
     } finally {
@@ -98,10 +108,10 @@ function HistoryPage() {
     setConfirmClear(false);
     const out = await clearMaintenanceHistory();
     if (out.ok) {
-      toast.success("Histórico de manutenção apagado");
+      toast.success(t("Histórico de manutenção apagado"));
       await resource.reload();
     } else {
-      toast.error("Não foi possível apagar o histórico.", { description: out.reason });
+      toast.error(t("Não foi possível apagar o histórico."), { description: out.reason });
     }
   };
 
@@ -109,8 +119,10 @@ function HistoryPage() {
     <div className="space-y-6">
       <PageHeader
         icon={History}
-        title="Histórico"
-        subtitle="Quanto o WinCare já ajudou este PC: espaço liberado, programas removidos, reparos e a saúde ao longo do tempo."
+        title={t("Histórico")}
+        subtitle={t(
+          "Quanto o WinCare já ajudou este PC: espaço liberado, programas removidos, reparos e a saúde ao longo do tempo.",
+        )}
         actions={
           <>
             <Button
@@ -118,8 +130,8 @@ function HistoryPage() {
               size="sm"
               disabled={!periodEvents.length || exporting !== null}
               onClick={() => void exportHistory("csv")}
-              aria-label={`Exportar os últimos ${days} dias em CSV (planilha)`}
-              title="Planilha para Excel ou LibreOffice"
+              aria-label={t("Exportar os últimos {days} dias em CSV (planilha)", { days })}
+              title={t("Planilha para Excel ou LibreOffice")}
             >
               {exporting === "csv" ? <Loader2 className="animate-spin" /> : <FileSpreadsheet />}
               CSV
@@ -129,8 +141,10 @@ function HistoryPage() {
               size="sm"
               disabled={!periodEvents.length || exporting !== null}
               onClick={() => void exportHistory("json")}
-              aria-label={`Exportar os últimos ${days} dias em JSON (com totais e saúde)`}
-              title="Dados completos do período, com totais e saúde diária"
+              aria-label={t("Exportar os últimos {days} dias em JSON (com totais e saúde)", {
+                days,
+              })}
+              title={t("Dados completos do período, com totais e saúde diária")}
             >
               {exporting === "json" ? <Loader2 className="animate-spin" /> : <Braces />}
               JSON
@@ -141,7 +155,7 @@ function HistoryPage() {
               disabled={!hasAnything}
               onClick={() => setConfirmClear(true)}
             >
-              <Trash2 /> Apagar
+              <Trash2 /> {t("Apagar")}
             </Button>
           </>
         }
@@ -149,18 +163,22 @@ function HistoryPage() {
 
       <ResourceView
         resource={resource}
-        errorTitle="Não foi possível ler o histórico de manutenção"
-        loading={<LoadingState label="Lendo o histórico de manutenção…" variant="cards" rows={2} />}
+        errorTitle={t("Não foi possível ler o histórico de manutenção")}
+        loading={
+          <LoadingState label={t("Lendo o histórico de manutenção…")} variant="cards" rows={2} />
+        }
         isEmpty={(d) => d.events.length === 0 && d.health.length === 0}
         empty={
           <EmptyState
             icon={History}
-            title="Nada registrado ainda"
-            description="Quando você limpar o PC, remover um programa ou fizer um reparo — ou quando uma rotina agendada rodar — o resultado aparece aqui. A saúde do PC é registrada enquanto o WinCare fica aberto."
+            title={t("Nada registrado ainda")}
+            description={t(
+              "Quando você limpar o PC, remover um programa ou fizer um reparo — ou quando uma rotina agendada rodar — o resultado aparece aqui. A saúde do PC é registrada enquanto o WinCare fica aberto.",
+            )}
             action={
               <Button asChild size="sm">
                 <Link to="/limpeza">
-                  <Brush /> Ir para a Limpeza
+                  <Brush /> {t("Ir para a Limpeza")}
                 </Link>
               </Button>
             }
@@ -172,17 +190,18 @@ function HistoryPage() {
 
       <ConfirmModal
         open={confirmClear}
-        title="Apagar o histórico de manutenção?"
-        confirmLabel="Apagar histórico"
+        title={t("Apagar o histórico de manutenção?")}
+        confirmLabel={t("Apagar histórico")}
         destructive
         onCancel={() => setConfirmClear(false)}
         onConfirm={() => void clearAll()}
       >
         <p>
-          Apaga todos os registros de limpezas, programas removidos, reparos e a saúde diária deste
-          PC. Não dá para desfazer — se quiser guardar, exporte antes.
+          {t(
+            "Apaga todos os registros de limpezas, programas removidos, reparos e a saúde diária deste PC. Não dá para desfazer — se quiser guardar, exporte antes.",
+          )}
         </p>
-        <p>Os logs de execução e as rotinas agendadas continuam como estão.</p>
+        <p>{t("Os logs de execução e as rotinas agendadas continuam como estão.")}</p>
       </ConfirmModal>
     </div>
   );
@@ -215,15 +234,15 @@ function HistoryContent({
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
           <div className="min-w-0 space-y-1">
             <h2 id={headingId} className="text-lg font-semibold tracking-tight">
-              Nos últimos {days} dias
+              {t("Nos últimos {days} dias", { days })}
             </h2>
             <p className="text-sm text-muted-foreground">
-              {sentence ? `${sentence}.` : "Nenhuma limpeza, remoção ou reparo no período."}
+              {sentence ? `${sentence}.` : t("Nenhuma limpeza, remoção ou reparo no período.")}
             </p>
             {lifetime && <LifetimeLine {...lifetime} />}
           </div>
           <ChoiceChips
-            label="Período"
+            label={t("Período")}
             value={days}
             options={PERIOD_OPTIONS}
             onChange={onDaysChange}
@@ -244,23 +263,29 @@ function HistoryContent({
           now={now}
           limitNote={
             limits
-              ? `O histórico fica neste PC e guarda até ${limits.maxEvents.toLocaleString("pt-BR")} registros e ${limits.maxHealthDays} dias de saúde; os mais antigos saem primeiro. É separado dos logs.`
+              ? t(
+                  "O histórico fica neste PC e guarda até {maxEvents} registros e {maxHealthDays} dias de saúde; os mais antigos saem primeiro. É separado dos logs.",
+                  {
+                    maxEvents: limits.maxEvents.toLocaleString(intlLocale()),
+                    maxHealthDays: limits.maxHealthDays,
+                  },
+                )
               : undefined
           }
         />
       ) : (
         <EmptyState
           icon={History}
-          title={`Nada registrado nos últimos ${days} dias`}
+          title={t("Nada registrado nos últimos {days} dias", { days })}
           description={
             olderExists
-              ? "Há registros mais antigos: escolha um período maior."
-              : "Limpezas, remoções e reparos feitos a partir de agora aparecem aqui."
+              ? t("Há registros mais antigos: escolha um período maior.")
+              : t("Limpezas, remoções e reparos feitos a partir de agora aparecem aqui.")
           }
           action={
             olderExists && days < 90 ? (
               <Button type="button" variant="secondary" size="sm" onClick={() => onDaysChange(90)}>
-                Ver 90 dias
+                {t("Ver 90 dias")}
               </Button>
             ) : undefined
           }

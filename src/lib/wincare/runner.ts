@@ -6,8 +6,13 @@ import { actions, getStoreState } from "./store";
 import { resolveCommand } from "./tools";
 import type { LogLine, RunRecord, Tool } from "./types";
 
+import { intlLocale, t } from "@/lib/i18n";
 const now = () =>
-  new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  new Date().toLocaleTimeString(intlLocale(), {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  });
 
 export interface RunState {
   running: boolean;
@@ -91,7 +96,9 @@ export function useToolRunner(tool: Tool) {
       const lines: LogLine[] = [
         {
           time: now(),
-          text: `Executando: ${tool.commandPreview ?? command}`,
+          text: t("Executando: {commandPreview}", {
+            commandPreview: tool.commandPreview ?? command,
+          }),
           kind: "info",
         },
       ];
@@ -172,15 +179,17 @@ export function useToolRunner(tool: Tool) {
         const native = getNative();
 
         if (tool.restorePoint && getStoreState().autoRestorePoint && !options.skipRestorePoint) {
-          push("Criando ponto de restauração antes de continuar…", "info");
+          push(t("Criando ponto de restauração antes de continuar…"), "info");
           const point = await createRestorePoint(tool.name);
           if (!point.ok) {
             restorePointFailed = true;
             throw new Error(
-              `Ação não executada: o ponto de restauração falhou. ${point.message ?? ""}`.trim(),
+              t("Ação não executada: o ponto de restauração falhou. {message}", {
+                message: point.message ?? "",
+              }).trim(),
             );
           }
-          push(point.message ?? "Ponto de restauração pronto.", "success");
+          push(point.message ?? t("Ponto de restauração pronto."), "success");
         }
 
         if (tool.nativeAction === "restore-point") {
@@ -188,14 +197,16 @@ export function useToolRunner(tool: Tool) {
           code = point.ok ? 0 : 1;
           result =
             point.message ??
-            (point.ok ? "Ponto de restauração criado." : "Ponto de restauração não foi criado.");
+            (point.ok
+              ? t("Ponto de restauração criado.")
+              : t("Ponto de restauração não foi criado."));
         } else if (native) {
           let elevated = false;
           if (tool.requiresAdmin) {
             const isAdmin = await native.isElevated();
             elevated = !isAdmin;
             if (elevated) {
-              push("Pedindo permissão de administrador (UAC)…", "warn");
+              push(t("Pedindo permissão de administrador (UAC)…"), "warn");
             }
           }
           const out = await native.run(command, (chunk) => pushChunk(chunk), {
@@ -213,7 +224,7 @@ export function useToolRunner(tool: Tool) {
         }
       } catch (err) {
         code = 1;
-        result = err instanceof Error ? err.message : "Não foi possível executar o comando.";
+        result = err instanceof Error ? err.message : t("Não foi possível executar o comando.");
         console.error("[WinCare] falha ao executar", tool.id, err);
       } finally {
         clearInterval(timer);
@@ -222,7 +233,7 @@ export function useToolRunner(tool: Tool) {
       }
 
       const ok = code === 0;
-      push(`Resultado: ${result}`, ok ? "success" : "error");
+      push(t("Resultado: {result}", { result }), ok ? "success" : "error");
       const finished: RunRecord = {
         ...record,
         finishedAt: Date.now(),

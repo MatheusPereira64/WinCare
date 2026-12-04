@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
+import { t } from "@/lib/i18n";
 export type ResourceStatus = "loading" | "ready" | "error";
 
 export interface Resource<T> {
@@ -81,7 +82,7 @@ export function useResource<T>(
       if (dataRef.current !== undefined) {
         toast.error(optionsRef.current.errorMessage, {
           description: detail,
-          action: { label: "Tentar novamente", onClick: () => void reloadRef.current() },
+          action: { label: t("Tentar novamente"), onClick: () => void reloadRef.current() },
         });
         setStatus("ready");
       } else {

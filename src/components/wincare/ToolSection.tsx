@@ -11,6 +11,7 @@ import { StatusBadge } from "./StatusBadge";
 import { PageHeader } from "./PageHeader";
 import { ToolCard, ToolTile } from "./ToolCard";
 
+import { t, tn } from "@/lib/i18n";
 interface Props {
   title: string;
   subtitle: string;
@@ -43,7 +44,7 @@ function groupTools(tools: Tool[], categories: ToolCategory[]): ToolGroup[] {
     }
   }
   const rest = tools.filter((t) => !placed.has(t.id));
-  if (rest.length) groups.push({ label: groups.length ? "Outras" : undefined, tools: rest });
+  if (rest.length) groups.push({ label: groups.length ? t("Outras") : undefined, tools: rest });
   return groups;
 }
 
@@ -85,8 +86,8 @@ export function ToolSection({
       <Input
         value={query}
         onChange={(e) => setQuery(e.target.value)}
-        placeholder="Pesquisar (Ctrl + K)"
-        aria-label="Pesquisar ferramenta"
+        placeholder={t("Pesquisar (Ctrl + K)")}
+        aria-label={t("Pesquisar ferramenta")}
         className="rounded-full border-border/60 bg-card/60 pl-9"
         data-wincare-search
       />
@@ -94,9 +95,7 @@ export function ToolSection({
   );
 
   const countBadge = (
-    <StatusBadge>
-      {tools.length} {tools.length === 1 ? "ferramenta" : "ferramentas"}
-    </StatusBadge>
+    <StatusBadge>{tn(tools.length, "{n} ferramenta", "{n} ferramentas")}</StatusBadge>
   );
 
   return (
@@ -120,7 +119,7 @@ export function ToolSection({
               {developmentBadge && (
                 <StatusBadge
                   tone="warning"
-                  title="Funcionalidade instável — correções em andamento"
+                  title={t("Funcionalidade instável — correções em andamento")}
                 >
                   {developmentBadge}
                 </StatusBadge>
@@ -160,11 +159,11 @@ export function ToolSection({
       {tools.length === 0 && (
         <EmptyState
           icon={SearchX}
-          title="Nenhuma ferramenta encontrada"
-          description={`Nada corresponde a “${query.trim()}” nesta página.`}
+          title={t("Nenhuma ferramenta encontrada")}
+          description={t("Nada corresponde a “{query}” nesta página.", { query: query.trim() })}
           action={
             <Button type="button" variant="secondary" size="sm" onClick={() => setQuery("")}>
-              Limpar pesquisa
+              {t("Limpar pesquisa")}
             </Button>
           }
         />

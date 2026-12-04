@@ -10,16 +10,43 @@ const zlib = require("zlib");
 const fs = require("fs");
 const path = require("path");
 const { BrowserWindow, dialog } = require("electron");
+const { intlLocale, t } = require("./i18n.cjs");
 
 const MAX_ROWS = 50_000;
 const MAX_COLUMNS = 20;
 
+/* Nome na janela "Salvar como": getter para seguir o idioma escolhido. */
 const FORMATS = Object.freeze({
-  csv: { name: "Planilha CSV", ext: "csv" },
-  xlsx: { name: "Pasta de trabalho do Excel", ext: "xlsx" },
-  pdf: { name: "Documento PDF", ext: "pdf" },
-  html: { name: "Página HTML", ext: "html" },
-  txt: { name: "Texto", ext: "txt" },
+  csv: {
+    get name() {
+      return t("Planilha CSV");
+    },
+    ext: "csv",
+  },
+  xlsx: {
+    get name() {
+      return t("Pasta de trabalho do Excel");
+    },
+    ext: "xlsx",
+  },
+  pdf: {
+    get name() {
+      return t("Documento PDF");
+    },
+    ext: "pdf",
+  },
+  html: {
+    get name() {
+      return t("Página HTML");
+    },
+    ext: "html",
+  },
+  txt: {
+    get name() {
+      return t("Texto");
+    },
+    ext: "txt",
+  },
 });
 
 /* ------------------------------ Dados ------------------------------ */
@@ -28,11 +55,11 @@ const GB = 1024 ** 3;
 
 function formatBytes(bytes) {
   const n = Number(bytes) || 0;
-  if (n >= GB) return `${(n / GB).toLocaleString("pt-BR", { maximumFractionDigits: 2 })} GB`;
+  if (n >= GB) return `${(n / GB).toLocaleString(intlLocale(), { maximumFractionDigits: 2 })} GB`;
   if (n >= 1024 ** 2) {
-    return `${(n / 1024 ** 2).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} MB`;
+    return `${(n / 1024 ** 2).toLocaleString(intlLocale(), { maximumFractionDigits: 1 })} MB`;
   }
-  if (n >= 1024) return `${Math.round(n / 1024).toLocaleString("pt-BR")} KB`;
+  if (n >= 1024) return `${Math.round(n / 1024).toLocaleString(intlLocale())} KB`;
   return `${n} B`;
 }
 
@@ -54,17 +81,19 @@ function normalizeTable({ title, columns, rows }) {
       if (col.type === "number") {
         const n = Number(raw);
         return Number.isFinite(n)
-          ? { text: n.toLocaleString("pt-BR"), number: n }
+          ? { text: n.toLocaleString(intlLocale()), number: n }
           : { text: String(raw ?? "") };
       }
       if (col.type === "date") {
         const n = Number(raw);
-        return { text: Number.isFinite(n) && n > 0 ? new Date(n).toLocaleString("pt-BR") : "" };
+        return {
+          text: Number.isFinite(n) && n > 0 ? new Date(n).toLocaleString(intlLocale()) : "",
+        };
       }
       return { text: String(raw ?? "").slice(0, 2000) };
     }),
   );
-  return { title: String(title || "Relatório WinCare").slice(0, 120), cols, cells };
+  return { title: String(title || t("Relatório WinCare")).slice(0, 120), cols, cells };
 }
 
 const csvCell = (text) => (/[";\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text);
@@ -83,7 +112,7 @@ function toText(table) {
   const pad = (text, i) => text.slice(0, widths[i]).padEnd(widths[i]);
   const lines = [
     table.title,
-    `Gerado em ${new Date().toLocaleString("pt-BR")}`,
+    t("Gerado em {date}", { date: new Date().toLocaleString(intlLocale()) }),
     "",
     table.cols.map((c, i) => pad(c.label, i)).join("  "),
     widths.map((w) => "-".repeat(w)).join("  "),
@@ -111,7 +140,7 @@ function toHtml(table) {
     )
     .join("\n");
   return `<!doctype html>
-<html lang="pt-BR"><head><meta charset="utf-8"><title>${escapeHtml(table.title)}</title>
+<html lang="${intlLocale()}"><head><meta charset="utf-8"><title>${escapeHtml(table.title)}</title>
 <style>
 body{font-family:"Segoe UI",system-ui,sans-serif;color:#1b2333;margin:32px}
 h1{font-size:20px;margin:0 0 4px}
@@ -123,7 +152,7 @@ tr:nth-child(even) td{background:#f8faff}
 .n{text-align:right;white-space:nowrap}
 </style></head><body>
 <h1>${escapeHtml(table.title)}</h1>
-<p>Gerado pelo WinCare em ${escapeHtml(new Date().toLocaleString("pt-BR"))} · ${table.cells.length.toLocaleString("pt-BR")} linhas</p>
+<p>${escapeHtml(t("Gerado pelo WinCare em {date} · {count} linhas", { date: new Date().toLocaleString(intlLocale()), count: table.cells.length.toLocaleString(intlLocale()) }))}</p>
 <table><thead><tr>${head}</tr></thead><tbody>
 ${body}
 </tbody></table></body></html>`;
@@ -303,12 +332,12 @@ const safeName = (name) =>
 async function exportTable(payload = {}) {
   const format = FORMATS[payload.format] ? payload.format : "csv";
   const table = normalizeTable(payload);
-  if (!table.cols.length) return { ok: false, reason: "Nada para exportar." };
+  if (!table.cols.length) return { ok: false, reason: t("Nada para exportar.") };
   const { ext, name } = FORMATS[format];
   const base = safeName(payload.fileName || table.title);
   const win = BrowserWindow.getFocusedWindow() || undefined;
   const result = await dialog.showSaveDialog(win, {
-    title: "Exportar resultado",
+    title: t("Exportar resultado"),
     defaultPath: `${base}-${new Date().toISOString().slice(0, 10)}.${ext}`,
     filters: [{ name, extensions: [ext] }],
   });

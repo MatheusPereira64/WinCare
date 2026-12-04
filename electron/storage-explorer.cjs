@@ -18,6 +18,7 @@ const { app, BrowserWindow, dialog, nativeImage, shell } = require("electron");
 const logger = require("./logger.cjs");
 const history = require("./maintenance-history.cjs");
 const { psFileJson, psQuote } = require("./powershell.cjs");
+const { intlLocale, t, tn } = require("./i18n.cjs");
 const {
   CATEGORY_IDS,
   DAY,
@@ -178,7 +179,7 @@ function startScan({ target, drive } = {}) {
   if (target === "folder") {
     const win = BrowserWindow.getFocusedWindow() || undefined;
     const picked = dialog.showOpenDialogSync(win, {
-      title: "Escolha a pasta para analisar",
+      title: t("Escolha a pasta para analisar"),
       properties: ["openDirectory"],
     });
     if (!picked || !picked[0]) return { ok: false, reason: "cancelled" };
@@ -187,7 +188,7 @@ function startScan({ target, drive } = {}) {
   } else {
     const letter = String(drive || "").toUpperCase();
     if (!/^[C-Z]$/.test(letter) || !listDrives().some((d) => d.letter === letter)) {
-      return { ok: false, reason: "Unidade inválida." };
+      return { ok: false, reason: t("Unidade inválida.") };
     }
     root = `${letter}:\\`;
     kind = "drive";
@@ -197,7 +198,10 @@ function startScan({ target, drive } = {}) {
   duplicateJob = null;
   photoJob = null;
   const seq = ++scanSeq;
-  const label = kind === "drive" ? `Unidade ${root.slice(0, 2)}` : path.basename(root) || root;
+  const label =
+    kind === "drive"
+      ? t("Unidade {root}", { root: root.slice(0, 2) })
+      : path.basename(root) || root;
   current = {
     seq,
     root,
@@ -256,9 +260,9 @@ function cancelScan() {
 }
 
 function childrenOf({ id } = {}) {
-  if (!current?.data) return { ok: false, reason: "Nenhuma análise concluída." };
+  if (!current?.data) return { ok: false, reason: t("Nenhuma análise concluída.") };
   const parsed = id ? parseId(id) : { kind: "d", index: 0 };
-  if (!parsed || parsed.kind !== "d") return { ok: false, reason: "Pasta não encontrada." };
+  if (!parsed || parsed.kind !== "d") return { ok: false, reason: t("Pasta não encontrada.") };
   const data = current.data;
   const index = parsed.index;
 
@@ -307,7 +311,7 @@ function childrenOf({ id } = {}) {
     shown.push({
       id: `${dirId(current.seq, index)}-rest`,
       kind: "rest",
-      name: hiddenBytes ? "Outros itens" : "Arquivos pequenos",
+      name: hiddenBytes ? t("Outros itens") : t("Arquivos pequenos"),
       sizeBytes: restBytes,
     });
   }
@@ -317,7 +321,7 @@ function childrenOf({ id } = {}) {
 /* ------------------------------ Busca ------------------------------ */
 
 function findFiles({ category = "all", size = "any", age = "any", sort = "size" } = {}) {
-  if (!current?.data) return { ok: false, reason: "Nenhuma análise concluída." };
+  if (!current?.data) return { ok: false, reason: t("Nenhuma análise concluída.") };
   const cat = CATEGORY_IDS.includes(category) ? category : "all";
   const minBytes = SIZE_FILTERS[size] ?? 0;
   const minDays = AGE_FILTERS[age] ?? 0;
@@ -355,7 +359,8 @@ function findFiles({ category = "all", size = "any", age = "any", sort = "size" 
 
 /** Dono (conta do Windows) de cada arquivo da lista — sob demanda, é lento. */
 async function fileOwners({ ids } = {}) {
-  if (!current?.data || !Array.isArray(ids)) return { ok: false, reason: "Nada para consultar." };
+  if (!current?.data || !Array.isArray(ids))
+    return { ok: false, reason: t("Nada para consultar.") };
   const targets = ids
     .slice(0, MAX_FIND_RESULTS)
     .map((id) => ({ id, parsed: parseId(id) }))
@@ -403,7 +408,7 @@ function resolveTarget(id) {
 
 function reveal({ id } = {}) {
   const target = resolveTarget(id);
-  if (!target) return { ok: false, reason: "Item não encontrado." };
+  if (!target) return { ok: false, reason: t("Item não encontrado.") };
   if (target.kind === "d") {
     void shell.openPath(target.path);
   } else {
@@ -426,7 +431,7 @@ function subtractFromTree(fileIndex) {
 }
 
 async function trashFiles({ ids, source = "files" } = {}) {
-  if (!Array.isArray(ids) || !ids.length) return { ok: false, reason: "Nada selecionado." };
+  if (!Array.isArray(ids) || !ids.length) return { ok: false, reason: t("Nada selecionado.") };
   const e = env();
   let removed = 0;
   let freedBytes = 0;
@@ -434,17 +439,21 @@ async function trashFiles({ ids, source = "files" } = {}) {
   for (const id of ids.slice(0, 2000)) {
     const target = resolveTarget(id);
     if (!target || target.kind !== "f") {
-      failed.push({ id, name: "?", reason: "Item não encontrado." });
+      failed.push({ id, name: "?", reason: t("Item não encontrado.") });
       continue;
     }
     const name = path.basename(target.path);
     if (!isUserDeletablePath(target.path, e)) {
-      failed.push({ id, name, reason: "Arquivo de sistema ou de programa: o WinCare não remove." });
+      failed.push({
+        id,
+        name,
+        reason: t("Arquivo de sistema ou de programa: o WinCare não remove."),
+      });
       continue;
     }
     try {
       const st = fs.lstatSync(target.path);
-      if (!st.isFile()) throw new Error("Não é um arquivo.");
+      if (!st.isFile()) throw new Error(t("Não é um arquivo."));
       await shell.trashItem(target.path);
       removed++;
       freedBytes += st.size;
@@ -454,22 +463,27 @@ async function trashFiles({ ids, source = "files" } = {}) {
       failed.push({
         id,
         name,
-        reason: error instanceof Error ? error.message : "Não foi possível mover para a Lixeira.",
+        reason:
+          error instanceof Error ? error.message : t("Não foi possível mover para a Lixeira."),
       });
     }
   }
   if (removed) {
     const titles = {
-      duplicates: "Cópias duplicadas enviadas para a Lixeira",
-      photos: "Fotos parecidas enviadas para a Lixeira",
-      forgotten: "Arquivos esquecidos enviados para a Lixeira",
-      files: "Arquivos enviados para a Lixeira",
+      duplicates: t("Cópias duplicadas enviadas para a Lixeira"),
+      photos: t("Fotos parecidas enviadas para a Lixeira"),
+      forgotten: t("Arquivos esquecidos enviados para a Lixeira"),
+      files: t("Arquivos enviados para a Lixeira"),
     };
     history.recordEvent({
       kind: "cleanup",
       action: `trash-${source}`.slice(0, 40),
       title: titles[source] || titles.files,
-      detail: `${removed.toLocaleString("pt-BR")} ${removed === 1 ? "arquivo" : "arquivos"} · recuperável pela Lixeira`,
+      detail: tn(
+        removed,
+        "{n} arquivo · recuperável pela Lixeira",
+        "{n} arquivos · recuperável pela Lixeira",
+      ),
       freedBytes,
       ok: true,
     });
@@ -480,7 +494,7 @@ async function trashFiles({ ids, source = "files" } = {}) {
 /* ------------------------------ Duplicados ------------------------------ */
 
 function startDuplicates({ minSize = "1mb" } = {}) {
-  if (!current?.data) return { ok: false, reason: "Analise uma unidade ou pasta primeiro." };
+  if (!current?.data) return { ok: false, reason: t("Analise uma unidade ou pasta primeiro.") };
   if (duplicateJob?.state === "running") return { ok: true, ...publicDuplicates() };
   const min = DUPLICATE_MIN[minSize] ?? DUPLICATE_MIN["1mb"];
   const e = env();
@@ -577,7 +591,7 @@ async function hashPhoto(full) {
 }
 
 function startPhotos() {
-  if (!current?.data) return { ok: false, reason: "Analise uma unidade ou pasta primeiro." };
+  if (!current?.data) return { ok: false, reason: t("Analise uma unidade ou pasta primeiro.") };
   if (photoJob?.state === "running") return { ok: true, ...publicPhotos() };
   const e = env();
   const data = current.data;
@@ -705,7 +719,7 @@ async function scanForgotten({ age = "180d" } = {}) {
   };
   const roots = [
     { root: downloads, where: "Downloads" },
-    { root: desktop, where: "Área de Trabalho" },
+    { root: desktop, where: t("Área de Trabalho") },
   ];
   for (const { root, where } of roots) {
     if (!root || !fs.existsSync(root)) continue;
@@ -814,7 +828,7 @@ function breakdownCategories(letter) {
 function diskBreakdown({ drive = "C", refresh = false } = {}) {
   const letter = String(drive).toUpperCase().slice(0, 1);
   const info = listDrives().find((d) => d.letter === letter);
-  if (!info) return { ok: false, reason: "Unidade inválida." };
+  if (!info) return { ok: false, reason: t("Unidade inválida.") };
   const usedBytes = info.totalBytes - info.freeBytes;
   if (!breakdowns.has(letter)) {
     const saved = loadSavedBreakdown(letter);
@@ -921,7 +935,7 @@ function snapshotEntries() {
 }
 
 function saveSnapshot() {
-  if (!current?.data) return { ok: false, reason: "Nenhuma análise concluída para salvar." };
+  if (!current?.data) return { ok: false, reason: t("Nenhuma análise concluída para salvar.") };
   const createdAt = Date.now();
   const snapshot = {
     id: String(createdAt),
@@ -951,7 +965,7 @@ function saveSnapshot() {
 }
 
 function deleteSnapshot({ id } = {}) {
-  if (!readSnapshot(id)) return { ok: false, reason: "Análise não encontrada." };
+  if (!readSnapshot(id)) return { ok: false, reason: t("Análise não encontrada.") };
   fs.unlinkSync(path.join(snapshotDir(), `${id}.json`));
   return { ok: true };
 }
@@ -959,10 +973,10 @@ function deleteSnapshot({ id } = {}) {
 /** Compara duas análises salvas, ou uma salva com a atual (`b: "current"`). */
 function compareSnapshots({ a, b } = {}) {
   let before = readSnapshot(a);
-  if (!before) return { ok: false, reason: "Escolha uma análise salva." };
+  if (!before) return { ok: false, reason: t("Escolha uma análise salva.") };
   let after;
   if (b === "current") {
-    if (!current?.data) return { ok: false, reason: "Faça uma análise nova para comparar." };
+    if (!current?.data) return { ok: false, reason: t("Faça uma análise nova para comparar.") };
     after = {
       id: "current",
       root: current.root,
@@ -975,7 +989,7 @@ function compareSnapshots({ a, b } = {}) {
   } else {
     after = readSnapshot(b);
   }
-  if (!after) return { ok: false, reason: "Escolha a segunda análise." };
+  if (!after) return { ok: false, reason: t("Escolha a segunda análise.") };
   if (before.createdAt > after.createdAt) [before, after] = [after, before];
   const diff = diffSnapshots(before.entries, after.entries);
   const meta = ({ entries: _entries, ...rest }) => rest;

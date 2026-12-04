@@ -2,7 +2,7 @@ import { useState, type ComponentType, type ReactNode } from "react";
 import { ChevronDown, Clock, Cpu, Thermometer } from "lucide-react";
 
 import { cn } from "@/lib/utils";
-import { plural } from "@/lib/wincare/format";
+
 import { cleanCpuName, cpuBreakdown, type CpuBreakdown } from "@/lib/wincare/systemTools";
 import { useHistory, usePolling } from "@/lib/wincare/useLive";
 import { useSystemInfo } from "@/lib/wincare/useSystem";
@@ -11,11 +11,12 @@ import { Panel } from "./Panel";
 import { ProcessList } from "./ProcessList";
 import { StatusBadge } from "./StatusBadge";
 
+import { t, tn } from "@/lib/i18n";
 function uptimeText(seconds?: number) {
   if (!seconds)
     return {
       value: "—",
-      detail: "Não foi possível ler há quanto tempo o PC está ligado.",
+      detail: t("Não foi possível ler há quanto tempo o PC está ligado."),
       tone: "neutral" as const,
     };
   const days = Math.floor(seconds / 86_400);
@@ -25,17 +26,20 @@ function uptimeText(seconds?: number) {
     return {
       value,
       tone: "warning" as const,
-      detail: `Ligado há ${plural(days, "dia", "dias")} sem reiniciar. Reinicie para aplicar atualizações e liberar memória.`,
+      detail: t(
+        "Ligado há {plural} sem reiniciar. Reinicie para aplicar atualizações e liberar memória.",
+        { plural: tn(days, "{n} dia", "{n} dias") },
+      ),
     };
   }
   if (days >= 1) {
     return {
       value,
       tone: "neutral" as const,
-      detail: `Ligado há ${plural(days, "dia", "dias")}. Tudo certo.`,
+      detail: t("Ligado há {plural}. Tudo certo.", { plural: tn(days, "{n} dia", "{n} dias") }),
     };
   }
-  return { value, tone: "success" as const, detail: "Você iniciou o sistema há pouco tempo." };
+  return { value, tone: "success" as const, detail: t("Você iniciou o sistema há pouco tempo.") };
 }
 
 function temperatureText(celsius: number | null | undefined) {
@@ -43,7 +47,7 @@ function temperatureText(celsius: number | null | undefined) {
     return {
       value: "—",
       tone: "neutral" as const,
-      detail: "Este PC não informa a temperatura do processador ao Windows.",
+      detail: t("Este PC não informa a temperatura do processador ao Windows."),
     };
   }
   const value = `${Math.round(celsius)} °C`;
@@ -51,13 +55,17 @@ function temperatureText(celsius: number | null | undefined) {
     return {
       value,
       tone: "danger" as const,
-      detail: "Temperatura alta. Verifique a ventilação e a poeira.",
+      detail: t("Temperatura alta. Verifique a ventilação e a poeira."),
     };
   }
   if (celsius >= 70) {
-    return { value, tone: "warning" as const, detail: "Morna: comum em jogos e tarefas pesadas." };
+    return {
+      value,
+      tone: "warning" as const,
+      detail: t("Morna: comum em jogos e tarefas pesadas."),
+    };
   }
-  return { value, tone: "success" as const, detail: "A temperatura está no intervalo normal." };
+  return { value, tone: "success" as const, detail: t("A temperatura está no intervalo normal.") };
 }
 
 /**
@@ -84,7 +92,7 @@ export function CpuDashboard() {
           </h2>
         </div>
         {cpu?.cores ? (
-          <StatusBadge>{plural(cpu.cores, "núcleo lógico", "núcleos lógicos")}</StatusBadge>
+          <StatusBadge>{tn(cpu.cores, "{n} núcleo lógico", "{n} núcleos lógicos")}</StatusBadge>
         ) : null}
       </div>
 
@@ -101,40 +109,42 @@ export function CpuDashboard() {
             />
             <dl
               className="flex w-28 shrink-0 flex-col justify-between gap-3"
-              aria-label="Uso do processador agora"
+              aria-label={t("Uso do processador agora")}
             >
-              <Legend label="Disponíveis" value={cpu?.idlePct} bar="bg-muted-foreground/60" />
-              <Legend label="Usuário" value={cpu?.userPct} bar="bg-success" />
-              <Legend label="Sistema" value={cpu?.systemPct} bar="bg-chart-3" />
+              <Legend label={t("Disponíveis")} value={cpu?.idlePct} bar="bg-muted-foreground/60" />
+              <Legend label={t("Usuário")} value={cpu?.userPct} bar="bg-success" />
+              <Legend label={t("Sistema")} value={cpu?.systemPct} bar="bg-chart-3" />
             </dl>
           </div>
 
           <div className="grid gap-3 @2xl/main:grid-cols-2">
             <InfoCard
               icon={Clock}
-              title="Funcionamento"
+              title={t("Funcionamento")}
               value={uptime.value}
               tone={uptime.tone}
               detail={uptime.detail}
             >
-              O Windows "fecha" de verdade só ao reiniciar: desligar com a inicialização rápida
-              ligada mantém o mesmo tempo de funcionamento.
+              {t(
+                'O Windows "fecha" de verdade só ao reiniciar: desligar com a inicialização rápida ligada mantém o mesmo tempo de funcionamento.',
+              )}
             </InfoCard>
             <InfoCard
               icon={Thermometer}
-              title="Temperatura"
+              title={t("Temperatura")}
               value={temp.value}
               tone={temp.tone}
               detail={temp.detail}
             >
-              Até 70 °C é tranquilo. Entre 70 e 85 °C é comum sob carga. Acima de 85 °C por muito
-              tempo o processador reduz a velocidade para se proteger.
+              {t(
+                "Até 70 °C é tranquilo. Entre 70 e 85 °C é comum sob carga. Acima de 85 °C por muito tempo o processador reduz a velocidade para se proteger.",
+              )}
             </InfoCard>
           </div>
         </div>
 
         <div className="min-w-0 space-y-2">
-          <h3 className="text-lg font-semibold tracking-tight">Maiores consumidores</h3>
+          <h3 className="text-lg font-semibold tracking-tight">{t("Maiores consumidores")}</h3>
           <ProcessList compact limit={8} refreshMs={3000} />
         </div>
       </div>
@@ -197,7 +207,7 @@ function InfoCard({
             onClick={() => setOpen((v) => !v)}
             className="flex items-center gap-1 rounded-md text-xs font-semibold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring"
           >
-            {open ? "Menos" : "Saiba mais"}
+            {open ? t("Menos") : t("Saiba mais")}
             <ChevronDown
               aria-hidden
               className={cn("size-3.5 transition-transform", open && "rotate-180")}

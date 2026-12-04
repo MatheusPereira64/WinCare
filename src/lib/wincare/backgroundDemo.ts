@@ -5,6 +5,7 @@
  */
 import type { ActiveAlert, AlertType, BackgroundSettingsPatch, BackgroundState } from "./types";
 
+import { t, tn } from "@/lib/i18n";
 const DAY = 86_400_000;
 const UPDATE_STALE_DAYS = 45;
 
@@ -14,6 +15,7 @@ const demo = {
   openAtLogin: false,
   monitorEnabled: true,
   types: {
+    diskHealth: true,
     disk: true,
     temperature: true,
     defender: true,
@@ -46,9 +48,11 @@ export function demoBackgroundState(lastUpdate: string, now = Date.now()): Backg
   ) {
     active.push({
       type: "windowsUpdate",
-      title: `Windows sem atualizar há ${days} dias`,
-      body: "Atualizações corrigem falhas de segurança. Abra o Windows Update para ficar em dia.",
-      short: `Windows sem atualizar há ${days} dias`,
+      title: t("Windows sem atualizar há {days} dias", { days }),
+      body: t(
+        "Atualizações corrigem falhas de segurança. Abra o Windows Update para ficar em dia.",
+      ),
+      short: t("Windows sem atualizar há {days} dias", { days }),
       since: at,
       route: "/",
     });
@@ -67,17 +71,18 @@ export function demoBackgroundState(lastUpdate: string, now = Date.now()): Backg
       snoozeUntil: demo.snoozeUntil > now ? demo.snoozeUntil : 0,
       lastCheckAt: at,
       checks: {
-        disk: check("C: 133 GB livres (72% usado)"),
+        diskHealth: check(t("2 discos sem problema no Windows")),
+        disk: check(t("C: 133 GB livres (72% usado)")),
         temperature: check("CPU 48 °C · GPU 52 °C"),
-        defender: check("Proteção em tempo real ligada"),
+        defender: check(t("Proteção em tempo real ligada")),
         windowsUpdate: check(
           days === null
-            ? "Não foi possível ler o Windows Update"
-            : `Última atualização há ${days} ${days === 1 ? "dia" : "dias"}`,
+            ? t("Não foi possível ler o Windows Update")
+            : tn(days, "Última atualização há {n} dia", "Última atualização há {n} dias"),
         ),
-        diskGrowth: check("2 unidades vigiadas (aviso com +1 GB em 30 min)"),
-        newProgram: check("142 programas conhecidos"),
-        windowsUpdateBusy: check("TiWorker: 17% do processador agora"),
+        diskGrowth: check(t("2 unidades vigiadas (aviso com +1 GB em 30 min)")),
+        newProgram: check(t("142 programas conhecidos")),
+        windowsUpdateBusy: check(t("TiWorker: 17% do processador agora")),
       },
       active,
     },

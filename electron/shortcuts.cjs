@@ -12,6 +12,7 @@ const { app, ipcMain, shell } = require("electron");
 
 const logger = require("./logger.cjs");
 
+const { t } = require("./i18n.cjs");
 const NAME = "WinCare.lnk";
 
 let deps = null;
@@ -25,7 +26,7 @@ function shortcutOptions() {
   return {
     target: exe,
     cwd: path.dirname(exe),
-    description: "WinCare — Central de manutenção do Windows",
+    description: t("WinCare — Central de manutenção do Windows"),
     icon: deps.iconPath || exe,
     iconIndex: 0,
     appUserModelId: deps.appId,
@@ -78,7 +79,8 @@ function state() {
 }
 
 function setShortcuts(patch = {}) {
-  if (!deps.supported()) return { ...state(), ok: false, reason: "Só no app instalado pelo ZIP." };
+  if (!deps.supported())
+    return { ...state(), ok: false, reason: t("Só no app instalado pelo ZIP.") };
   try {
     if (typeof patch.startMenu === "boolean") {
       if (patch.startMenu) writeShortcut(startMenuPath());
@@ -90,7 +92,7 @@ function setShortcuts(patch = {}) {
     }
   } catch (error) {
     logger.warn("shortcuts", "Falha", error instanceof Error ? error.message : error);
-    return { ...state(), ok: false, reason: "Não foi possível alterar o atalho." };
+    return { ...state(), ok: false, reason: t("Não foi possível alterar o atalho.") };
   }
   return state();
 }

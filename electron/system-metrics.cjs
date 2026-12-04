@@ -237,5 +237,7 @@ module.exports = {
   readCpuUsagePercent,
   collectCpuTempC,
   collectGpuMetrics,
+  collectNvidiaGpu,
   enrichSystemInfo,
+  parseGpuJson,
 };

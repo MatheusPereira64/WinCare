@@ -7,12 +7,47 @@ import { cn } from "@/lib/utils";
 import { exportTable, type ExportFormat, type ExportPayload } from "@/lib/wincare/explorer";
 import { isNative } from "@/lib/wincare/bridge";
 
+import { t } from "@/lib/i18n";
 const FORMATS: { value: ExportFormat; label: string; title: string }[] = [
-  { value: "xlsx", label: "Excel", title: "Planilha do Excel (.xlsx)" },
-  { value: "csv", label: "CSV", title: "Planilha CSV (abre no Excel e no Google Planilhas)" },
-  { value: "pdf", label: "PDF", title: "Documento PDF para imprimir ou enviar" },
-  { value: "html", label: "HTML", title: "Página HTML para abrir no navegador" },
-  { value: "txt", label: "Texto", title: "Texto simples (.txt)" },
+  {
+    value: "xlsx",
+    get label() {
+      return t("Excel");
+    },
+    get title() {
+      return t("Planilha do Excel (.xlsx)");
+    },
+  },
+  {
+    value: "csv",
+    label: "CSV",
+    get title() {
+      return t("Planilha CSV (abre no Excel e no Google Planilhas)");
+    },
+  },
+  {
+    value: "pdf",
+    label: "PDF",
+    get title() {
+      return t("Documento PDF para imprimir ou enviar");
+    },
+  },
+  {
+    value: "html",
+    label: "HTML",
+    get title() {
+      return t("Página HTML para abrir no navegador");
+    },
+  },
+  {
+    value: "txt",
+    get label() {
+      return t("Texto");
+    },
+    get title() {
+      return t("Texto simples (.txt)");
+    },
+  },
 ];
 
 /**
@@ -37,12 +72,12 @@ export function ExportButtons({
     setBusy(format);
     try {
       const out = await exportTable({ ...build(), format });
-      if (out.ok) toast.success("Arquivo exportado.", { description: out.path });
+      if (out.ok) toast.success(t("Arquivo exportado."), { description: out.path });
       else if (out.reason !== "cancelled") {
-        toast.error("Não foi possível exportar.", { description: out.reason });
+        toast.error(t("Não foi possível exportar."), { description: out.reason });
       }
     } catch (error) {
-      toast.error("Não foi possível exportar.", {
+      toast.error(t("Não foi possível exportar."), {
         description: error instanceof Error ? error.message : undefined,
       });
     } finally {
@@ -53,11 +88,11 @@ export function ExportButtons({
   return (
     <div
       role="group"
-      aria-label="Exportar resultado"
+      aria-label={t("Exportar resultado")}
       className={cn("flex flex-wrap items-center gap-1.5", className)}
     >
       <span className="flex items-center gap-1 text-xs text-muted-foreground">
-        <Download aria-hidden className="size-3.5" /> Exportar
+        <Download aria-hidden className="size-3.5" /> {t("Exportar")}
       </span>
       {formats.map((f) => (
         <Button

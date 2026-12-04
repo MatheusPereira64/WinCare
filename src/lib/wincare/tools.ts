@@ -1,12 +1,18 @@
 import type { Tool, ToolCategory } from "./types";
 
+import { t } from "@/lib/i18n";
 export const TOOLS: Tool[] = [
   // ---------------- Reparo ----------------
   {
     id: "restore-point",
-    name: "Criar ponto de restauração",
-    description:
-      "Salva o estado atual do Windows para você poder voltar atrás. O Windows permite um ponto a cada 24 horas.",
+    get name() {
+      return t("Criar ponto de restauração");
+    },
+    get description() {
+      return t(
+        "Salva o estado atual do Windows para você poder voltar atrás. O Windows permite um ponto a cada 24 horas.",
+      );
+    },
     command: "Checkpoint-Computer",
     commandPreview: "Checkpoint-Computer -RestorePointType MODIFY_SETTINGS",
     nativeAction: "restore-point",
@@ -18,8 +24,12 @@ export const TOOLS: Tool[] = [
   },
   {
     id: "rstrui",
-    name: "Restaurar o sistema",
-    description: "Abre o assistente do Windows para voltar a um ponto de restauração.",
+    get name() {
+      return t("Restaurar o sistema");
+    },
+    get description() {
+      return t("Abre o assistente do Windows para voltar a um ponto de restauração.");
+    },
     command: "rstrui",
     category: "repair",
     risk: "warning",
@@ -28,8 +38,12 @@ export const TOOLS: Tool[] = [
   },
   {
     id: "system-protection",
-    name: "Proteção do Sistema",
-    description: "Ativa ou desativa os pontos de restauração por unidade.",
+    get name() {
+      return t("Proteção do Sistema");
+    },
+    get description() {
+      return t("Ativa ou desativa os pontos de restauração por unidade.");
+    },
     command: "SystemPropertiesProtection",
     category: "repair",
     risk: "safe",
@@ -38,9 +52,14 @@ export const TOOLS: Tool[] = [
   },
   {
     id: "sfc",
-    name: "Verificar arquivos do sistema",
-    description:
-      "Analisa todos os arquivos protegidos do Windows e substitui automaticamente os que estiverem corrompidos por cópias íntegras. Pode levar 10–30 minutos.",
+    get name() {
+      return t("Verificar arquivos do sistema");
+    },
+    get description() {
+      return t(
+        "Analisa todos os arquivos protegidos do Windows e substitui automaticamente os que estiverem corrompidos por cópias íntegras. Pode levar 10–30 minutos.",
+      );
+    },
     command: "sfc /scannow",
     category: "repair",
     risk: "safe",
@@ -50,9 +69,14 @@ export const TOOLS: Tool[] = [
   },
   {
     id: "dism-check",
-    name: "DISM CheckHealth",
-    description:
-      "Verificação rápida que informa se a imagem do Windows já foi marcada como corrompida.",
+    get name() {
+      return t("DISM CheckHealth");
+    },
+    get description() {
+      return t(
+        "Verificação rápida que informa se a imagem do Windows já foi marcada como corrompida.",
+      );
+    },
     command: "DISM /Online /Cleanup-Image /CheckHealth",
     category: "repair",
     risk: "safe",
@@ -62,9 +86,14 @@ export const TOOLS: Tool[] = [
   },
   {
     id: "dism-scan",
-    name: "DISM ScanHealth",
-    description:
-      "Faz uma varredura completa da imagem do Windows procurando corrupção de componentes. Pode levar vários minutos.",
+    get name() {
+      return t("DISM ScanHealth");
+    },
+    get description() {
+      return t(
+        "Faz uma varredura completa da imagem do Windows procurando corrupção de componentes. Pode levar vários minutos.",
+      );
+    },
     command: "DISM /Online /Cleanup-Image /ScanHealth",
     category: "repair",
     risk: "safe",
@@ -74,9 +103,14 @@ export const TOOLS: Tool[] = [
   },
   {
     id: "dism-restore",
-    name: "Restaurar imagem do Windows",
-    description:
-      "Repara a imagem do Windows baixando os arquivos íntegros do Windows Update. Requer internet e pode levar 15–30 minutos.",
+    get name() {
+      return t("Restaurar imagem do Windows");
+    },
+    get description() {
+      return t(
+        "Repara a imagem do Windows baixando os arquivos íntegros do Windows Update. Requer internet e pode levar 15–30 minutos.",
+      );
+    },
     command: "DISM /Online /Cleanup-Image /RestoreHealth",
     category: "repair",
     risk: "warning",
@@ -88,9 +122,14 @@ export const TOOLS: Tool[] = [
   },
   {
     id: "chkdsk",
-    name: "Verificar disco (somente leitura)",
-    description:
-      "Analisa a estrutura do sistema de arquivos da unidade C: sem alterar nada no disco. Pode demorar conforme o tamanho do disco.",
+    get name() {
+      return t("Verificar disco (somente leitura)");
+    },
+    get description() {
+      return t(
+        "Analisa a estrutura do sistema de arquivos da unidade C: sem alterar nada no disco. Pode demorar conforme o tamanho do disco.",
+      );
+    },
     command: "chkdsk C:",
     category: "repair",
     risk: "safe",
@@ -99,9 +138,14 @@ export const TOOLS: Tool[] = [
   },
   {
     id: "chkdsk-fix",
-    name: "Verificar e corrigir disco",
-    description:
-      "Agenda a correção de erros do sistema de arquivos. Normalmente exige reiniciar o computador.",
+    get name() {
+      return t("Verificar e corrigir disco");
+    },
+    get description() {
+      return t(
+        "Agenda a correção de erros do sistema de arquivos. Normalmente exige reiniciar o computador.",
+      );
+    },
     command: "chkdsk C: /f",
     category: "repair",
     risk: "advanced",
@@ -113,9 +157,14 @@ export const TOOLS: Tool[] = [
   },
   {
     id: "wu-cache",
-    name: "Limpar cache do Windows Update",
-    description:
-      "Rotina automática: para os serviços wuauserv e bits, limpa SoftwareDistribution e catroot2 e reinicia os serviços.",
+    get name() {
+      return t("Limpar cache do Windows Update");
+    },
+    get description() {
+      return t(
+        "Rotina automática: para os serviços wuauserv e bits, limpa SoftwareDistribution e catroot2 e reinicia os serviços.",
+      );
+    },
     command:
       'net stop wuauserv && net stop bits && rd /s /q "%windir%\\SoftwareDistribution" && rd /s /q "%windir%\\System32\\catroot2" && net start wuauserv && net start bits',
     category: "repair",
@@ -128,9 +177,14 @@ export const TOOLS: Tool[] = [
   // ---------------- Limpeza ----------------
   {
     id: "temp",
-    name: "Limpar arquivos temporários",
-    description:
-      "Remove o conteúdo de %temp% e da pasta Temp do Windows. Arquivos em uso são mantidos.",
+    get name() {
+      return t("Limpar arquivos temporários");
+    },
+    get description() {
+      return t(
+        "Remove o conteúdo de %temp% e da pasta Temp do Windows. Arquivos em uso são mantidos.",
+      );
+    },
     command:
       "powershell -NoProfile -ExecutionPolicy Bypass -Command \"$dirs = @($env:TEMP, (Join-Path $env:WINDIR 'Temp')); function Measure-Temp { ($dirs | ForEach-Object { Get-ChildItem -LiteralPath $_ -Recurse -Force -File -ErrorAction SilentlyContinue } | Measure-Object -Property Length -Sum).Sum }; $before = Measure-Temp; $dirs | ForEach-Object { Get-ChildItem -LiteralPath $_ -Force -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue }; $after = Measure-Temp; Write-Output ('Temporarios limpos: ' + [math]::Round(($before - $after) / 1MB, 1) + ' MB liberados.')\"",
     commandPreview: "powershell … remove o conteúdo de %TEMP% e %WINDIR%\\Temp",
@@ -141,9 +195,14 @@ export const TOOLS: Tool[] = [
   },
   {
     id: "prefetch",
-    name: "Limpar Prefetch",
-    description:
-      "Apaga os arquivos de pré-carregamento. O Windows recria conforme você usa os programas.",
+    get name() {
+      return t("Limpar Prefetch");
+    },
+    get description() {
+      return t(
+        "Apaga os arquivos de pré-carregamento. O Windows recria conforme você usa os programas.",
+      );
+    },
     command:
       "powershell -NoProfile -ExecutionPolicy Bypass -Command \"Get-ChildItem -LiteralPath (Join-Path $env:WINDIR 'Prefetch') -Force -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue; Write-Output 'Prefetch limpo.'\"",
     commandPreview: "powershell … remove o conteúdo de %WINDIR%\\Prefetch",
@@ -155,8 +214,12 @@ export const TOOLS: Tool[] = [
   },
   {
     id: "icon-cache",
-    name: "Limpar cache do Windows",
-    description: "Recria o cache de ícones e miniaturas, corrigindo imagens quebradas.",
+    get name() {
+      return t("Limpar cache do Windows");
+    },
+    get description() {
+      return t("Recria o cache de ícones e miniaturas, corrigindo imagens quebradas.");
+    },
     command:
       "powershell -NoProfile -ExecutionPolicy Bypass -Command \"Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue; Start-Sleep -Seconds 1; Get-ChildItem -LiteralPath (Join-Path $env:LOCALAPPDATA 'Microsoft\\Windows\\Explorer') -Filter *.db -Force -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue; Start-Process explorer; Write-Output 'Cache de icones recriado.'\"",
     commandPreview: "powershell … reinicia o Explorer e recria o cache de ícones",
@@ -167,8 +230,12 @@ export const TOOLS: Tool[] = [
   },
   {
     id: "cleanmgr",
-    name: "Abrir Limpeza de Disco",
-    description: "Abre a ferramenta nativa cleanmgr para escolher o que remover.",
+    get name() {
+      return t("Abrir Limpeza de Disco");
+    },
+    get description() {
+      return t("Abre a ferramenta nativa cleanmgr para escolher o que remover.");
+    },
     command: "cleanmgr",
     category: "cleanup",
     risk: "safe",
@@ -179,8 +246,12 @@ export const TOOLS: Tool[] = [
   // ---------------- Sistema ----------------
   {
     id: "devmgmt",
-    name: "Gerenciador de Dispositivos",
-    description: "Drivers e hardware instalados.",
+    get name() {
+      return t("Gerenciador de Dispositivos");
+    },
+    get description() {
+      return t("Drivers e hardware instalados.");
+    },
     command: "devmgmt.msc",
     category: "system",
     risk: "safe",
@@ -189,8 +260,12 @@ export const TOOLS: Tool[] = [
   },
   {
     id: "diskmgmt",
-    name: "Gerenciamento de Disco",
-    description: "Partições, volumes e letras de unidade.",
+    get name() {
+      return t("Gerenciamento de Disco");
+    },
+    get description() {
+      return t("Partições, volumes e letras de unidade.");
+    },
     command: "diskmgmt.msc",
     category: "system",
     risk: "warning",
@@ -199,8 +274,12 @@ export const TOOLS: Tool[] = [
   },
   {
     id: "services",
-    name: "Serviços",
-    description: "Serviços do Windows e seu tipo de inicialização.",
+    get name() {
+      return t("Serviços");
+    },
+    get description() {
+      return t("Serviços do Windows e seu tipo de inicialização.");
+    },
     command: "services.msc",
     category: "system",
     risk: "warning",
@@ -209,8 +288,12 @@ export const TOOLS: Tool[] = [
   },
   {
     id: "regedit",
-    name: "Editor de Registro",
-    description: "Alterações incorretas aqui podem impedir o Windows de iniciar.",
+    get name() {
+      return t("Editor de Registro");
+    },
+    get description() {
+      return t("Alterações incorretas aqui podem impedir o Windows de iniciar.");
+    },
     command: "regedit",
     category: "system",
     risk: "advanced",
@@ -220,8 +303,12 @@ export const TOOLS: Tool[] = [
   },
   {
     id: "eventvwr",
-    name: "Visualizador de Eventos",
-    description: "Logs de erros, avisos e travamentos do sistema.",
+    get name() {
+      return t("Visualizador de Eventos");
+    },
+    get description() {
+      return t("Logs de erros, avisos e travamentos do sistema.");
+    },
     command: "eventvwr",
     category: "system",
     risk: "safe",
@@ -230,8 +317,12 @@ export const TOOLS: Tool[] = [
   },
   {
     id: "taskmgr",
-    name: "Gerenciador de Tarefas",
-    description: "Processos, desempenho e programas de inicialização.",
+    get name() {
+      return t("Gerenciador de Tarefas");
+    },
+    get description() {
+      return t("Processos, desempenho e programas de inicialização.");
+    },
     command: "taskmgr",
     category: "system",
     risk: "safe",
@@ -240,8 +331,12 @@ export const TOOLS: Tool[] = [
   },
   {
     id: "control",
-    name: "Painel de Controle",
-    description: "Painel de Controle clássico do Windows.",
+    get name() {
+      return t("Painel de Controle");
+    },
+    get description() {
+      return t("Painel de Controle clássico do Windows.");
+    },
     command: "control",
     category: "system",
     risk: "safe",
@@ -250,8 +345,12 @@ export const TOOLS: Tool[] = [
   },
   {
     id: "ms-settings",
-    name: "Configurações",
-    description: "Aplicativo Configurações do Windows 11.",
+    get name() {
+      return t("Configurações");
+    },
+    get description() {
+      return t("Aplicativo Configurações do Windows 11.");
+    },
     command: "start ms-settings:",
     category: "system",
     risk: "safe",
@@ -260,8 +359,12 @@ export const TOOLS: Tool[] = [
   },
   {
     id: "shutdown-1",
-    name: "Desligar em 1 minuto",
-    description: "Agenda o desligamento do Windows em 60 segundos (shutdown /s /t 60).",
+    get name() {
+      return t("Desligar em 1 minuto");
+    },
+    get description() {
+      return t("Agenda o desligamento do Windows em 60 segundos (shutdown /s /t 60).");
+    },
     command: "shutdown /s /t 60",
     category: "system",
     risk: "advanced",
@@ -270,8 +373,12 @@ export const TOOLS: Tool[] = [
   },
   {
     id: "shutdown-5",
-    name: "Desligar em 5 minutos",
-    description: "Agenda o desligamento do Windows em 5 minutos (shutdown /s /t 300).",
+    get name() {
+      return t("Desligar em 5 minutos");
+    },
+    get description() {
+      return t("Agenda o desligamento do Windows em 5 minutos (shutdown /s /t 300).");
+    },
     command: "shutdown /s /t 300",
     category: "system",
     risk: "advanced",
@@ -280,8 +387,12 @@ export const TOOLS: Tool[] = [
   },
   {
     id: "shutdown-15",
-    name: "Desligar em 15 minutos",
-    description: "Agenda o desligamento do Windows em 15 minutos (shutdown /s /t 900).",
+    get name() {
+      return t("Desligar em 15 minutos");
+    },
+    get description() {
+      return t("Agenda o desligamento do Windows em 15 minutos (shutdown /s /t 900).");
+    },
     command: "shutdown /s /t 900",
     category: "system",
     risk: "advanced",
@@ -290,8 +401,12 @@ export const TOOLS: Tool[] = [
   },
   {
     id: "shutdown-60",
-    name: "Desligar em 1 hora",
-    description: "Agenda o desligamento do Windows em 60 minutos (shutdown /s /t 3600).",
+    get name() {
+      return t("Desligar em 1 hora");
+    },
+    get description() {
+      return t("Agenda o desligamento do Windows em 60 minutos (shutdown /s /t 3600).");
+    },
     command: "shutdown /s /t 3600",
     category: "system",
     risk: "advanced",
@@ -300,8 +415,12 @@ export const TOOLS: Tool[] = [
   },
   {
     id: "shutdown-abort",
-    name: "Cancelar desligamento",
-    description: "Cancela um desligamento ou reinício já agendado (shutdown /a).",
+    get name() {
+      return t("Cancelar desligamento");
+    },
+    get description() {
+      return t("Cancela um desligamento ou reinício já agendado (shutdown /a).");
+    },
     command: "shutdown /a",
     category: "system",
     risk: "safe",
@@ -311,8 +430,12 @@ export const TOOLS: Tool[] = [
   // ---------------- Disco / integridade ----------------
   {
     id: "smart",
-    name: "Status SMART dos discos",
-    description: "Consulta o autodiagnóstico dos discos instalados.",
+    get name() {
+      return t("Status SMART dos discos");
+    },
+    get description() {
+      return t("Consulta o autodiagnóstico dos discos instalados.");
+    },
     command:
       "powershell -NoProfile -ExecutionPolicy Bypass -Command \"Get-CimInstance Win32_DiskDrive | Select-Object Model, Status, @{N='SizeGB';E={[math]::Round($_.Size / 1GB)}} | Format-Table -AutoSize | Out-String -Width 120\"",
     commandPreview: "Get-CimInstance Win32_DiskDrive",
@@ -322,8 +445,12 @@ export const TOOLS: Tool[] = [
   },
   {
     id: "disk-space",
-    name: "Espaço livre por unidade",
-    description: "Lista as unidades com espaço livre e total.",
+    get name() {
+      return t("Espaço livre por unidade");
+    },
+    get description() {
+      return t("Lista as unidades com espaço livre e total.");
+    },
     command:
       "powershell -NoProfile -ExecutionPolicy Bypass -Command \"Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=3' | Select-Object DeviceID, @{N='LivreGB';E={[math]::Round($_.FreeSpace / 1GB, 1)}}, @{N='TotalGB';E={[math]::Round($_.Size / 1GB, 1)}} | Format-Table -AutoSize | Out-String -Width 120\"",
     commandPreview: "Get-CimInstance Win32_LogicalDisk",
@@ -333,9 +460,14 @@ export const TOOLS: Tool[] = [
   },
   {
     id: "optimize-drives",
-    name: "Otimizar unidades",
-    description:
-      "Roda a otimização do Windows em todas as unidades: TRIM nos SSDs e desfragmentação nos HDs. Pode levar alguns minutos.",
+    get name() {
+      return t("Otimizar unidades");
+    },
+    get description() {
+      return t(
+        "Roda a otimização do Windows em todas as unidades: TRIM nos SSDs e desfragmentação nos HDs. Pode levar alguns minutos.",
+      );
+    },
     command: "defrag /C /O /U /V",
     commandPreview: "defrag /C /O (todas as unidades)",
     category: "disk",
@@ -349,8 +481,12 @@ export const TOOLS: Tool[] = [
   // Destinos fixos (sem campo de host livre — no Electron, input nativo travava a UI).
   {
     id: "ping-google",
-    name: "Ping — Google DNS",
-    description: "Envia 4 pacotes para 8.8.8.8 e mede latência e perda.",
+    get name() {
+      return t("Ping — Google DNS");
+    },
+    get description() {
+      return t("Envia 4 pacotes para 8.8.8.8 e mede latência e perda.");
+    },
     command: "ping -n 4 -w 2000 8.8.8.8",
     category: "network",
     risk: "safe",
@@ -359,8 +495,12 @@ export const TOOLS: Tool[] = [
   },
   {
     id: "ping-cloudflare",
-    name: "Ping — Cloudflare",
-    description: "Envia 4 pacotes para 1.1.1.1 e mede latência e perda.",
+    get name() {
+      return t("Ping — Cloudflare");
+    },
+    get description() {
+      return t("Envia 4 pacotes para 1.1.1.1 e mede latência e perda.");
+    },
     command: "ping -n 4 -w 2000 1.1.1.1",
     category: "network",
     risk: "safe",
@@ -369,8 +509,12 @@ export const TOOLS: Tool[] = [
   },
   {
     id: "dns-google",
-    name: "DNS — google.com",
-    description: "Consulta DNS de google.com via nslookup.",
+    get name() {
+      return t("DNS — google.com");
+    },
+    get description() {
+      return t("Consulta DNS de google.com via nslookup.");
+    },
     command: "nslookup google.com",
     category: "network",
     risk: "safe",
@@ -379,8 +523,12 @@ export const TOOLS: Tool[] = [
   },
   {
     id: "dns-cloudflare",
-    name: "DNS — cloudflare.com",
-    description: "Consulta DNS de cloudflare.com via nslookup.",
+    get name() {
+      return t("DNS — cloudflare.com");
+    },
+    get description() {
+      return t("Consulta DNS de cloudflare.com via nslookup.");
+    },
     command: "nslookup cloudflare.com",
     category: "network",
     risk: "safe",
@@ -389,8 +537,12 @@ export const TOOLS: Tool[] = [
   },
   {
     id: "tracert-google",
-    name: "Tracert — google.com",
-    description: "Mostra os saltos até google.com (máx. 12 saltos).",
+    get name() {
+      return t("Tracert — google.com");
+    },
+    get description() {
+      return t("Mostra os saltos até google.com (máx. 12 saltos).");
+    },
     command: "tracert -h 12 -w 1500 -d google.com",
     category: "network",
     risk: "safe",
@@ -399,8 +551,12 @@ export const TOOLS: Tool[] = [
   },
   {
     id: "ipconfig-all",
-    name: "Configuração de IP (completa)",
-    description: "Lista adaptadores, endereços IP, DNS e gateways (ipconfig /all).",
+    get name() {
+      return t("Configuração de IP (completa)");
+    },
+    get description() {
+      return t("Lista adaptadores, endereços IP, DNS e gateways (ipconfig /all).");
+    },
     command: "ipconfig /all",
     category: "network",
     risk: "safe",
@@ -409,8 +565,12 @@ export const TOOLS: Tool[] = [
   },
   {
     id: "flushdns",
-    name: "Limpar cache DNS",
-    description: "Apaga o cache de resolução de nomes (ipconfig /flushdns).",
+    get name() {
+      return t("Limpar cache DNS");
+    },
+    get description() {
+      return t("Apaga o cache de resolução de nomes (ipconfig /flushdns).");
+    },
     command: "ipconfig /flushdns",
     category: "network",
     risk: "safe",
@@ -418,8 +578,12 @@ export const TOOLS: Tool[] = [
   },
   {
     id: "renew-ip",
-    name: "Renovar IP",
-    description: "Libera o IP atual e solicita um novo ao DHCP (release + renew).",
+    get name() {
+      return t("Renovar IP");
+    },
+    get description() {
+      return t("Libera o IP atual e solicita um novo ao DHCP (release + renew).");
+    },
     command: "ipconfig /release && ipconfig /renew",
     category: "network",
     risk: "warning",
@@ -429,8 +593,12 @@ export const TOOLS: Tool[] = [
   },
   {
     id: "winsock",
-    name: "Reset Winsock",
-    description: "Redefine o catálogo Winsock. Pode exigir reiniciar o PC.",
+    get name() {
+      return t("Reset Winsock");
+    },
+    get description() {
+      return t("Redefine o catálogo Winsock. Pode exigir reiniciar o PC.");
+    },
     command: "netsh winsock reset",
     category: "network",
     risk: "warning",
@@ -441,8 +609,12 @@ export const TOOLS: Tool[] = [
   },
   {
     id: "tcpip",
-    name: "Reset TCP/IP",
-    description: "Redefine a pilha TCP/IP. Pode exigir reiniciar o PC.",
+    get name() {
+      return t("Reset TCP/IP");
+    },
+    get description() {
+      return t("Redefine a pilha TCP/IP. Pode exigir reiniciar o PC.");
+    },
     command: "netsh int ip reset",
     category: "network",
     risk: "advanced",
@@ -453,8 +625,12 @@ export const TOOLS: Tool[] = [
   },
   {
     id: "speedtest",
-    name: "Velocidade da conexão",
-    description: "Baixa 1 MB de um servidor Cloudflare e estima o download em Mbps.",
+    get name() {
+      return t("Velocidade da conexão");
+    },
+    get description() {
+      return t("Baixa 1 MB de um servidor Cloudflare e estima o download em Mbps.");
+    },
     command:
       "powershell -NoProfile -ExecutionPolicy Bypass -Command \"$ErrorActionPreference='Stop'; $sw=[Diagnostics.Stopwatch]::StartNew(); Invoke-WebRequest -Uri 'https://speed.cloudflare.com/__down?bytes=1048576' -UseBasicParsing | Out-Null; $sw.Stop(); $s=$sw.Elapsed.TotalSeconds; $mb=[math]::Round(8/$s,1); Write-Output ('Download: ' + $mb + ' Mbps em ' + [math]::Round($s,1) + 's')\"",
     commandPreview: "powershell … download de teste Cloudflare (1 MB)",
@@ -465,8 +641,12 @@ export const TOOLS: Tool[] = [
   },
   {
     id: "wifi-profiles",
-    name: "Perfis Wi‑Fi salvos",
-    description: "Lista os perfis de rede sem fio guardados neste PC.",
+    get name() {
+      return t("Perfis Wi‑Fi salvos");
+    },
+    get description() {
+      return t("Lista os perfis de rede sem fio guardados neste PC.");
+    },
     command: "netsh wlan show profiles",
     category: "network",
     risk: "safe",
@@ -475,8 +655,12 @@ export const TOOLS: Tool[] = [
   },
   {
     id: "wifi-interfaces",
-    name: "Interfaces Wi‑Fi",
-    description: "Mostra o estado das interfaces WLAN (conexão, sinal, canal).",
+    get name() {
+      return t("Interfaces Wi‑Fi");
+    },
+    get description() {
+      return t("Mostra o estado das interfaces WLAN (conexão, sinal, canal).");
+    },
     command: "netsh wlan show interfaces",
     category: "network",
     risk: "safe",
@@ -491,31 +675,49 @@ export const TOOL_GROUPS: Partial<
 > = {
   repair: [
     {
-      label: "Rede de segurança",
-      hint: "Crie um ponto antes de mudanças grandes e volte atrás se algo der errado.",
+      get label() {
+        return t("Rede de segurança");
+      },
+      get hint() {
+        return t("Crie um ponto antes de mudanças grandes e volte atrás se algo der errado.");
+      },
       compact: true,
       ids: ["restore-point", "rstrui", "system-protection"],
     },
     {
-      label: "Diagnóstico",
-      hint: "Só analisam: não alteram nada no sistema.",
+      get label() {
+        return t("Diagnóstico");
+      },
+      get hint() {
+        return t("Só analisam: não alteram nada no sistema.");
+      },
       ids: ["dism-check", "dism-scan", "chkdsk"],
     },
     {
-      label: "Correção",
-      hint: "Corrigem o que foi encontrado. Podem demorar ou pedir reinicialização.",
+      get label() {
+        return t("Correção");
+      },
+      get hint() {
+        return t("Corrigem o que foi encontrado. Podem demorar ou pedir reinicialização.");
+      },
       ids: ["sfc", "dism-restore", "chkdsk-fix", "wu-cache"],
     },
   ],
   system: [
     {
-      label: "Energia",
-      hint: "Agende o desligamento do PC ou cancele um já agendado.",
+      get label() {
+        return t("Energia");
+      },
+      get hint() {
+        return t("Agende o desligamento do PC ou cancele um já agendado.");
+      },
       compact: true,
       ids: ["shutdown-1", "shutdown-5", "shutdown-15", "shutdown-60", "shutdown-abort"],
     },
     {
-      label: "Consoles do Windows",
+      get label() {
+        return t("Consoles do Windows");
+      },
       compact: true,
       ids: [
         "devmgmt",
@@ -531,7 +733,9 @@ export const TOOL_GROUPS: Partial<
   ],
   network: [
     {
-      label: "Testes de conexão",
+      get label() {
+        return t("Testes de conexão");
+      },
       ids: [
         "speedtest",
         "ping-google",
@@ -542,10 +746,19 @@ export const TOOL_GROUPS: Partial<
         "ipconfig-all",
       ],
     },
-    { label: "Wi‑Fi", ids: ["wifi-interfaces", "wifi-profiles"] },
     {
-      label: "Reparo de rede",
-      hint: "Use quando a internet parar de funcionar. Alguns exigem reiniciar o PC.",
+      get label() {
+        return t("Wi‑Fi");
+      },
+      ids: ["wifi-interfaces", "wifi-profiles"],
+    },
+    {
+      get label() {
+        return t("Reparo de rede");
+      },
+      get hint() {
+        return t("Use quando a internet parar de funcionar. Alguns exigem reiniciar o PC.");
+      },
       ids: ["flushdns", "renew-ip", "winsock", "tcpip"],
     },
   ],
@@ -573,7 +786,13 @@ export function resolveCommand(tool: Tool, target?: string): string {
 }
 
 export const RISK_LABEL: Record<string, string> = {
-  safe: "Seguro",
-  warning: "Atenção",
-  advanced: "Avançado",
+  get safe() {
+    return t("Seguro");
+  },
+  get warning() {
+    return t("Atenção");
+  },
+  get advanced() {
+    return t("Avançado");
+  },
 };

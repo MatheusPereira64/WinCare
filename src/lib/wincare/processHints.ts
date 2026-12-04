@@ -3,26 +3,66 @@
  * em português e sem jargão. Usado na lista de processos e no assistente do
  * Windows Update.
  */
+import { t } from "@/lib/i18n";
+
 const HINTS: Record<string, string> = {
-  tiworker: "Windows Update instalando atualizações",
-  trustedinstaller: "Windows Update instalando componentes",
-  mousocoreworker: "Windows Update procurando e baixando atualizações",
-  usoclient: "Windows Update",
-  wuauclt: "Windows Update",
-  msmpeng: "Antivírus do Windows (Defender) verificando arquivos",
-  mpdefendercoreservice: "Antivírus do Windows (Defender)",
-  searchindexer: "Indexação da busca do Windows",
-  searchprotocolhost: "Indexação da busca do Windows",
-  compattelrunner: "Telemetria de compatibilidade do Windows",
-  dwm: "Desenho das janelas e efeitos visuais",
-  explorer: "Explorador e barra de tarefas",
-  svchost: "Serviços do Windows",
-  "system interrupts": "Interrupções de hardware (drivers)",
-  memcompression: "Compressão de memória do Windows",
-  audiodg: "Áudio do Windows",
-  wmiprvse: "Consultas de sistema (WMI)",
-  onedrive: "Sincronização do OneDrive",
-  wincare: "Este app",
+  get tiworker() {
+    return t("Windows Update instalando atualizações");
+  },
+  get trustedinstaller() {
+    return t("Windows Update instalando componentes");
+  },
+  get mousocoreworker() {
+    return t("Windows Update procurando e baixando atualizações");
+  },
+  get usoclient() {
+    return t("Windows Update");
+  },
+  get wuauclt() {
+    return t("Windows Update");
+  },
+  get msmpeng() {
+    return t("Antivírus do Windows (Defender) verificando arquivos");
+  },
+  get mpdefendercoreservice() {
+    return t("Antivírus do Windows (Defender)");
+  },
+  get searchindexer() {
+    return t("Indexação da busca do Windows");
+  },
+  get searchprotocolhost() {
+    return t("Indexação da busca do Windows");
+  },
+  get compattelrunner() {
+    return t("Telemetria de compatibilidade do Windows");
+  },
+  get dwm() {
+    return t("Desenho das janelas e efeitos visuais");
+  },
+  get explorer() {
+    return t("Explorador e barra de tarefas");
+  },
+  get svchost() {
+    return t("Serviços do Windows");
+  },
+  get "system interrupts"() {
+    return t("Interrupções de hardware (drivers)");
+  },
+  get memcompression() {
+    return t("Compressão de memória do Windows");
+  },
+  get audiodg() {
+    return t("Áudio do Windows");
+  },
+  get wmiprvse() {
+    return t("Consultas de sistema (WMI)");
+  },
+  get onedrive() {
+    return t("Sincronização do OneDrive");
+  },
+  get wincare() {
+    return t("Este app");
+  },
 };
 
 export function processHint(name: string): string | null {

@@ -3,21 +3,52 @@
  * semanas do gráfico, agrupamento da linha do tempo e exportação.
  * Funções puras — recebem `now` para serem testáveis (tests/history.test.cjs).
  */
-import { formatDecimal, plural } from "./format";
+import { formatDecimal } from "./format";
 import { formatBytes } from "./report";
 import type { Tone } from "./tone";
 import type { HealthDay, MaintenanceEvent, MaintenanceHistory, MaintenanceKind } from "./types";
 
+import { intlLocale, t, tn } from "@/lib/i18n";
 export const PERIODS = [7, 30, 90] as const;
 export type PeriodDays = (typeof PERIODS)[number];
 
 export const KIND_META: Record<MaintenanceKind, { label: string; tone: Tone }> = {
-  cleanup: { label: "Limpeza", tone: "success" },
-  uninstall: { label: "Programa removido", tone: "primary" },
-  repair: { label: "Reparo", tone: "primary" },
-  check: { label: "Verificação", tone: "neutral" },
-  optimize: { label: "Otimização", tone: "primary" },
-  safety: { label: "Segurança", tone: "neutral" },
+  cleanup: {
+    get label() {
+      return t("Limpeza");
+    },
+    tone: "success",
+  },
+  uninstall: {
+    get label() {
+      return t("Programa removido");
+    },
+    tone: "primary",
+  },
+  repair: {
+    get label() {
+      return t("Reparo");
+    },
+    tone: "primary",
+  },
+  check: {
+    get label() {
+      return t("Verificação");
+    },
+    tone: "neutral",
+  },
+  optimize: {
+    get label() {
+      return t("Otimização");
+    },
+    tone: "primary",
+  },
+  safety: {
+    get label() {
+      return t("Segurança");
+    },
+    tone: "neutral",
+  },
 };
 
 /** Filtros da linha do tempo (verificações andam junto com reparos). */
@@ -71,7 +102,7 @@ const dayFromKey = (key: string) => {
 
 /** "3 de nov." */
 export function formatShortDate(ts: number, withYear = false) {
-  return new Date(ts).toLocaleDateString("pt-BR", {
+  return new Date(ts).toLocaleDateString(intlLocale(), {
     day: "numeric",
     month: "short",
     ...(withYear ? { year: "numeric" } : {}),
@@ -79,7 +110,7 @@ export function formatShortDate(ts: number, withYear = false) {
 }
 
 export function formatTime(ts: number) {
-  return new Date(ts).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+  return new Date(ts).toLocaleTimeString(intlLocale(), { hour: "2-digit", minute: "2-digit" });
 }
 
 /** "12 min", "1 h 05 min", "40 s". */
@@ -225,7 +256,10 @@ export function weeklyBuckets(
     buckets.push({
       start,
       label: formatShortDate(start),
-      shortLabel: new Date(start).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }),
+      shortLabel: new Date(start).toLocaleDateString(intlLocale(), {
+        day: "2-digit",
+        month: "2-digit",
+      }),
       freedBytes: 0,
       actions: 0,
       health: null,
@@ -270,10 +304,10 @@ export interface DayGroup {
 function dayLabel(ts: number, now: number) {
   const day = startOfDay(ts);
   const today = startOfDay(now);
-  if (day === today) return "Hoje";
-  if (day === addDays(today, -1)) return "Ontem";
+  if (day === today) return t("Hoje");
+  if (day === addDays(today, -1)) return t("Ontem");
   const sameYear = new Date(ts).getFullYear() === new Date(now).getFullYear();
-  return new Date(ts).toLocaleDateString("pt-BR", {
+  return new Date(ts).toLocaleDateString(intlLocale(), {
     weekday: "long",
     day: "numeric",
     month: "long",
@@ -303,24 +337,34 @@ export function freedLabel(event: MaintenanceEvent) {
 /** Frase-resumo do período para o topo da página e para o leitor de tela. */
 export function describeSummary(summary: PeriodSummary) {
   const parts: string[] = [];
-  if (summary.freedBytes > 0) parts.push(`${formatBytes(summary.freedBytes)} liberados`);
+  if (summary.freedBytes > 0)
+    parts.push(t("{size} liberados", { size: formatBytes(summary.freedBytes) }));
   if (summary.programsRemoved.length) {
-    parts.push(plural(summary.programsRemoved.length, "programa removido", "programas removidos"));
+    parts.push(
+      tn(summary.programsRemoved.length, "{n} programa removido", "{n} programas removidos"),
+    );
   }
-  if (summary.repairs) parts.push(plural(summary.repairs, "reparo", "reparos"));
+  if (summary.repairs) parts.push(tn(summary.repairs, "{n} reparo", "{n} reparos"));
   if (!parts.length) return null;
   const last = parts.pop();
-  return parts.length ? `${parts.join(", ")} e ${last}` : last!;
+  return parts.length ? t("{list} e {last}", { list: parts.join(", "), last }) : last!;
 }
 
 export function formatHealthDelta(delta: number) {
-  if (delta === 0) return "estável";
-  return `${delta > 0 ? "+" : "−"}${Math.abs(delta)} ${Math.abs(delta) === 1 ? "ponto" : "pontos"}`;
+  if (delta === 0) return t("estável");
+  return `${delta > 0 ? "+" : "−"}${tn(Math.abs(delta), "{n} ponto", "{n} pontos")}`;
 }
 
 /* ------------------------------ Exportação ------------------------------ */
 
-const SOURCE_LABEL = { manual: "Manual", scheduled: "Agendada" } as const;
+const SOURCE_LABEL = {
+  get manual() {
+    return t("Manual");
+  },
+  get scheduled() {
+    return t("Agendada");
+  },
+};
 
 /**
  * Célula CSV: aspas quando precisa e proteção contra fórmulas (um nome de
@@ -339,30 +383,30 @@ function csvCell(value: string | number | undefined | null) {
  */
 export function historyToCsv(events: MaintenanceEvent[]) {
   const header = [
-    "Data",
-    "Hora",
-    "Tipo",
-    "Ação",
-    "Resultado",
-    "Origem",
-    "Espaço liberado (MB)",
-    "Espaço estimado",
-    "Duração (min)",
-    "Detalhe",
+    t("Data"),
+    t("Hora"),
+    t("Tipo"),
+    t("Ação"),
+    t("Resultado"),
+    t("Origem"),
+    t("Espaço liberado (MB)"),
+    t("Espaço estimado"),
+    t("Duração (min)"),
+    t("Detalhe"),
   ];
   const rows = [...events]
     .sort((a, b) => b.ts - a.ts)
     .map((e) => {
       const date = new Date(e.ts);
       return [
-        date.toLocaleDateString("pt-BR"),
+        date.toLocaleDateString(intlLocale()),
         formatTime(e.ts),
         KIND_META[e.kind].label,
         e.title,
-        e.ok ? "Concluído" : "Falhou",
+        e.ok ? t("Concluído") : t("Falhou"),
         SOURCE_LABEL[e.source],
         e.freedBytes ? formatDecimal(e.freedBytes / 1024 ** 2, 1) : "",
-        e.freedBytes ? (e.estimated ? "Sim" : "Não") : "",
+        e.freedBytes ? (e.estimated ? t("Sim") : t("Não")) : "",
         e.durationMs ? formatDecimal(e.durationMs / 60_000, 1) : "",
         e.detail ?? "",
       ]
@@ -407,7 +451,7 @@ export function historyToJson(
 }
 
 export function exportFileName(days: number, ext: "csv" | "json", now: number) {
-  return `WinCare-historico-${days}-dias-${dayKey(now)}.${ext}`;
+  return t("WinCare-historico-{days}-dias-{date}.{ext}", { days, date: dayKey(now), ext });
 }
 
 /* ------------------------------ Semana × semana ------------------------------ */

@@ -1,4 +1,4 @@
-const { ipcMain } = require("electron");
+const { app, BrowserWindow, ipcMain } = require("electron");
 const logger = require("./logger.cjs");
 const { cleanCleanerTargets, scanCleanerTargets } = require("./cleaner.cjs");
 const {
@@ -47,16 +47,33 @@ const {
   speedTest,
 } = require("./system-tools.cjs");
 const { exportTable } = require("./exporter.cjs");
-const { listProgramUpdates, updateProgram } = require("./program-updates.cjs");
+const {
+  cancelQueue,
+  dismissSummary,
+  enqueueUpdates,
+  ignoreUpdate,
+  initProgramUpdates,
+  listProgramUpdates,
+  queueState,
+  restoreUpdate,
+  setQueueHooks,
+} = require("./program-updates.cjs");
 const { diskHealth } = require("./disk-health.cjs");
+const { problemDevices } = require("./devices.cjs");
+const { notify } = require("./background.cjs");
+const { endSlowApp, runSlowCheck } = require("./slow-check.cjs");
 
-const plural = (n, one, many) => `${n.toLocaleString("pt-BR")} ${n === 1 ? one : many}`;
+const { intlLocale, t, tn } = require("./i18n.cjs");
+const plural = (n, one, many) => `${n.toLocaleString(intlLocale())} ${n === 1 ? one : many}`;
 
 /** Lista curta para o detalhe do histórico: "Chrome, Discord e mais 2". */
 function shortList(names) {
   const list = [...new Set((names || []).filter(Boolean))];
   if (list.length <= 3) return list.join(", ");
-  return `${list.slice(0, 3).join(", ")} e mais ${list.length - 3}`;
+  return t("{join} e mais {length}", {
+    join: list.slice(0, 3).join(", "),
+    length: list.length - 3,
+  });
 }
 
 /* O que cada ação nativa deixa no histórico de manutenção (resultado real). */
@@ -66,8 +83,11 @@ const HISTORY = {
     history.recordEvent({
       kind: "cleanup",
       action: "cleaner",
-      title: "Navegadores e apps limpos",
-      detail: [shortList(out.apps), out.removed ? plural(out.removed, "arquivo", "arquivos") : ""]
+      title: t("Navegadores e apps limpos"),
+      detail: [
+        shortList(out.apps),
+        out.removed ? tn(out.removed, "{n} arquivo", "{n} arquivos") : "",
+      ]
         .filter(Boolean)
         .join(" · "),
       freedBytes: out.freedBytes,
@@ -80,7 +100,7 @@ const HISTORY = {
     history.recordEvent({
       kind: "uninstall",
       action: "uninstall",
-      title: `${out.programName || "Programa"} desinstalado`,
+      title: t("{name} desinstalado", { name: out.programName || t("Programa") }),
       subject: out.programName,
       // Tamanho informado pelo próprio programa no registro: é uma estimativa.
       freedBytes: out.sizeBytes,
@@ -94,11 +114,11 @@ const HISTORY = {
       kind: "cleanup",
       action: "leftovers",
       title: out.programName
-        ? `Sobras de ${out.programName} removidas`
-        : "Sobras de programa removidas",
+        ? t("Sobras de {programName} removidas", { programName: out.programName })
+        : t("Sobras de programa removidas"),
       subject: out.programName,
-      detail: `${plural(out.removed, "item removido", "itens removidos")}${
-        out.failed?.length ? ` · ${plural(out.failed.length, "falhou", "falharam")}` : ""
+      detail: `${tn(out.removed, "{n} item removido", "{n} itens removidos")}${
+        out.failed?.length ? ` · ${tn(out.failed.length, "{n} falhou", "{n} falharam")}` : ""
       }`,
       freedBytes: out.freedBytes,
       // Parte removida já liberou espaço; as falhas ficam no detalhe.
@@ -110,9 +130,18 @@ const HISTORY = {
     history.recordEvent({
       kind: "optimize",
       action: "program-update",
-      title: out.ok ? `${out.name} atualizado` : `${out.name} não foi atualizado`,
+      title: out.ok
+        ? t("{name} atualizado", { name: out.name })
+        : t("{name} não foi atualizado", { name: out.name }),
       subject: out.name,
-      detail: out.ok ? (out.version ? `Versão ${out.version}` : undefined) : out.message,
+      detail: out.ok
+        ? [
+            out.version ? t("Versão {version}", { version: out.version }) : "",
+            out.restartRequired ? out.message : "",
+          ]
+            .filter(Boolean)
+            .join(". ") || undefined
+        : out.message,
       ok: !!out.ok,
     });
   },
@@ -122,7 +151,7 @@ const HISTORY = {
     history.recordEvent({
       kind: "safety",
       action: "restore-point",
-      title: out.ok ? "Ponto de restauração criado" : "Ponto de restauração não foi criado",
+      title: out.ok ? t("Ponto de restauração criado") : t("Ponto de restauração não foi criado"),
       detail: out.ok ? undefined : out.message,
       ok: !!out.ok,
     });
@@ -146,7 +175,7 @@ function handle(channel, fn) {
     try {
       return await fn(payload ?? {});
     } catch (error) {
-      const reason = error instanceof Error ? error.message : "Falha inesperada.";
+      const reason = error instanceof Error ? error.message : t("Falha inesperada.");
       logger.error("native", `${channel} falhou`, reason);
       return { ok: false, reason };
     }
@@ -221,11 +250,46 @@ function registerNativeActions() {
 
   // Processos, proteção, extensões, rede e Bluetooth.
   handle("wincare:diskHealth", (p) => diskHealth({ details: p.details === true }));
+  // Atualizações de programas: a fila roda aqui e continua ao trocar de tela.
+  initProgramUpdates({ dataDir: app.getPath("userData") });
+  setQueueHooks({
+    onChange: (state) => {
+      for (const win of BrowserWindow.getAllWindows()) {
+        if (!win.isDestroyed()) win.webContents.send("wincare:programUpdateQueue", state);
+      }
+    },
+    onItemDone: (out) => HISTORY.programUpdate(out),
+    onFinished: (state) => {
+      const seen = BrowserWindow.getAllWindows().some(
+        (w) => !w.isDestroyed() && w.isVisible() && w.isFocused(),
+      );
+      // Com a janela na frente o resumo aparece na tela; senão, notificação do Windows.
+      if (!seen && state.summary) {
+        notify({
+          title: t("Atualizações de programas: {title}", { title: state.summary.title }),
+          body:
+            state.summary.failures.map((f) => `${f.name}: ${f.message}`).join("\n") ||
+            t("Clique para ver os detalhes."),
+          route: "/programas",
+        });
+      }
+    },
+  });
   handle("wincare:programUpdates", () => listProgramUpdates());
-  handle("wincare:updateProgram", withHistory(updateProgram, HISTORY.programUpdate));
+  handle("wincare:programUpdateEnqueue", ({ ids }) => enqueueUpdates({ ids }));
+  handle("wincare:programUpdateCancel", async () => cancelQueue());
+  handle("wincare:programUpdateState", async () => queueState());
+  handle("wincare:programUpdateDismiss", async () => dismissSummary());
+  // Ignorar uma versão ou todas, e restaurar: só id + escolha fixa; nada de texto livre.
+  handle("wincare:programUpdateIgnore", async ({ id, mode }) => ignoreUpdate({ id, mode }));
+  handle("wincare:programUpdateRestore", async ({ id }) => restoreUpdate({ id }));
   handle("wincare:processes", async () => ({ ok: true, items: await listProcesses() }));
   handle("wincare:endProcess", async (p) => endProcess(p));
   handle("wincare:securityStatus", () => securityStatus());
+  handle("wincare:problemDevices", () => problemDevices());
+  // "Por que meu PC está lento?": mede ~15 s; encerrar só app da última medição.
+  handle("wincare:slowCheck", () => runSlowCheck());
+  handle("wincare:slowCheckEndApp", (p) => endSlowApp(p));
   handle("wincare:browserExtensions", async () => browserExtensions());
   handle("wincare:networkStatus", () => networkStatus());
   handle("wincare:speedTest", () => speedTest());

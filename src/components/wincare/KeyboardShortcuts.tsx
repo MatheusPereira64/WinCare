@@ -13,12 +13,13 @@ import {
 } from "@/lib/wincare/shortcuts";
 import { ModalShell } from "./ConfirmModal";
 
+import { t } from "@/lib/i18n";
 export function KeyCombo({ combos }: { combos: string[][] }) {
   return (
     <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-1">
       {combos.map((combo, i) => (
         <Fragment key={combo.join("+")}>
-          {i > 0 && <span className="text-xs text-muted-foreground">ou</span>}
+          {i > 0 && <span className="text-xs text-muted-foreground">{t("ou")}</span>}
           <span className="inline-flex items-center gap-1">
             {combo.map((key, j) => (
               <Fragment key={key}>
@@ -48,8 +49,8 @@ export function ShortcutTable({ title, items }: { title: string; items: Shortcut
       </caption>
       <thead className="sr-only">
         <tr>
-          <th scope="col">Atalho</th>
-          <th scope="col">Ação</th>
+          <th scope="col">{t("Atalho")}</th>
+          <th scope="col">{t("Ação")}</th>
         </tr>
       </thead>
       <tbody>
@@ -141,14 +142,14 @@ function ShortcutsDialog({ open, onClose }: { open: boolean; onClose: () => void
   return (
     <ModalShell
       open={open}
-      title="Atalhos de teclado"
+      title={t("Atalhos de teclado")}
       icon={<Keyboard className="size-5 shrink-0 text-primary" />}
       className="max-w-2xl"
       describeBody={false}
       onClose={onClose}
       footer={
         <Button type="button" onClick={onClose}>
-          Fechar
+          {t("Fechar")}
         </Button>
       }
     >
@@ -169,9 +170,9 @@ export function ShortcutsButton() {
       variant="ghost"
       size="icon"
       className="shrink-0 rounded-full"
-      aria-label="Atalhos de teclado"
+      aria-label={t("Atalhos de teclado")}
       aria-keyshortcuts="? F1"
-      title="Atalhos de teclado (?)"
+      title={t("Atalhos de teclado (?)")}
       onClick={openShortcutsHelp}
     >
       <Keyboard />

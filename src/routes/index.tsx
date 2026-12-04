@@ -11,6 +11,7 @@ import { PageHeader } from "@/components/wincare/PageHeader";
 import { Panel } from "@/components/wincare/Panel";
 import { QuickActions } from "@/components/wincare/QuickActions";
 import { RecommendationsPanel } from "@/components/wincare/Recommendations";
+import { SlowPcCheck } from "@/components/wincare/SlowPcCheck";
 import { Sparkline } from "@/components/wincare/Sparkline";
 import { StatCard } from "@/components/wincare/StatCard";
 import { StatusBadge } from "@/components/wincare/StatusBadge";
@@ -23,21 +24,24 @@ import { useStore } from "@/lib/wincare/store";
 import { TONE_FILL, usageTone } from "@/lib/wincare/tone";
 import { formatGb } from "@/lib/wincare/format";
 import { TOOLS } from "@/lib/wincare/tools";
+import { defenderText, lastUpdateText, uptimeText } from "@/lib/wincare/systemText";
 import { isSystemInfoLoading, useDisks, useSystemInfo } from "@/lib/wincare/useSystem";
 
+import { t } from "@/lib/i18n";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Dashboard do sistema | WinCare" },
+      { title: t("Dashboard do sistema | WinCare") },
       {
         name: "description",
-        content:
+        content: t(
           "Veja CPU, memória, disco, tempo ligado, Windows Defender e a saúde geral do computador em tempo real.",
+        ),
       },
-      { property: "og:title", content: "Dashboard do sistema | WinCare" },
+      { property: "og:title", content: t("Dashboard do sistema | WinCare") },
       {
         property: "og:description",
-        content: "Diagnóstico do Windows em tempo real com saúde geral de 0 a 100%.",
+        content: t("Diagnóstico do Windows em tempo real com saúde geral de 0 a 100%."),
       },
     ],
   }),
@@ -60,11 +64,11 @@ function Dashboard() {
     <div className="space-y-6">
       <PageHeader
         icon={LayoutDashboard}
-        title="Dashboard"
+        title={t("Dashboard")}
         subtitle={
           loading
-            ? "Lendo informações do sistema…"
-            : "Estado atual do computador, atualizado a cada 3 segundos."
+            ? t("Lendo informações do sistema…")
+            : t("Estado atual do computador, atualizado a cada 3 segundos.")
         }
       />
 
@@ -78,48 +82,65 @@ function Dashboard() {
                 dot={!loading}
                 tone={loading ? "neutral" : healthy ? "success" : "warning"}
               >
-                {loading ? "Lendo…" : healthy ? "Sistema saudável" : "Requer atenção"}
+                {loading ? t("Lendo…") : healthy ? t("Sistema saudável") : t("Requer atenção")}
               </StatusBadge>
               <StatusBadge>
                 <Monitor className="size-3" aria-hidden /> {info.hostname}
               </StatusBadge>
             </div>
             <p className="max-w-2xl text-sm text-muted-foreground">
-              {info.osName} — build {info.build}. Ligado há {info.uptime}. Última atualização do
-              Windows: {info.lastUpdate}.
+              {t(
+                "{osName} — build {build}. Ligado há {uptime}. Última atualização do Windows: {lastUpdate}.",
+                {
+                  osName: info.osName,
+                  build: info.build,
+                  uptime: uptimeText(info),
+                  lastUpdate: lastUpdateText(info),
+                },
+              )}
             </p>
             <div className="grid max-w-2xl gap-x-6 gap-y-3 @sm/hero:grid-cols-3 @lg/hero:gap-x-8">
               <HeroMeter
                 label="CPU"
                 value={info.cpuUsage}
                 hint={
-                  typeof info.cpuTemperature === "number" ? `${info.cpuTemperature} °C` : undefined
+                  typeof info.cpuTemperature === "number"
+                    ? t("{cpuTemperature} °C", { cpuTemperature: info.cpuTemperature })
+                    : undefined
                 }
               />
               <HeroMeter
-                label="Memória"
+                label={t("Memória")}
                 value={info.memoryUsage}
                 hint={
                   typeof info.memoryUsedGb === "number"
-                    ? `${formatGb(info.memoryUsedGb)} de ${info.memoryTotalGb} GB`
-                    : `${info.memoryTotalGb} GB instalados`
+                    ? t("{memoryUsedGb} de {memoryTotalGb} GB", {
+                        memoryUsedGb: formatGb(info.memoryUsedGb),
+                        memoryTotalGb: info.memoryTotalGb,
+                      })
+                    : t("{memoryTotalGb} GB instalados", { memoryTotalGb: info.memoryTotalGb })
                 }
               />
               <HeroMeter
-                label="Disco C:"
+                label={t("Disco C:")}
                 value={info.diskUsage}
-                hint={`${info.diskTotalGb} GB no total`}
+                hint={t("{diskTotalGb} GB no total", { diskTotalGb: info.diskTotalGb })}
               />
             </div>
             {samples.length > 3 && (
               <div className="max-w-md text-primary">
-                <p className="text-[11px] text-muted-foreground">Saúde nas últimas horas</p>
-                <Sparkline values={samples.map((s) => s.health)} label="Saúde nas últimas horas" />
+                <p className="text-[11px] text-muted-foreground">{t("Saúde nas últimas horas")}</p>
+                <Sparkline
+                  values={samples.map((s) => s.health)}
+                  label={t("Saúde nas últimas horas")}
+                />
               </div>
             )}
           </div>
         </div>
       </Panel>
+
+      <SlowPcCheck />
 
       <RecommendationsPanel variant="compact" info={info} />
 
@@ -143,21 +164,25 @@ function Dashboard() {
               typeof info.gpuTemperature === "number" ? `${info.gpuTemperature} °C` : null,
             ]
               .filter(Boolean)
-              .join(" · ") || "Sensor indisponível"
+              .join(" · ") || t("Sensor indisponível")
           }
           progress={typeof info.gpuUsage === "number" ? info.gpuUsage : 0}
         />
         <StatCard
           icon={<Clock className="size-4" />}
-          label="Tempo ligado"
-          value={info.uptime}
-          hint={`Última atualização do Windows: ${info.lastUpdate}`}
+          label={t("Tempo ligado")}
+          value={uptimeText(info)}
+          hint={t("Última atualização do Windows: {lastUpdate}", {
+            lastUpdate: lastUpdateText(info),
+          })}
         />
         <StatCard
           icon={<ShieldCheck className="size-4" />}
-          label="Windows Defender"
-          value={info.defenderStatus}
-          hint={info.simulated ? "Dados simulados no modo demonstração" : "Lido agora no Windows"}
+          label={t("Windows Defender")}
+          value={defenderText(info)}
+          hint={
+            info.simulated ? t("Dados simulados no modo demonstração") : t("Lido agora no Windows")
+          }
           // Em duas colunas, o terceiro card ocupa a linha inteira em vez de ficar sozinho.
           className={hasBattery ? undefined : "@xl/main:col-span-2 @4xl/main:col-span-1"}
         />
@@ -176,7 +201,7 @@ function Dashboard() {
         <section className="space-y-4">
           <div className="flex items-center gap-2">
             <Star className="size-4 text-warning" aria-hidden />
-            <h2 className="text-lg font-semibold">Favoritos</h2>
+            <h2 className="text-lg font-semibold">{t("Favoritos")}</h2>
           </div>
           <div className="grid gap-4 @4xl/main:grid-cols-2">
             {favoriteTools.map((tool) => (
@@ -202,7 +227,7 @@ function HeroMeter({ label, value, hint }: { label: string; value: number; hint?
       </div>
       <div
         role="progressbar"
-        aria-label={`Uso de ${label}`}
+        aria-label={t("Uso de {label}", { label })}
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={clamped}

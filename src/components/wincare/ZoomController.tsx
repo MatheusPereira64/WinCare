@@ -7,6 +7,7 @@ import { getNative, isNative } from "@/lib/wincare/bridge";
 import { actions, useStore } from "@/lib/wincare/store";
 import { DEFAULT_ZOOM, formatZoom } from "@/lib/wincare/zoom";
 
+import { t } from "@/lib/i18n";
 const ZOOM_TOAST_ID = "wincare-zoom";
 
 /**
@@ -18,10 +19,10 @@ export function ZoomController() {
   useEffect(() => {
     const off = getNative()?.onZoomCommand?.((command) => {
       const zoom = actions.stepZoom(command);
-      toast(`Zoom: ${formatZoom(zoom)}`, {
+      toast(t("Zoom: {zoom}", { zoom: formatZoom(zoom) }), {
         id: ZOOM_TOAST_ID,
         duration: 1600,
-        description: zoom === DEFAULT_ZOOM ? undefined : "Ctrl 0 volta para 100%.",
+        description: zoom === DEFAULT_ZOOM ? undefined : t("Ctrl 0 volta para 100%."),
       });
     });
     return () => off?.();
@@ -41,8 +42,8 @@ export function ZoomIndicator() {
       variant="ghost"
       size="sm"
       className="h-7 shrink-0 gap-1 rounded-full px-2.5 text-xs tabular-nums text-muted-foreground"
-      title="Zoom da interface. Clique para voltar a 100% (Ctrl 0)."
-      aria-label={`Zoom em ${formatZoom(zoom)}. Voltar para 100%`}
+      title={t("Zoom da interface. Clique para voltar a 100% (Ctrl 0).")}
+      aria-label={t("Zoom em {zoom}. Voltar para 100%", { zoom: formatZoom(zoom) })}
       onClick={() => actions.setZoom(DEFAULT_ZOOM)}
     >
       <ZoomIn className="size-3.5" />

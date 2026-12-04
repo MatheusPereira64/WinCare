@@ -1,5 +1,6 @@
 import type { StartupAdvice, StartupImpact, StartupItem } from "./types";
 
+import { t } from "@/lib/i18n";
 interface Rule {
   match: RegExp;
   advice: StartupAdvice;
@@ -13,107 +14,143 @@ const RULES: Rule[] = [
     match: /securityhealth|windows defender|msmpeng|securityhealthsystray/i,
     advice: "keep",
     impact: "low",
-    reason: "Proteção do Windows — mantenha ativo.",
+    get reason() {
+      return t("Proteção do Windows — mantenha ativo.");
+    },
   },
   {
     match:
       /nvidia|nvcontainer|nvbackend|nvdisplay|amd.?catalyst|radeonadrenalin|igfx|intel.*(graphics|display)/i,
     advice: "keep",
     impact: "low",
-    reason: "Driver de vídeo — necessário para o hardware.",
+    get reason() {
+      return t("Driver de vídeo — necessário para o hardware.");
+    },
   },
   {
     match: /realtek|rtkaud|synaptics|elan\s?touch|hid\s?device/i,
     advice: "keep",
     impact: "low",
-    reason: "Driver de áudio ou painel tátil.",
+    get reason() {
+      return t("Driver de áudio ou painel tátil.");
+    },
   },
   {
     match: /ctfmon|runtimebroker|explorer\.exe/i,
     advice: "keep",
     impact: "low",
-    reason: "Componente do Windows.",
+    get reason() {
+      return t("Componente do Windows.");
+    },
   },
   {
     // A própria entrada "Abrir com o Windows" do WinCare (Configurações → Bandeja e alertas).
     match: /wincare/i,
     advice: "keep",
     impact: "low",
-    reason:
-      "Abre o WinCare só na bandeja para avisar sobre disco, temperatura e segurança. Para tirar, use Configurações → Bandeja e alertas.",
+    get reason() {
+      return t(
+        "Abre o WinCare só na bandeja para avisar sobre disco, temperatura e segurança. Para tirar, use Configurações → Bandeja e alertas.",
+      );
+    },
   },
   {
     match: /discord/i,
     advice: "disable",
     impact: "high",
-    reason: "O Discord pesa na inicialização. Abra só quando for usar.",
+    get reason() {
+      return t("O Discord pesa na inicialização. Abra só quando for usar.");
+    },
   },
   {
     match: /\bsteam\b/i,
     advice: "disable",
     impact: "high",
-    reason: "A Steam atrasa a inicialização. Abra quando for jogar.",
+    get reason() {
+      return t("A Steam atrasa a inicialização. Abra quando for jogar.");
+    },
   },
   {
     match: /epicgames|epic games launcher/i,
     advice: "disable",
     impact: "high",
-    reason: "A Epic Games não precisa abrir com o Windows.",
+    get reason() {
+      return t("A Epic Games não precisa abrir com o Windows.");
+    },
   },
   {
     match: /ubisoft|uplay|battle\.net|blizzard|eadesktop|origin\.exe|riotclient/i,
     advice: "disable",
     impact: "high",
-    reason: "Loja de jogos — abra quando for jogar.",
+    get reason() {
+      return t("Loja de jogos — abra quando for jogar.");
+    },
   },
   {
     match: /spotify/i,
     advice: "disable",
     impact: "high",
-    reason: "O Spotify pode esperar; abra depois que o PC ligar.",
+    get reason() {
+      return t("O Spotify pode esperar; abra depois que o PC ligar.");
+    },
   },
   {
     match: /adobe.*(gc|creative|update|arm|gcinvoker)|creative cloud/i,
     advice: "disable",
     impact: "high",
-    reason: "O atualizador da Adobe costuma atrasar a inicialização.",
+    get reason() {
+      return t("O atualizador da Adobe costuma atrasar a inicialização.");
+    },
   },
   {
     match: /skype|utorrent|bittorrent|ccleaner|iotune|yourphone/i,
     advice: "disable",
     impact: "medium",
-    reason: "Não é essencial ao ligar o PC e costuma só ocupar memória.",
+    get reason() {
+      return t("Não é essencial ao ligar o PC e costuma só ocupar memória.");
+    },
   },
   {
     match: /onedrive/i,
     advice: "consider",
     impact: "medium",
-    reason: "Só desative se você não usar a nuvem da Microsoft no dia a dia.",
+    get reason() {
+      return t("Só desative se você não usar a nuvem da Microsoft no dia a dia.");
+    },
   },
   {
     match: /dropbox|googledrivesync|google drive|icloud/i,
     advice: "consider",
     impact: "medium",
-    reason:
-      "Sincronização na nuvem: útil, mas atrasa a inicialização se você não precisar na hora.",
+    get reason() {
+      return t(
+        "Sincronização na nuvem: útil, mas atrasa a inicialização se você não precisar na hora.",
+      );
+    },
   },
   {
     match: /teams|ms-teams/i,
     advice: "consider",
     impact: "high",
-    reason: "O Teams é pesado. Desative se não atender chamadas assim que ligar o PC.",
+    get reason() {
+      return t("O Teams é pesado. Desative se não atender chamadas assim que ligar o PC.");
+    },
   },
   {
     match: /slack|zoom/i,
     advice: "consider",
     impact: "medium",
-    reason: "App de reunião/chat — abra quando for usar, se não precisar imediatamente.",
+    get reason() {
+      return t("App de reunião/chat — abra quando for usar, se não precisar imediatamente.");
+    },
   },
   {
     match: /java.*(update|sun)|jusched|apple.*itunes|ituneshelper/i,
     advice: "disable",
     impact: "medium",
-    reason: "Atualizador em segundo plano. Não precisa iniciar com o Windows.",
+    get reason() {
+      return t("Atualizador em segundo plano. Não precisa iniciar com o Windows.");
+    },
   },
 ];
 
@@ -160,20 +197,25 @@ function enrichStartupItem(item: StartupItem): StartupItem {
   if (!rule) {
     if (item.location === "hklm-run" || item.requiresAdmin) {
       advice = "keep";
-      reason = "Entrada do sistema. Só altere se souber o que o programa faz.";
+      reason = t("Entrada do sistema. Só altere se souber o que o programa faz.");
       if (impact === "unknown") impact = "low";
     } else if (mem >= 150) {
       advice = "disable";
-      reason = `Está usando cerca de ${mem} MB de RAM. Desative no boot e abra só quando precisar.`;
+      reason = t(
+        "Está usando cerca de {mem} MB de RAM. Desative no boot e abra só quando precisar.",
+        { mem },
+      );
     } else if (mem >= 60) {
       advice = "consider";
-      reason = `Usa cerca de ${mem} MB agora. Se não precisar logo após ligar o PC, desative.`;
+      reason = t("Usa cerca de {mem} MB agora. Se não precisar logo após ligar o PC, desative.", {
+        mem,
+      });
     } else if (item.enabled) {
       advice = "consider";
-      reason = "Não é essencial do Windows. Desative se não usar esse programa todo dia.";
+      reason = t("Não é essencial do Windows. Desative se não usar esse programa todo dia.");
     } else {
       advice = "keep";
-      reason = "Já está desativado.";
+      reason = t("Já está desativado.");
     }
   } else if (impact === "unknown") {
     impact = impactFromRam(mem, item.running);
@@ -215,12 +257,22 @@ export function diagnoseStartup(items: StartupItem[]): StartupDiagnosis {
 
   const summary =
     enabled.length === 0
-      ? "Nenhum programa abre com o Windows. A inicialização deve estar rápida."
+      ? t("Nenhum programa abre com o Windows. A inicialização deve estar rápida.")
       : load === "heavy"
-        ? `${enabled.length} programas abrem com o Windows, ${highImpactEnabled} com impacto alto (cerca de ${totalMemMb} MB de memória). Desative os pesados para o PC ligar mais rápido.`
+        ? t(
+            "{length} programas abrem com o Windows, {highImpactEnabled} com impacto alto (cerca de {totalMemMb} MB de memória). Desative os pesados para o PC ligar mais rápido.",
+            { length: enabled.length, highImpactEnabled, totalMemMb },
+          )
         : load === "moderate"
-          ? `${enabled.length} programas abrem com o Windows (cerca de ${totalMemMb} MB). Alguns podem atrasar a inicialização — veja as sugestões abaixo.`
-          : `Inicialização leve: ${enabled.length} ${enabled.length === 1 ? "programa ativo" : "programas ativos"} e cerca de ${totalMemMb} MB em uso.`;
+          ? t(
+              "{length} programas abrem com o Windows (cerca de {totalMemMb} MB). Alguns podem atrasar a inicialização — veja as sugestões abaixo.",
+              { length: enabled.length, totalMemMb },
+            )
+          : t("Inicialização leve: {length} {v} e cerca de {totalMemMb} MB em uso.", {
+              length: enabled.length,
+              v: enabled.length === 1 ? t("programa ativo") : t("programas ativos"),
+              totalMemMb,
+            });
 
   const recommendations: StartupRecommendation[] = enabled
     .filter((i) => i.recommendation === "disable" || i.recommendation === "consider")
@@ -228,7 +280,7 @@ export function diagnoseStartup(items: StartupItem[]): StartupDiagnosis {
       id: i.id,
       name: i.name,
       advice: i.recommendation as Exclude<StartupAdvice, "keep">,
-      reason: i.recommendationReason || "Pode atrasar a inicialização.",
+      reason: i.recommendationReason || t("Pode atrasar a inicialização."),
       impact: i.impact ?? "unknown",
       memMb: i.memMb ?? 0,
       requiresAdmin: i.location === "hklm-run" || !!i.requiresAdmin,
@@ -253,14 +305,26 @@ export function diagnoseStartup(items: StartupItem[]): StartupDiagnosis {
 }
 
 export const IMPACT_LABEL: Record<StartupImpact, string> = {
-  high: "Alto",
-  medium: "Médio",
-  low: "Baixo",
+  get high() {
+    return t("Alto");
+  },
+  get medium() {
+    return t("Médio");
+  },
+  get low() {
+    return t("Baixo");
+  },
   unknown: "—",
 };
 
 export const LOAD_LABEL: Record<StartupDiagnosis["load"], string> = {
-  light: "Leve",
-  moderate: "Moderada",
-  heavy: "Pesada",
+  get light() {
+    return t("Leve");
+  },
+  get moderate() {
+    return t("Moderada");
+  },
+  get heavy() {
+    return t("Pesada");
+  },
 };

@@ -20,6 +20,7 @@ const os = require("os");
 const path = require("path");
 const logger = require("./logger.cjs");
 const { buildApplyArgs } = require("./update-apply.cjs");
+const { t } = require("./i18n.cjs");
 const {
   ASAR_ASSET,
   MANIFEST_ASSET,
@@ -231,7 +232,7 @@ async function fetchLatestRelease() {
     if (!best) {
       throw new GitHubHttpError(
         404,
-        "Nenhum release publicado encontrado (repo privado, ainda sem release, ou só draft).",
+        t("Nenhum release publicado encontrado (repo privado, ainda sem release, ou só draft)."),
       );
     }
     return best;
@@ -253,7 +254,9 @@ async function checkForUpdate() {
       return unavailableResult(
         currentVersion,
         "not-found",
-        "Não foi possível consultar releases. Se o repositório for privado, torne-o público ou defina WINCARE_GITHUB_TOKEN. Confira também se o release já foi publicado.",
+        t(
+          "Não foi possível consultar releases. Se o repositório for privado, torne-o público ou defina WINCARE_GITHUB_TOKEN. Confira também se o release já foi publicado.",
+        ),
       );
     }
     if (status === 401 || status === 403) {
@@ -261,7 +264,9 @@ async function checkForUpdate() {
       return unavailableResult(
         currentVersion,
         "auth",
-        "Sem permissão para ler releases do GitHub. Use um token com acesso de leitura ou deixe o repositório público.",
+        t(
+          "Sem permissão para ler releases do GitHub. Use um token com acesso de leitura ou deixe o repositório público.",
+        ),
       );
     }
     throw error;
@@ -272,7 +277,7 @@ function downloadFile(fileUrl, destPath, onProgress) {
   return new Promise((resolve, reject) => {
     const follow = (currentUrl, redirects) => {
       if (redirects > 8) {
-        reject(new Error("Muitos redirecionamentos no download."));
+        reject(new Error(t("Muitos redirecionamentos no download.")));
         return;
       }
       const client = currentUrl.startsWith("http://") ? http : https;
@@ -288,7 +293,11 @@ function downloadFile(fileUrl, destPath, onProgress) {
           return;
         }
         if (!res.statusCode || res.statusCode >= 400) {
-          reject(new Error(`Falha no download (HTTP ${res.statusCode || "?"}).`));
+          reject(
+            new Error(
+              t("Falha no download (HTTP {statusCode}).", { statusCode: res.statusCode || "?" }),
+            ),
+          );
           res.resume();
           return;
         }
@@ -358,7 +367,7 @@ async function findExtractedRoot(extractDir) {
     const candidate = path.join(extractDir, entry.name);
     if (fs.existsSync(path.join(candidate, "WinCare.exe"))) return candidate;
   }
-  throw new Error("WinCare.exe não encontrado no ZIP baixado.");
+  throw new Error(t("WinCare.exe não encontrado no ZIP baixado."));
 }
 
 /**
@@ -426,8 +435,9 @@ async function downloadAndApplyUpdate(onProgress) {
     return {
       ok: false,
       reason: "auto-update-unavailable",
-      message:
+      message: t(
         "Atualização automática só está disponível no app instalado (ZIP). Em desenvolvimento, baixe o release manualmente.",
+      ),
     };
   }
 
@@ -437,7 +447,7 @@ async function downloadAndApplyUpdate(onProgress) {
     return {
       ok: false,
       reason: "up-to-date",
-      message: "Você já está na versão mais recente.",
+      message: t("Você já está na versão mais recente."),
       info,
     };
   }
@@ -445,7 +455,9 @@ async function downloadAndApplyUpdate(onProgress) {
     return {
       ok: false,
       reason: "missing-asset",
-      message: `Release encontrado, mas o arquivo ${ASSET_NAME} não está disponível.`,
+      message: t("Release encontrado, mas o arquivo {ASSET_NAME} não está disponível.", {
+        ASSET_NAME,
+      }),
       info,
     };
   }
@@ -483,7 +495,9 @@ async function downloadAndApplyUpdate(onProgress) {
     return {
       ok: true,
       reason: "applying",
-      message: `Atualizando para ${info.latestVersion}. O WinCare vai fechar e reabrir.`,
+      message: t("Atualizando para {latestVersion}. O WinCare vai fechar e reabrir.", {
+        latestVersion: info.latestVersion,
+      }),
       info,
       logFile,
     };
@@ -497,7 +511,8 @@ async function downloadAndApplyUpdate(onProgress) {
     return {
       ok: false,
       reason: "failed",
-      message: error instanceof Error ? error.message : "Falha ao baixar ou aplicar a atualização.",
+      message:
+        error instanceof Error ? error.message : t("Falha ao baixar ou aplicar a atualização."),
     };
   }
 }
@@ -513,7 +528,7 @@ async function openLatestReleasePage() {
     await shell.openExternal(fallback);
     return {
       ok: false,
-      message: error instanceof Error ? error.message : "Abriu a lista de releases.",
+      message: error instanceof Error ? error.message : t("Abriu a lista de releases."),
     };
   }
 }

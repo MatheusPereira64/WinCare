@@ -1,4 +1,4 @@
-/*
+const { intlLocale, t, tn } = require("./i18n.cjs"); /*
  * Resumo semanal de saúde: o que o WinCare fez nos últimos 7 dias comparado
  * com os 7 anteriores (espaço liberado, manutenções, programas removidos e
  * saúde média). Puro, testado em electron/tests/features.test.cjs; quem manda
@@ -40,34 +40,33 @@ function weeklyDigest(data, now = Date.now()) {
 }
 
 const gb = (bytes) =>
-  `${(Math.round((bytes / 1024 ** 3) * 10) / 10).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} GB`;
-
-function plural(n, one, many) {
-  return `${n.toLocaleString("pt-BR")} ${n === 1 ? one : many}`;
-}
+  `${(Math.round((bytes / 1024 ** 3) * 10) / 10).toLocaleString(intlLocale(), { maximumFractionDigits: 1 })} GB`;
 
 /** Texto da notificação. */
 function describeDigest(digest) {
   const { week, previous } = digest;
   const parts = [];
-  if (week.freedBytes >= 50 * 1024 ** 2) parts.push(`${gb(week.freedBytes)} liberados`);
-  if (week.maintenance) parts.push(plural(week.maintenance, "manutenção", "manutenções"));
+  if (week.freedBytes >= 50 * 1024 ** 2)
+    parts.push(t("{size} liberados", { size: gb(week.freedBytes) }));
+  if (week.maintenance) parts.push(tn(week.maintenance, "{n} manutenção", "{n} manutenções"));
   if (week.programsRemoved) {
-    parts.push(plural(week.programsRemoved, "programa removido", "programas removidos"));
+    parts.push(tn(week.programsRemoved, "{n} programa removido", "{n} programas removidos"));
   }
   if (week.healthAvg !== null) {
-    let health = `saúde média ${week.healthAvg}%`;
+    let health = t("saúde média {healthAvg}%", { healthAvg: week.healthAvg });
     if (previous.healthAvg !== null && week.healthAvg !== previous.healthAvg) {
       const delta = week.healthAvg - previous.healthAvg;
-      health += ` (${delta > 0 ? "+" : "−"}${Math.abs(delta)} vs. semana passada)`;
+      health += t(" ({delta} vs. semana passada)", {
+        delta: `${delta > 0 ? "+" : "−"}${Math.abs(delta)}`,
+      });
     }
     parts.push(health);
   }
   return {
-    title: "Seu resumo da semana no WinCare",
+    title: t("Seu resumo da semana no WinCare"),
     body: parts.length
-      ? `${parts.join(" · ")}. Clique para ver os detalhes.`
-      : "Semana tranquila: nada precisou de manutenção.",
+      ? t("{parts}. Clique para ver os detalhes.", { parts: parts.join(" · ") })
+      : t("Semana tranquila: nada precisou de manutenção."),
   };
 }
 
