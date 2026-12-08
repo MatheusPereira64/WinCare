@@ -22,6 +22,7 @@ use wmi::WMIConnection;
 
 use crate::alerts::{self, AlertState, ALERT_TYPES};
 use crate::i18n::{self, fmt_num, gb_text, t, tf, tn};
+use crate::updater;
 use crate::wmi_info::{self, num, query, text, WmiCache};
 
 /** Identidade das notificações (nome e ícone registrados em HKCU, sem administrador). */
@@ -37,6 +38,9 @@ const FIRST_CHECK: Duration = Duration::from_secs(20);
 const FIRST_CHECK_HIDDEN: Duration = Duration::from_secs(60);
 /** Temperatura lida pela tela há menos de 2 min: os alertas aproveitam. */
 const RECENT_INFO_MS: u64 = 2 * 60_000;
+/** Versão nova com o app aberto (mesmo ritmo do Electron): 30 min, depois a cada 6 h. */
+const UPDATE_FIRST_CHECK: Duration = Duration::from_secs(30 * 60);
+const UPDATE_EVERY: Duration = Duration::from_secs(6 * 60 * 60);
 
 const NOTIFY_ICON: &[u8] = include_bytes!("../icons/icon-96.png");
 const TRAY_ICON_32: &[u8] = include_bytes!("../icons/icon-32.png");
@@ -153,6 +157,8 @@ struct Inner {
     last_check_at: u64,
     /** Pedido da bandeja/notificação para a janela que ainda vai abrir. */
     pending: Option<Value>,
+    /** Aviso de versão nova para a janela que ainda vai abrir. */
+    pending_update: Option<Value>,
 }
 
 enum Job {
@@ -632,6 +638,7 @@ impl Background {
                 last_run: HashMap::new(),
                 last_check_at: 0,
                 pending: None,
+                pending_update: None,
             }),
             jobs: Mutex::new(None),
         });
@@ -675,8 +682,17 @@ impl Background {
             FIRST_CHECK
         };
         let mut next_tick = Instant::now() + first;
+        let mut next_update = Instant::now() + UPDATE_FIRST_CHECK;
         loop {
-            let wait = next_tick.saturating_duration_since(Instant::now());
+            if Instant::now() >= next_update {
+                next_update = Instant::now() + UPDATE_EVERY;
+                // Rede pode demorar: fora da thread dos alertas.
+                let bg = self.clone();
+                std::thread::spawn(move || bg.check_update_in_background());
+            }
+            let wait = next_tick
+                .min(next_update)
+                .saturating_duration_since(Instant::now());
             match rx.recv_timeout(wait) {
                 Ok(Job::Check { force, reply }) => {
                     self.run_checks(&mut readers, force);
@@ -685,10 +701,11 @@ impl Background {
                     }
                 }
                 Ok(Job::Restart) => next_tick = Instant::now() + FIRST_CHECK,
-                Err(RecvTimeoutError::Timeout) => {
+                Err(RecvTimeoutError::Timeout) if Instant::now() >= next_tick => {
                     self.run_checks(&mut readers, false);
                     next_tick = Instant::now() + TICK;
                 }
+                Err(RecvTimeoutError::Timeout) => {}
                 Err(RecvTimeoutError::Disconnected) => break,
             }
         }
@@ -868,13 +885,82 @@ impl Background {
 
     /** Evento para a tela (a ponte entrega aos `onX` registrados). */
     fn emit(&self, channel: &str, payload: Value) {
-        if let Some(w) = self.app.get_webview_window("main") {
-            let _ = w.eval(format!(
-                "window.__wincareEmit && window.__wincareEmit({}, {})",
-                json!(channel),
-                payload
-            ));
+        emit(&self.app, channel, payload);
+    }
+
+    /* ------------------------------ Versão nova ------------------------------ */
+
+    /**
+     * Com o app aberto (inclusive só na bandeja), avisa uma vez por versão:
+     * janela em foco → aviso dentro do app; senão notificação do Windows.
+     */
+    fn check_update_in_background(&self) {
+        {
+            let inner = self.inner.lock().unwrap();
+            if !inner.settings.updates.enabled || inner.settings.snooze_until > now_ms() {
+                return;
+            }
         }
+        let info = updater::check_for_update(&self.app.package_info().version.to_string());
+        let Some(latest) = info["latestVersion"].as_str().map(str::to_string) else {
+            return;
+        };
+        if info["ok"] != json!(true) || info["updateAvailable"] != json!(true) {
+            return;
+        }
+        {
+            let mut inner = self.inner.lock().unwrap();
+            if inner.settings.updates.notified_version == latest {
+                return;
+            }
+            inner.settings.updates.notified_version = latest.clone();
+            self.save(&inner.settings);
+        }
+        if self.window_in_focus() {
+            self.prompt_update(info);
+            return;
+        }
+        let app = self.app.clone();
+        Toast::new(APP_ID)
+            .title(&tf(
+                "WinCare {latestVersion} disponível",
+                &[("latestVersion", latest)],
+            ))
+            .text1(&t(
+                "Clique para ver o que mudou e atualizar. Leva menos de um minuto.",
+            ))
+            .icon(&self.icon_file(), IconCrop::Square, "")
+            .on_activated(move |_| {
+                if let Some(bg) = app.try_state::<Arc<Background>>() {
+                    bg.prompt_update(info.clone());
+                }
+                Ok(())
+            })
+            .show()
+            .ok();
+    }
+
+    /** Abre o app no aviso de atualização (a janela nova recebe depois de carregar). */
+    pub fn prompt_update(&self, info: Value) {
+        if self.app.get_webview_window("main").is_some() {
+            self.open_app(None, None);
+            self.emit("updateAvailable", info);
+        } else {
+            self.inner.lock().unwrap().pending_update = Some(info);
+            self.open_app(None, None);
+        }
+    }
+
+    /** Janela terminou de carregar: entrega o aviso de versão nova pendente. */
+    pub fn on_page_loaded(&self) {
+        let Some(info) = self.inner.lock().unwrap().pending_update.take() else {
+            return;
+        };
+        let app = self.app.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(1500));
+            emit(&app, "updateAvailable", info);
+        });
     }
 
     fn emit_changed(&self) {
@@ -1100,6 +1186,17 @@ impl Background {
     pub fn locale_changed(&self) {
         self.refresh_tray();
         self.emit_changed();
+    }
+}
+
+/** Evento para a tela (a ponte entrega aos `onX` registrados). */
+pub fn emit(app: &AppHandle, channel: &str, payload: Value) {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.eval(format!(
+            "window.__wincareEmit && window.__wincareEmit({}, {})",
+            json!(channel),
+            payload
+        ));
     }
 }
 

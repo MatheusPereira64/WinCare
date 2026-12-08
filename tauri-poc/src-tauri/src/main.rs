@@ -14,6 +14,7 @@
 mod alerts;
 mod background;
 mod i18n;
+mod updater;
 mod wmi_info;
 
 use std::sync::{Arc, Mutex};
@@ -382,6 +383,11 @@ fn show_main(app: &AppHandle) {
         .inner_size(1280.0, 800.0)
         .min_inner_size(900.0, 600.0)
         .initialization_script(&script)
+        .on_page_load(|window, payload| {
+            if payload.event() == tauri::webview::PageLoadEvent::Finished {
+                on_page_loaded(window.app_handle());
+            }
+        })
         .build();
 }
 
@@ -392,13 +398,97 @@ fn data_dir(app: &AppHandle) -> std::path::PathBuf {
         .unwrap_or_else(std::env::temp_dir)
 }
 
+/** Sinais da atualização: a versão nova avisa que abriu; a anterior, que voltou. */
+struct UpdateSignals {
+    ok_file: Mutex<Option<std::path::PathBuf>>,
+    rolled_back: Mutex<Option<String>>,
+}
+
+/** Janela carregou: avisa o atualizador e entrega avisos pendentes. */
+fn on_page_loaded(app: &AppHandle) {
+    let signals = app.state::<UpdateSignals>();
+    if let Some(file) = signals.ok_file.lock().unwrap().take() {
+        let _ = std::fs::write(file, app.package_info().version.to_string());
+    }
+    if let Some(version) = signals.rolled_back.lock().unwrap().take() {
+        updater::show_rolled_back(version);
+    }
+    if let Some(bg) = app.try_state::<Arc<Background>>() {
+        bg.on_page_loaded();
+    }
+}
+
+#[tauri::command]
+async fn check_for_update(app: AppHandle) -> serde_json::Value {
+    let version = app.package_info().version.to_string();
+    tauri::async_runtime::spawn_blocking(move || updater::check_for_update(&version))
+        .await
+        .unwrap_or_default()
+}
+
+/** Botão "Atualizar agora": baixa, abre o exe novo para a troca e fecha este. */
+#[tauri::command]
+async fn apply_update(app: AppHandle) -> serde_json::Value {
+    let version = app.package_info().version.to_string();
+    tauri::async_runtime::spawn_blocking(move || {
+        let progress = |p: serde_json::Value| background::emit(&app, "updateProgress", p);
+        let (mut result, new_exe) = updater::download_and_apply(&version, &progress);
+        if let Some(exe) = new_exe {
+            match updater::launch_apply(&exe) {
+                Ok(()) => {
+                    let app = app.clone();
+                    std::thread::spawn(move || {
+                        std::thread::sleep(std::time::Duration::from_millis(400));
+                        app.exit(0);
+                    });
+                }
+                Err(e) => {
+                    result = serde_json::json!({ "ok": false, "reason": "failed", "message": e.to_string() });
+                }
+            }
+        }
+        result
+    })
+    .await
+    .unwrap_or_default()
+}
+
+#[tauri::command]
+async fn open_release_page(app: AppHandle) -> serde_json::Value {
+    let version = app.package_info().version.to_string();
+    tauri::async_runtime::spawn_blocking(move || {
+        let info = updater::check_for_update(&version);
+        let ok = updater::open_release_page(info["htmlUrl"].as_str().unwrap_or(""));
+        serde_json::json!({ "ok": ok, "info": info })
+    })
+    .await
+    .unwrap_or_default()
+}
+
 fn main() {
-    let hidden = std::env::args().any(|a| a == "--hidden");
+    let args: Vec<String> = std::env::args().collect();
+    // Aberto pelo app antigo para trocar o exe: sem janela, só a troca.
+    if let Some(apply) = updater::parse_apply_args(&args) {
+        std::process::exit(updater::run_apply(apply));
+    }
+    let ok_file = updater::arg_value(&args, updater::OK_ARG)
+        .map(std::path::PathBuf::from)
+        .filter(|p| p.is_absolute());
+    // Só para o teste de "versão nova que não abre" (tauri-poc/test-update.cjs).
+    if ok_file.is_some() && std::env::var("WINCARE_UPDATE_SIMULATE_BROKEN").as_deref() == Ok("1") {
+        std::process::exit(3);
+    }
+    let rolled_back = updater::arg_value(&args, updater::ROLLED_BACK_ARG);
+    let hidden = args.iter().any(|a| a == "--hidden");
     let wmi = wmi_info::start();
     tauri::Builder::default()
         .manage(Metrics(Mutex::new(System::new().expect("sysinfo"))))
         .manage(wmi.clone())
         .manage(CpuTimes(Mutex::new(None)))
+        .manage(UpdateSignals {
+            ok_file: Mutex::new(ok_file),
+            rolled_back: Mutex::new(rolled_back),
+        })
         .invoke_handler(tauri::generate_handler![
             app_version,
             system_info,
@@ -413,6 +503,9 @@ fn main() {
             background::test_notification,
             background::take_tray_command,
             background::set_locale,
+            check_for_update,
+            apply_update,
+            open_release_page,
         ])
         .setup(move |app| {
             let dir = data_dir(app.handle());

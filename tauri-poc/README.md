@@ -16,6 +16,7 @@ um `window.wincare` (`src-tauri/src/bridge.js`) com estas funções reais:
 | `cpuBreakdown`  | Processador, núcleos e uso por usuário / sistema / ocioso (`GetSystemTimes`)                                                  |
 | `getAppVersion` | Versão do app                                                                                                                 |
 | Segundo plano   | Bandeja, alertas, notificações, "manter na bandeja", "abrir com o Windows" e idioma (`src/background.rs`, etapa 2)            |
+| Atualizador     | Versão nova no GitHub, download conferido, troca do exe e volta automática (`src/updater.rs`, etapa 3)                        |
 
 Todas as outras funções do Electron existem na ponte, mas respondem "Ainda não
 disponível na versão Tauri do WinCare". Assim a tela mostra o erro em vez de
@@ -117,9 +118,9 @@ WebView2 também é um Chromium.
 **O custo é a reescrita do processo principal:** 37 módulos, ~14.300 linhas de
 JavaScript, ~74 comandos de IPC e ~100 chamadas a PowerShell/programas. Boa parte
 dos scripts PowerShell (SFC, DISM, winget, agendador) continuaria igual,
-chamada pelo Rust; o que muda é o código em volta. Também seria preciso refazer o
-atualizador (rollback e atualização pequena), o empacotamento e os testes de
-ponta a ponta e de atualização (hoje usam o modo Electron do Playwright).
+chamada pelo Rust; o que muda é o código em volta. O atualizador já foi refeito
+(etapa 3); falta o empacotamento (exe no release) e os testes de ponta a ponta
+das telas (hoje usam o modo Electron do Playwright).
 
 Estimativa grosseira: **3 a 6 semanas** de trabalho focado para chegar à paridade,
 mais um período com as duas versões em paralelo.
@@ -132,8 +133,9 @@ mais um período com as duas versões em paralelo.
    Tauri com a bandeja, métricas, alertas e atualizador (onde está o ganho), e as
    outras telas chamando os scripts PowerShell que já existem.
 3. **Próximas etapas sugeridas:** ~~alertas em segundo plano e notificações~~
-   (etapa 2, feita); o atualizador; depois as telas que hoje chamam PowerShell
-   (Limpeza, Programas, Inicialização), reaproveitando os mesmos scripts.
+   (etapa 2, feita); ~~o atualizador~~ (etapa 3, feita); depois as telas que
+   hoje chamam PowerShell (Limpeza, Programas, Inicialização), reaproveitando os
+   mesmos scripts.
 
 ## Etapa 2 da migração: bandeja, alertas e notificações
 
@@ -182,13 +184,62 @@ instalado: 7-Zip…" depois da carência de 2 min), registradas na central de
 notificações do Windows.
 
 Ainda diferente do Electron: sem temperatura da GPU no alerta de temperatura
-(no Electron vem do nvidia-smi / ADL da AMD), sem resumo semanal (precisa do
-histórico de manutenção) e sem aviso de versão nova (precisa do atualizador).
+(no Electron vem do nvidia-smi / ADL da AMD) e sem resumo semanal (precisa do
+histórico de manutenção). O aviso de versão nova veio na etapa 3.
 O clique na notificação e no menu da bandeja foi testado só pelo código que
 abre a janela, não com um clique de verdade.
 
+## Etapa 3 da migração: atualizador
+
+`src/updater.rs` faz o papel de `electron/updater.cjs` + `update-apply.cjs`,
+com a mesma tela (Configurações → Atualizações e o aviso "Nova versão"):
+
+1. **Procura versão nova** nos releases do GitHub (o mais novo, estável antes de
+   pré-lançamento), por HTTPS do próprio Windows (schannel), em ~0,8 s.
+2. **Baixa o exe** `WinCare-Tauri-Windows-x64.exe` do release, com o progresso
+   na tela, e **confere tamanho e SHA-256** com o que o GitHub publica para o
+   arquivo (o Electron só confere o hash na atualização pequena). Arquivo que
+   não confere é apagado e nada é trocado.
+3. **Abre o exe novo** com `--apply-update` e fecha o app. O exe novo espera o
+   antigo fechar, guarda o atual como `<exe>.old` (renomeia, sem copiar), se
+   copia no lugar e abre a versão nova.
+4. **Volta sozinho:** se a janela da versão nova não carregar em 60 s, fecha ela,
+   devolve o `<exe>.old` e abre a versão anterior com o aviso "Atualização
+   desfeita", como o Electron.
+5. **Com o app aberto (inclusive na bandeja)** procura versão nova depois de
+   30 min e a cada 6 h, e avisa uma vez por versão (notificação do Windows ou
+   aviso dentro do app), como o Electron.
+
+Mais simples que no Electron: um exe só no lugar de ZIP + PowerShell
+(`Expand-Archive`) + cópia de centenas de arquivos, e sem "atualização pequena"
+(o exe inteiro tem ~11 MB, menos que a atualização pequena do Electron).
+
+**Teste de ponta a ponta** (`test-update.cjs`, sem GitHub: um servidor local faz
+o papel da lista de releases por `WINCARE_UPDATE_FEED`, aceito só em
+`127.0.0.1`):
+
+```powershell
+node tauri-poc/test-update.cjs --old <exe 1.3.0> --new <exe 1.3.1>
+```
+
+| Cenário    | O que acontece                                                                     | Resultado |
+| ---------- | ---------------------------------------------------------------------------------- | --------- |
+| atualiza   | 1.3.0 → 1.3.1: exe trocado, versão nova abre, `.old` apagado                       | passou    |
+| volta      | versão nova "não abre" (`WINCARE_UPDATE_SIMULATE_BROKEN`): volta para 1.3.0 em 8 s | passou    |
+| adulterado | SHA-256 publicado não confere: nada é trocado, o app segue aberto                  | passou    |
+
+Medido com o atualizador incluído (`results/tauri-etapa3.json`): exe de 11,3 MB,
+janela em 0,4 s, 140 MB com a janela aberta e 12,9 MB na bandeja (eram 12 MB;
+nenhum processo aberto).
+
+**Para valer de verdade falta publicar o exe no release:** os releases do
+GitHub hoje só têm os arquivos do Electron, então o Tauri encontra a v1.3.0 mas
+responde "arquivo não disponível" (`canAutoUpdate: false`). Seria um passo a
+mais no workflow de release (`cargo build --release` e anexar o exe), que não
+foi mudado nesta prova de conceito.
+
 ## O que ficou de fora
 
-Limpeza, desinstalador, agendamento, histórico e resumo semanal, atualizador,
-instalador, encerrar processos, elevação para administrador e
-temperatura/memória total da GPU.
+Limpeza, desinstalador, agendamento, histórico e resumo semanal, instalador,
+encerrar processos, elevação para administrador, temperatura/memória total da
+GPU e o exe do Tauri no workflow de release.

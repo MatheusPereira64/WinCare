@@ -73,6 +73,12 @@
       on("trayCommand")((command) => {
         if (command && typeof command.type === "string") handler(command);
       }),
+    // Etapa 3: atualizador (src/updater.rs).
+    checkForUpdate: () => invoke("check_for_update"),
+    applyUpdate: () => invoke("apply_update"),
+    openReleasePage: () => invoke("open_release_page"),
+    onUpdateProgress: on("updateProgress"),
+    onUpdateAvailable: on("updateAvailable"),
     // Chamada que a interface faz sem tratar erro: resposta neutra.
     shortcuts: async () => ({ supported: false }),
   };
