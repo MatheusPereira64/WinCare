@@ -7,12 +7,26 @@
 // existe e responde "ainda não disponível nesta versão", e a tela mostra o erro.
 (() => {
   const invoke = (cmd, args) => window.__TAURI_INTERNALS__.invoke(cmd, args);
-  let locale = null;
-  try {
-    locale = window.localStorage.getItem("wincare-locale");
-  } catch {
-    /* sem armazenamento */
-  }
+  // Idioma salvo pelo processo principal (src/i18n.rs), como no Electron.
+  let locale = window.__WINCARE_LOCALE__ || null;
+
+  // Eventos do processo principal: o Rust chama window.__wincareEmit(canal, dados).
+  const listeners = new Map();
+  const on = (channel) => (handler) => {
+    if (typeof handler !== "function") return () => {};
+    if (!listeners.has(channel)) listeners.set(channel, new Set());
+    listeners.get(channel).add(handler);
+    return () => listeners.get(channel)?.delete(handler);
+  };
+  window.__wincareEmit = (channel, payload) => {
+    for (const handler of listeners.get(channel) || []) {
+      try {
+        handler(payload);
+      } catch (error) {
+        console.error(error);
+      }
+    }
+  };
   const MESSAGES = {
     "pt-BR": "Ainda não disponível na versão Tauri do WinCare.",
     en: "Not available in the Tauri version of WinCare yet.",
@@ -33,7 +47,10 @@
 
   const IMPL = {
     locale,
-    setLocale: async () => ({ ok: true }),
+    setLocale: (value) => {
+      locale = value;
+      return invoke("set_locale", { locale: value });
+    },
     getAppVersion: () => invoke("app_version"),
     systemInfo: () => invoke("system_info"),
     disks: () => invoke("disks"),
@@ -44,10 +61,20 @@
     setNativeTheme: async () => ({ ok: true }),
     setZoomFactor: () => {},
     isElevated: async () => false,
-    // Chamadas que a interface faz sem tratar erro: respostas neutras.
-    setBackgroundSettings: async () => null,
+    // Etapa 2: bandeja, alertas e notificações (src/background.rs).
+    backgroundState: () => invoke("background_state"),
+    setBackgroundSettings: (patch) => invoke("set_background_settings", { patch: patch || {} }),
+    checkAlertsNow: () => invoke("check_alerts_now"),
+    snoozeAlerts: (hours) => invoke("snooze_alerts", { hours: Number(hours) || 0 }),
+    testNotification: () => invoke("test_notification"),
+    takeTrayCommand: () => invoke("take_tray_command"),
+    onBackgroundChanged: on("backgroundChanged"),
+    onTrayCommand: (handler) =>
+      on("trayCommand")((command) => {
+        if (command && typeof command.type === "string") handler(command);
+      }),
+    // Chamada que a interface faz sem tratar erro: resposta neutra.
     shortcuts: async () => ({ supported: false }),
-    takeTrayCommand: async () => null,
   };
 
   window.wincare = new Proxy(IMPL, {

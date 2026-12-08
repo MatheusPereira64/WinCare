@@ -5,26 +5,28 @@
 // direto das APIs do Windows (sysinfo e WMI, em src/wmi_info.rs), sem abrir
 // PowerShell.
 //
-// Igual ao Electron: fechar a janela manda para a bandeja; `--hidden` abre só
-// o ícone (como no "Abrir com o Windows"). Assim scripts/measure-tray.cjs mede
-// os dois apps do mesmo jeito.
+// Igual ao Electron: bandeja com alertas e notificações (src/background.rs),
+// fechar a janela manda para a bandeja quando "Manter na bandeja ao fechar"
+// está ligado, e `--hidden` abre só o ícone (como no "Abrir com o Windows").
+// WINCARE_DATA_DIR troca a pasta de dados (medições com perfil limpo).
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod alerts;
+mod background;
+mod i18n;
 mod wmi_info;
 
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
 
 use serde::Serialize;
 use sysinfo::{DiskKind, Disks, ProcessesToUpdate, System};
-use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager, State, WebviewUrl, WebviewWindowBuilder};
 
+use background::Background;
+
 const BRIDGE: &str = include_str!("bridge.js");
 const GB: f64 = 1024.0 * 1024.0 * 1024.0;
-/** Leitura em segundo plano na bandeja (o Electron confere alertas de tempos em tempos). */
-const BACKGROUND_EVERY: Duration = Duration::from_secs(60);
 
 /** Uma só leitura do sistema: a CPU precisa de duas amostras para dar %. */
 struct Metrics(Mutex<System>);
@@ -310,7 +312,7 @@ fn top_processes(metrics: State<Metrics>) -> Vec<TopProcess> {
             rest.push(p)
         }
     }
-    rest.sort_by(|a, b| b.mem_mb.cmp(&a.mem_mb));
+    rest.sort_by_key(|p| std::cmp::Reverse(p.mem_mb));
     picked.extend(rest.into_iter().take(20));
     picked
 }
@@ -370,19 +372,32 @@ fn show_main(app: &AppHandle) {
         let _ = w.set_focus();
         return;
     }
+    // O idioma vem do processo principal, como no preload do Electron.
+    let script = format!(
+        "window.__WINCARE_LOCALE__ = {};\n{BRIDGE}",
+        serde_json::json!(i18n::current().id())
+    );
     let _ = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
         .title("WinCare (Tauri)")
         .inner_size(1280.0, 800.0)
         .min_inner_size(900.0, 600.0)
-        .initialization_script(BRIDGE)
+        .initialization_script(&script)
         .build();
+}
+
+fn data_dir(app: &AppHandle) -> std::path::PathBuf {
+    std::env::var_os("WINCARE_DATA_DIR")
+        .map(Into::into)
+        .or_else(|| app.path().app_data_dir().ok())
+        .unwrap_or_else(std::env::temp_dir)
 }
 
 fn main() {
     let hidden = std::env::args().any(|a| a == "--hidden");
+    let wmi = wmi_info::start();
     tauri::Builder::default()
         .manage(Metrics(Mutex::new(System::new().expect("sysinfo"))))
-        .manage(wmi_info::start())
+        .manage(wmi.clone())
         .manage(CpuTimes(Mutex::new(None)))
         .invoke_handler(tauri::generate_handler![
             app_version,
@@ -390,21 +405,27 @@ fn main() {
             disks,
             top_processes,
             processes,
-            cpu_breakdown
+            cpu_breakdown,
+            background::background_state,
+            background::set_background_settings,
+            background::check_alerts_now,
+            background::snooze_alerts,
+            background::test_notification,
+            background::take_tray_command,
+            background::set_locale,
         ])
         .setup(move |app| {
-            let open = MenuItem::with_id(app, "open", "Abrir o WinCare", true, None::<&str>)?;
-            let quit = MenuItem::with_id(app, "quit", "Sair", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&open, &quit])?;
+            let dir = data_dir(app.handle());
+            i18n::init(&dir);
+            // Menu, dica e ícone de verdade vêm do Background (refresh_tray).
             TrayIconBuilder::with_id("tray")
                 .icon(app.default_window_icon().unwrap().clone())
-                .tooltip("WinCare (Tauri)")
-                .menu(&menu)
+                .tooltip("WinCare")
                 .show_menu_on_left_click(false)
-                .on_menu_event(|app, event| match event.id.as_ref() {
-                    "open" => show_main(app),
-                    "quit" => app.exit(0),
-                    _ => {}
+                .on_menu_event(|app, event| {
+                    if let Some(bg) = app.try_state::<Arc<Background>>() {
+                        bg.handle_menu(event.id.as_ref());
+                    }
                 })
                 .on_tray_icon_event(|tray, event| {
                     if let TrayIconEvent::Click {
@@ -417,33 +438,29 @@ fn main() {
                     }
                 })
                 .build(app)?;
-
-            // Segundo plano: lê CPU e memória de tempos em tempos, como a
-            // conferência de alertas do Electron (aqui sem abrir processos).
-            let handle = app.handle().clone();
-            std::thread::spawn(move || loop {
-                std::thread::sleep(BACKGROUND_EVERY);
-                let metrics = handle.state::<Metrics>();
-                let mut sys = metrics.0.lock().unwrap();
-                sys.refresh_cpu_usage();
-                sys.refresh_memory();
-            });
+            let bg = Background::start(app.handle().clone(), dir, hidden, wmi.clone());
+            app.manage(bg.clone());
+            bg.refresh_tray();
 
             if !hidden {
                 show_main(app.handle());
             }
             Ok(())
         })
-        // Fechar a janela destrói o WebView2 (libera a memória dele) e o app
-        // continua na bandeja; o ícone abre uma janela nova. O Electron só
-        // libera a janela escondida depois de 10 min (electron/idle-release.cjs).
         .build(tauri::generate_context!())
         .expect("falha ao iniciar o WinCare (Tauri)")
-        .run(|_app, event| {
-            // Sem janelas o app continua rodando na bandeja.
+        .run(|app, event| {
+            // Última janela fechada: fica na bandeja (opção ligada ou aberto com
+            // o Windows) ou sai, como o Electron. Na bandeja o WebView2 já saiu
+            // da memória; o ícone abre uma janela nova.
             if let tauri::RunEvent::ExitRequested { api, code, .. } = event {
                 if code.is_none() {
-                    api.prevent_exit();
+                    if let Some(bg) = app.try_state::<Arc<Background>>() {
+                        if bg.keep_in_tray() {
+                            api.prevent_exit();
+                            bg.on_hidden_to_tray();
+                        }
+                    }
                 }
             }
         });

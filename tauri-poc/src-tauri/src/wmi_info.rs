@@ -35,6 +35,8 @@ pub struct Extra {
 pub struct WmiCache {
     data: Mutex<Extra>,
     wanted_at: AtomicU64,
+    /** Quando a temperatura foi lida pela última vez (leitura rápida). */
+    fast_at: AtomicU64,
 }
 
 fn now_ms() -> u64 {
@@ -50,11 +52,21 @@ impl WmiCache {
         self.wanted_at.store(now_ms(), Ordering::Relaxed);
         self.data.lock().unwrap().clone()
     }
+
+    /**
+     * Temperatura da CPU lida há pouco para a tela (janela aberta), sem pedir
+     * leitura nova: os alertas aproveitam em vez de ler de novo.
+     */
+    pub fn recent_cpu_temperature(&self, max_age_ms: u64) -> Option<Option<u32>> {
+        let at = self.fast_at.load(Ordering::Relaxed);
+        (at > 0 && now_ms().saturating_sub(at) < max_age_ms)
+            .then(|| self.data.lock().unwrap().cpu_temperature)
+    }
 }
 
-type Row = HashMap<String, Variant>;
+pub type Row = HashMap<String, Variant>;
 
-fn num(v: Option<&Variant>) -> Option<f64> {
+pub fn num(v: Option<&Variant>) -> Option<f64> {
     match v? {
         Variant::I1(n) => Some(*n as f64),
         Variant::I2(n) => Some(*n as f64),
@@ -72,19 +84,19 @@ fn num(v: Option<&Variant>) -> Option<f64> {
     }
 }
 
-fn text(v: Option<&Variant>) -> Option<String> {
+pub fn text(v: Option<&Variant>) -> Option<String> {
     match v? {
         Variant::String(s) if !s.trim().is_empty() => Some(s.trim().to_string()),
         _ => None,
     }
 }
 
-fn query(con: &WMIConnection, q: &str) -> Vec<Row> {
+pub fn query(con: &WMIConnection, q: &str) -> Vec<Row> {
     con.raw_query(q).unwrap_or_default()
 }
 
 /// "M/D/AAAA" do Win32_QuickFixEngineering → "AAAA-MM-DD".
-fn hotfix_date(s: &str) -> Option<String> {
+pub fn hotfix_date(s: &str) -> Option<String> {
     let parts: Vec<u32> = s.split('/').filter_map(|p| p.trim().parse().ok()).collect();
     match parts[..] {
         [m, d, y] if (1..=12).contains(&m) && (1..=31).contains(&d) && y > 1990 => {
@@ -128,9 +140,31 @@ fn read_slow(cimv2: &WMIConnection, out: &mut Extra) {
         .find(|n| !n.contains("Microsoft Basic") && !n.contains("Remote Desktop"));
 }
 
-fn read_fast(cimv2: &WMIConnection, out: &mut Extra) {
-    // Mesma conta do Electron: décimos de Kelvin → °C, fora de 1–120 é lixo.
-    out.cpu_temperature = query(
+/** Proteção em tempo real do Defender (None = não deu para ler). */
+pub fn defender_on() -> Option<bool> {
+    let con = WMIConnection::with_namespace_path("ROOT\\Microsoft\\Windows\\Defender").ok()?;
+    query(
+        &con,
+        "SELECT RealTimeProtectionEnabled FROM MSFT_MpComputerStatus",
+    )
+    .first()
+    .and_then(|r| match r.get("RealTimeProtectionEnabled") {
+        Some(Variant::Bool(b)) => Some(*b),
+        _ => None,
+    })
+}
+
+/** Data ("AAAA-MM-DD") da atualização do Windows mais recente. */
+pub fn last_update(cimv2: &WMIConnection) -> Option<String> {
+    query(cimv2, "SELECT InstalledOn FROM Win32_QuickFixEngineering")
+        .iter()
+        .filter_map(|r| text(r.get("InstalledOn")).and_then(|s| hotfix_date(&s)))
+        .max()
+}
+
+/** Mesma conta do Electron: décimos de Kelvin → °C, fora de 1–120 é lixo. */
+pub fn cpu_temperature(cimv2: &WMIConnection) -> Option<u32> {
+    query(
         cimv2,
         "SELECT HighPrecisionTemperature, Temperature FROM Win32_PerfFormattedData_Counters_ThermalZoneInformation",
     )
@@ -140,7 +174,11 @@ fn read_fast(cimv2: &WMIConnection, out: &mut Extra) {
         let raw = if high > 0.0 { high / 10.0 } else { num(r.get("Temperature"))? };
         let c = (raw - 273.15).round();
         (1.0..=120.0).contains(&c).then_some(c as u32)
-    });
+    })
+}
+
+fn read_fast(cimv2: &WMIConnection, out: &mut Extra) {
+    out.cpu_temperature = cpu_temperature(cimv2);
     // Uso: máximo dos motores 3D (a média dilui o valor real).
     out.gpu_usage = query(
         cimv2,
@@ -183,6 +221,7 @@ pub fn start() -> Arc<WmiCache> {
                 }
                 if wanted {
                     read_fast(&cimv2, &mut next);
+                    worker.fast_at.store(now_ms(), Ordering::Relaxed);
                 }
                 *worker.data.lock().unwrap() = next;
             }

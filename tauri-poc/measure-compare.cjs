@@ -11,9 +11,11 @@
  *             minutos seguintes, sem o 1º minuto.
  * Memória privada = a coluna "Memória" do Gerenciador de Tarefas.
  *
- * --electron: perfil limpo com "Manter na bandeja ao fechar" ligado e conta
- * os processos que o app abre (WINCARE_TRACE_SPAWNS). No Tauri não há Node:
- * as leituras são chamadas diretas ao Windows, sem abrir processos.
+ * Os dois abrem com perfil limpo e "Manter na bandeja ao fechar" ligado.
+ * --electron: --user-data-dir e conta os processos que o app abre
+ * (WINCARE_TRACE_SPAWNS). Tauri: WINCARE_DATA_DIR; ele não abre processos (as
+ * leituras são chamadas diretas ao Windows), o que a contagem de processos da
+ * árvore confirma.
  */
 const { execFileSync, spawn } = require("child_process");
 const fs = require("fs");
@@ -70,12 +72,14 @@ do { $grew = $false
   const env = { ...process.env };
   const args = [];
   const trace = path.join(work, "processos.jsonl");
+  const profile = path.join(work, "perfil");
+  fs.mkdirSync(profile, { recursive: true });
+  fs.writeFileSync(path.join(profile, "background.json"), JSON.stringify({ closeToTray: true }));
   if (o.electron) {
-    const profile = path.join(work, "perfil");
-    fs.mkdirSync(profile, { recursive: true });
-    fs.writeFileSync(path.join(profile, "background.json"), JSON.stringify({ closeToTray: true }));
     args.push(`--user-data-dir=${profile}`);
     env.WINCARE_TRACE_SPAWNS = trace;
+  } else {
+    env.WINCARE_DATA_DIR = profile;
   }
   console.log(`[${o.label}] abrindo ${exe}`);
   const started = Date.now();

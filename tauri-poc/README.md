@@ -15,13 +15,13 @@ um `window.wincare` (`src-tauri/src/bridge.js`) com estas funções reais:
 | `processes`     | A mesma lista, no formato da tela Monitoramento                                                                               |
 | `cpuBreakdown`  | Processador, núcleos e uso por usuário / sistema / ocioso (`GetSystemTimes`)                                                  |
 | `getAppVersion` | Versão do app                                                                                                                 |
+| Segundo plano   | Bandeja, alertas, notificações, "manter na bandeja", "abrir com o Windows" e idioma (`src/background.rs`, etapa 2)            |
 
 Todas as outras funções do Electron existem na ponte, mas respondem "Ainda não
 disponível na versão Tauri do WinCare". Assim a tela mostra o erro em vez de
 cair nos dados de demonstração (ver "Etapa 1" abaixo).
 
-Também tem ícone na bandeja (Abrir / Sair), fechar a janela vai para a bandeja,
-`--hidden` abre só o ícone e uma leitura de CPU/memória a cada 60 s.
+`--hidden` abre só o ícone na bandeja, como no "Abrir com o Windows".
 
 ## Como rodar
 
@@ -35,7 +35,8 @@ cargo build --release
 .\target\release\wincare-tauri-poc.exe
 ```
 
-Medição (cada app sozinho no perfil limpo, 6 min na bandeja):
+Medição (cada app sozinho no perfil limpo, com "Manter na bandeja ao fechar"
+ligado; `WINCARE_DATA_DIR` troca a pasta de dados do Tauri):
 
 ```powershell
 node tauri-poc/measure-compare.cjs --exe tauri-poc/src-tauri/target/release/wincare-tauri-poc.exe --label tauri
@@ -49,13 +50,14 @@ todos os processos filhos. Dados brutos em `results/`.
 
 | Medida                                | Electron 1.3.0                  | Tauri                         | Diferença       |
 | ------------------------------------- | ------------------------------- | ----------------------------- | --------------- |
-| Download                              | ZIP de 155 MB (pasta de 376 MB) | 1 arquivo de 10 MB            | ~15× menor      |
+| Download                              | ZIP de 155 MB (pasta de 376 MB) | 1 arquivo de 11 MB            | ~15× menor      |
 | Abertura até a janela aparecer        | 4,5 s                           | 0,6 s                         | ~7× mais rápido |
 | Janela aberta (só o app)              | 167 MB                          | 136 MB (11 + 126 do WebView2) | ~20% menos      |
 | Janela aberta (com as leituras)       | 358 MB, 37 processos*           | 138 MB, 7 processos           | ~2,6× menos     |
 | Bandeja, primeiros 10 min             | 157 MB                          | 12 MB                         | ~13× menos      |
 | Bandeja, janela já liberada**         | 117 MB                          | 12 MB                         | ~10× menos      |
 | Processos abertos por hora na bandeja | 24–36 (PowerShell)              | 0                             | —               |
+| Bandeja com os 8 alertas (etapa 2)    | 117–157 MB                      | 12 MB, 1 processo             | ~10× menos      |
 
 \* O Electron lê Defender, Windows Update, temperatura e GPU abrindo PowerShell
 (174 MB no momento medido). Desde a etapa 1 o Tauri lê as mesmas quatro coisas
@@ -70,7 +72,10 @@ A primeira medição dos dois rodou ao mesmo tempo. Os números de memória são
 uma ou duas rodadas por app (`results/`). Numa rodada do Tauri o WebView2 não
 fechou ao fechar a janela (135 MB na bandeja); a causa não foi confirmada e a
 rodada seguinte, que confere se o fechamento foi aceito (`closeAccepted`),
-fechou normalmente.
+fechou normalmente, assim como a rodada da etapa 2
+(`results/tauri-etapa2.json`: 6 min na bandeja com os alertas ligados, média e
+pico de 12 MB, nenhum processo aberto). Com os alertas o exe passou de 10 para
+11 MB.
 
 ### Interface
 
@@ -126,14 +131,64 @@ mais um período com as duas versões em paralelo.
 2. **Se a bandeja e o tamanho forem prioridade**, migrar por etapas: primeiro o
    Tauri com a bandeja, métricas, alertas e atualizador (onde está o ganho), e as
    outras telas chamando os scripts PowerShell que já existem.
-3. **Próximas etapas sugeridas:** alertas em segundo plano e notificações (o
-   que mais roda na bandeja); depois o atualizador; depois as telas que hoje
-   chamam PowerShell (Limpeza, Programas, Inicialização), reaproveitando os
-   mesmos scripts.
+3. **Próximas etapas sugeridas:** ~~alertas em segundo plano e notificações~~
+   (etapa 2, feita); o atualizador; depois as telas que hoje chamam PowerShell
+   (Limpeza, Programas, Inicialização), reaproveitando os mesmos scripts.
+
+## Etapa 2 da migração: bandeja, alertas e notificações
+
+`src/alerts.rs` é a tradução direta de `electron/alerts.cjs` (mesmos limites,
+histerese, lembretes, "no máximo um aviso a cada 10 min", carência ao ligar e
+textos) e `src/background.rs` faz o papel de `electron/background.cjs`:
+
+- **Os 8 alertas, sem abrir processos.** O Electron abre PowerShell para quase
+  todos; aqui cada um lê direto do Windows:
+
+  | Alerta                  | Electron                          | Tauri                                      |
+  | ----------------------- | --------------------------------- | ------------------------------------------ |
+  | Disco do sistema cheio  | `statfs`                          | `GetDiskFreeSpaceExW`                      |
+  | Disco crescendo rápido  | `statfs`                          | `GetLogicalDrives` + `GetDiskFreeSpaceExW` |
+  | Saúde dos discos        | PowerShell `Get-PhysicalDisk`     | WMI `MSFT_PhysicalDisk` / `MSFT_Partition` |
+  | Temperatura             | PowerShell (+ nvidia-smi)         | WMI (ou a leitura da tela, se aberta)      |
+  | Antivírus desligado     | PowerShell `Get-MpComputerStatus` | WMI Defender + `SecurityCenter2`           |
+  | Windows Update atrasado | PowerShell `Get-HotFix`           | WMI `Win32_QuickFixEngineering`            |
+  | Programa novo instalado | PowerShell lendo o registro       | Registro direto (`winreg`)                 |
+  | Windows Update pesando  | PowerShell `Get-Process`          | WMI `Win32_Process` (tempo de CPU)         |
+
+  Tudo roda numa thread com uma conexão WMI só; "Verificar agora" leva ~7 s
+  (as 8 leituras).
+
+- **Notificações do Windows** com nome e ícone próprios (mesmo registro em
+  `HKCU\Software\Classes\AppUserModelId` que o Electron usa, sem
+  administrador); o clique abre o app na página do alerta.
+- **Menu da bandeja igual ao do Electron:** alertas ativos, Checkup rápido,
+  Liberar espaço, Histórico, Configurações, "Avisar sobre problemas",
+  "Silenciar por 24 horas" e Sair; ponto âmbar no ícone quando há alerta.
+- **Configurações → Bandeja e alertas funciona:** liga/desliga cada alerta,
+  "Verificar agora", "Testar notificação", "Silenciar", últimas leituras e
+  "Abrir com o Windows" (entrada `WinCare-Tauri` no registro, separada da do
+  Electron).
+- **Fechar a janela:** sai do app, ou fica na bandeja com "Manter na bandeja ao
+  fechar" ligado (ou quando abriu com o Windows), como no Electron. Na primeira
+  vez avisa "O WinCare continua na bandeja".
+- **Idioma no processo principal** (`src/i18n.rs`): os mesmos catálogos
+  `electron/locales/*.json`, embutidos no exe; na primeira vez vem do Windows e
+  fica salvo em `locale.json`. Bandeja e notificações mudam junto com a tela.
+
+Conferido no app: as 8 leituras aparecem em Configurações, o evento
+`backgroundChanged` chega na tela, e com um programa marcado como novo
+apareceram as duas notificações (a dica da bandeja ao fechar e "Programa novo
+instalado: 7-Zip…" depois da carência de 2 min), registradas na central de
+notificações do Windows.
+
+Ainda diferente do Electron: sem temperatura da GPU no alerta de temperatura
+(no Electron vem do nvidia-smi / ADL da AMD), sem resumo semanal (precisa do
+histórico de manutenção) e sem aviso de versão nova (precisa do atualizador).
+O clique na notificação e no menu da bandeja foi testado só pelo código que
+abre a janela, não com um clique de verdade.
 
 ## O que ficou de fora
 
-Limpeza, desinstalador, agendamento, alertas e notificações, atualizador,
-instalador, idioma salvo no processo principal (a ponte só lê o `localStorage`),
-encerrar processos, elevação para administrador e temperatura/memória total da
-GPU.
+Limpeza, desinstalador, agendamento, histórico e resumo semanal, atualizador,
+instalador, encerrar processos, elevação para administrador e
+temperatura/memória total da GPU.
