@@ -9,6 +9,7 @@
 // Também aqui: "Otimizar memória" (electron/memory-optimizer.cjs) sem
 // PowerShell nem C# compilado na hora.
 use std::fs;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -29,6 +30,7 @@ use windows::Win32::System::Threading::{
 
 use crate::cleaner;
 use crate::i18n::{fmt_num, t, tf};
+use crate::repair;
 use crate::winshell::{self, RunResult};
 
 /** O catálogo da interface, para reconhecer a linha de comando de cada ferramenta. */
@@ -39,17 +41,20 @@ const NATIVE_TOOLS: &[&str] = &["temp", "prefetch", "icon-cache"];
 
 pub const ELEVATED_TOOL_ARG: &str = "--elevated-tool";
 pub const RESULT_FILE_ARG: &str = "--result-file";
+const OUTPUT_FILE_ARG: &str = "--output-file";
+const RESTORE_DESCRIPTION_ARG: &str = "--restore-description";
 
-/** Texto de uma string JS entre aspas duplas a partir de `s` (com escapes). */
+/** Texto de uma string JS entre aspas (duplas ou simples) a partir de `s` (com escapes). */
 fn js_string(s: &str) -> Option<String> {
     let mut chars = s.trim_start().chars();
-    if chars.next()? != '"' {
+    let quote = chars.next()?;
+    if quote != '"' && quote != '\'' {
         return None;
     }
     let mut out = String::new();
     while let Some(c) = chars.next() {
         match c {
-            '"' => return Some(out),
+            c if c == quote => return Some(out),
             '\\' => match chars.next()? {
                 'n' => out.push('\n'),
                 't' => out.push('\t'),
@@ -81,6 +86,7 @@ fn tool_for(command: &str) -> Option<&'static str> {
     let command = command.trim();
     NATIVE_TOOLS
         .iter()
+        .chain(repair::REPAIR_TOOLS)
         .copied()
         .find(|id| catalog_command(id).is_some_and(|c| c.trim() == command))
 }
@@ -190,11 +196,12 @@ fn rebuild_icon_cache() -> (i32, String) {
     )
 }
 
-fn run_native(id: &str) -> (i32, String) {
+fn run_native(id: &str, out: &mut dyn FnMut(&str)) -> (i32, String) {
     match id {
         "temp" => clean_temp(),
         "prefetch" => clean_prefetch(),
         "icon-cache" => rebuild_icon_cache(),
+        id if repair::REPAIR_TOOLS.contains(&id) => repair::run_tool(id, out),
         _ => (1, t("Ferramenta desconhecida.")),
     }
 }
@@ -203,17 +210,25 @@ fn run_native(id: &str) -> (i32, String) {
  * Pedido da tela (`window.wincare.run`). Com `elevated`, este exe abre como
  * administrador só para a ferramenta (`--elevated-tool=<id>`): o id é fixo,
  * não há linha de comando nem arquivo de lista para trocar.
+ *
+ * As ferramentas de reparo mandam cada linha de saída para `live` enquanto
+ * rodam (a tela mostra ao vivo); as outras devolvem o texto no fim.
  */
-pub fn run(command: &str, elevated: bool) -> Value {
+pub fn run(command: &str, elevated: bool, live: &mut dyn FnMut(&str)) -> Value {
     let Some(id) = tool_for(command) else {
         return json!({ "code": 1, "unavailable": true });
     };
+    let streams = repair::REPAIR_TOOLS.contains(&id);
     let (code, result) = if elevated && !winshell::is_admin() {
-        run_elevated(id)
+        run_elevated(id, live)
     } else {
-        run_native(id)
+        run_native(id, live)
     };
-    json!({ "code": code, "result": result, "output": format!("{result}\n") })
+    if streams {
+        json!({ "code": code, "result": result, "streamed": true })
+    } else {
+        json!({ "code": code, "result": result, "output": format!("{result}\n") })
+    }
 }
 
 /** Por que o modo administrador não trouxe resultado. */
@@ -223,26 +238,90 @@ pub enum ElevateError {
 }
 
 /**
+ * Lê as linhas que o processo administrador grava em `log` enquanto `wait`
+ * não termina (a cada 400 ms) e manda cada uma para `live`.
+ */
+fn follow_log(
+    log: &Path,
+    wait: impl FnOnce() -> RunResult + Send + 'static,
+    live: &mut dyn FnMut(&str),
+) -> RunResult {
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let _ = tx.send(wait());
+    });
+    let mut offset = 0usize;
+    let mut partial = String::new();
+    let mut read_new = |partial: &mut String, last: bool| {
+        let bytes = fs::read(log).unwrap_or_default();
+        if bytes.len() > offset {
+            partial.push_str(&String::from_utf8_lossy(&bytes[offset..]));
+            offset = bytes.len();
+        }
+        while let Some(pos) = partial.find('\n') {
+            let line: String = partial.drain(..=pos).collect();
+            let line = line.trim();
+            if !line.is_empty() {
+                live(line);
+            }
+        }
+        if last && !partial.trim().is_empty() {
+            live(partial.trim());
+            partial.clear();
+        }
+    };
+    loop {
+        match rx.recv_timeout(Duration::from_millis(400)) {
+            Ok(result) => {
+                read_new(&mut partial, true);
+                return result;
+            }
+            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => read_new(&mut partial, false),
+            Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => {
+                return RunResult::Failed(String::new())
+            }
+        }
+    }
+}
+
+/**
  * Abre este exe como administrador só para a tarefa `id`
  * (`--elevated-tool=<id>`) e devolve o JSON que ela gravou. O id é fixo: não
- * há linha de comando nem arquivo de lista para trocar.
+ * há linha de comando nem arquivo de lista para trocar. `extra`: argumentos a
+ * mais já validados (ex.: a descrição do ponto de restauração). As linhas que
+ * a tarefa grava no log vão para `live` enquanto ela roda.
  */
-pub fn elevated_json(id: &str, timeout: Duration) -> Result<Value, ElevateError> {
+pub fn elevated_streaming(
+    id: &str,
+    extra: &str,
+    timeout: Duration,
+    live: &mut dyn FnMut(&str),
+) -> Result<Value, ElevateError> {
     let exe = std::env::current_exe().map_err(|_| ElevateError::Failed)?;
     let stamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_millis())
         .unwrap_or(0);
-    let out = std::env::temp_dir().join(format!("wincare-tauri-tool-{id}-{stamp}.json"));
+    let base = std::env::temp_dir().join(format!("wincare-tauri-tool-{id}-{stamp}"));
+    let out = base.with_extension("json");
+    let log = base.with_extension("log");
+    let _ = fs::write(&log, b"");
     let args = format!(
-        "{ELEVATED_TOOL_ARG}={id} {RESULT_FILE_ARG}=\"{}\"",
-        out.display()
+        "{ELEVATED_TOOL_ARG}={id} {RESULT_FILE_ARG}=\"{}\" {OUTPUT_FILE_ARG}=\"{}\" {extra}",
+        out.display(),
+        log.display()
     );
-    let result = winshell::run_and_wait(&exe.to_string_lossy(), &args, true, timeout);
+    let file = exe.to_string_lossy().into_owned();
+    let result = follow_log(
+        &log,
+        move || winshell::run_and_wait(&file, args.trim(), true, timeout),
+        live,
+    );
     let parsed: Option<Value> = fs::read(&out)
         .ok()
         .and_then(|b| serde_json::from_slice(&b).ok());
     let _ = fs::remove_file(&out);
+    let _ = fs::remove_file(&log);
     match (result, parsed) {
         (RunResult::Exited(_), Some(v)) => Ok(v),
         (RunResult::Cancelled, _) => Err(ElevateError::Cancelled),
@@ -250,8 +329,18 @@ pub fn elevated_json(id: &str, timeout: Duration) -> Result<Value, ElevateError>
     }
 }
 
-fn run_elevated(id: &str) -> (i32, String) {
-    match elevated_json(id, Duration::from_secs(5 * 60)) {
+pub fn elevated_json(id: &str, timeout: Duration) -> Result<Value, ElevateError> {
+    elevated_streaming(id, "", timeout, &mut |_| {})
+}
+
+fn run_elevated(id: &str, live: &mut dyn FnMut(&str)) -> (i32, String) {
+    // Reparos longos (SFC/DISM/CHKDSK) têm até 30 min, como no Electron.
+    let timeout = if repair::REPAIR_TOOLS.contains(&id) {
+        Duration::from_secs(31 * 60)
+    } else {
+        Duration::from_secs(5 * 60)
+    };
+    match elevated_streaming(id, "", timeout, live) {
         Ok(v) => (
             v["code"].as_i64().unwrap_or(1) as i32,
             v["result"].as_str().unwrap_or("").to_string(),
@@ -261,26 +350,134 @@ fn run_elevated(id: &str) -> (i32, String) {
     }
 }
 
+fn arg_value<'a>(args: &'a [String], name: &str) -> Option<&'a str> {
+    let prefix = format!("{name}=");
+    args.iter()
+        .find_map(|a| a.strip_prefix(&prefix))
+        .map(|v| v.trim_matches('"'))
+}
+
 /**
  * Modo `--elevated-tool=<id>`: roda a tarefa como administrador, sem janela,
- * e grava o resultado no arquivo de `--result-file`.
+ * grava as linhas de saída em `--output-file` enquanto roda e o resultado em
+ * `--result-file`.
  */
 pub fn run_elevated_tool(args: &[String]) -> Option<i32> {
-    let prefix = format!("{ELEVATED_TOOL_ARG}=");
-    let id = args.iter().find_map(|a| a.strip_prefix(&prefix))?;
+    let id = arg_value(args, ELEVATED_TOOL_ARG)?;
+    let mut log = arg_value(args, OUTPUT_FILE_ARG).and_then(|f| {
+        fs::OpenOptions::new()
+            .append(true)
+            .create(true)
+            .open(f)
+            .ok()
+    });
+    let mut live = |line: &str| {
+        if let Some(file) = log.as_mut() {
+            let _ = writeln!(file, "{line}");
+            let _ = file.flush();
+        }
+    };
     let (code, result) = if id == "disk-health" {
         (0, crate::disk::read_details())
-    } else if NATIVE_TOOLS.contains(&id) {
-        let (code, result) = run_native(id);
+    } else if id == "restore-point" {
+        let point =
+            repair::create_restore_point(arg_value(args, RESTORE_DESCRIPTION_ARG).unwrap_or(""));
+        (if point["ok"] == true { 0 } else { 1 }, point)
+    } else if NATIVE_TOOLS.contains(&id) || repair::REPAIR_TOOLS.contains(&id) {
+        let (code, result) = run_native(id, &mut live);
         (code, json!({ "code": code, "result": result }))
     } else {
         return Some(1);
     };
-    let out_prefix = format!("{RESULT_FILE_ARG}=");
-    if let Some(file) = args.iter().find_map(|a| a.strip_prefix(&out_prefix)) {
-        let _ = fs::write(file.trim_matches('"'), result.to_string());
+    if let Some(file) = arg_value(args, RESULT_FILE_ARG) {
+        let _ = fs::write(file, result.to_string());
     }
     Some(code)
+}
+
+/**
+ * Ponto de restauração pedido pela tela (antes de um reparo arriscado ou o
+ * botão "Criar ponto de restauração"). Sem administrador, pede pelo UAC.
+ */
+pub fn restore_point(description: &str) -> Value {
+    let description = repair::sanitize_description(description);
+    if winshell::is_admin() {
+        return repair::create_restore_point(&description);
+    }
+    let extra = format!("{RESTORE_DESCRIPTION_ARG}=\"{description}\"");
+    match elevated_streaming(
+        "restore-point",
+        &extra,
+        Duration::from_secs(5 * 60),
+        &mut |_| {},
+    ) {
+        Ok(v) => v,
+        Err(ElevateError::Cancelled) => json!({
+            "ok": false,
+            "status": "cancelled",
+            "message": t("Permissão de administrador negada ou cancelada."),
+        }),
+        Err(ElevateError::Failed) => json!({
+            "ok": false,
+            "status": "failed",
+            "message": t("Sem resposta do Windows."),
+        }),
+    }
+}
+
+/**
+ * "Reabrir como administrador": abre este exe pelo UAC e fecha o atual
+ * (`quit`). Recusado no UAC: continua tudo como está.
+ */
+pub fn restart_as_admin(quit: impl FnOnce() + Send + 'static) -> Value {
+    if winshell::is_admin() {
+        return json!({ "ok": true, "reason": "already-elevated" });
+    }
+    let Ok(exe) = std::env::current_exe() else {
+        return json!({ "ok": false, "reason": t("Falha ao solicitar administrador.") });
+    };
+    // Sem esperar: tempo 0 = "abriu e continua rodando".
+    match winshell::run_and_wait(&exe.to_string_lossy(), "", true, Duration::ZERO) {
+        RunResult::Cancelled => json!({
+            "ok": false,
+            "reason": t("Permissão de administrador negada ou cancelada."),
+        }),
+        RunResult::Failed(e) => json!({ "ok": false, "reason": e }),
+        RunResult::Exited(_) | RunResult::TimedOut => {
+            std::thread::spawn(move || {
+                std::thread::sleep(Duration::from_millis(300));
+                quit();
+            });
+            json!({ "ok": true })
+        }
+    }
+}
+
+#[cfg(test)]
+mod elevated_tests {
+    use super::*;
+
+    #[test]
+    fn segue_o_log_enquanto_roda() {
+        let log = std::env::temp_dir().join(format!("wincare-follow-{}.log", std::process::id()));
+        fs::write(&log, b"").unwrap();
+        let writer = log.clone();
+        let mut lines = Vec::new();
+        let result = follow_log(
+            &log,
+            move || {
+                let mut f = fs::OpenOptions::new().append(true).open(&writer).unwrap();
+                writeln!(f, "primeira").unwrap();
+                std::thread::sleep(Duration::from_millis(900));
+                write!(f, "segunda\nterceira sem fim").unwrap();
+                RunResult::Exited(0)
+            },
+            &mut |l| lines.push(l.to_string()),
+        );
+        assert!(matches!(result, RunResult::Exited(0)));
+        assert_eq!(lines, ["primeira", "segunda", "terceira sem fim"]);
+        let _ = fs::remove_file(log);
+    }
 }
 
 /* ------------------------------ Abrir ferramenta do Windows ------------------------------ */
@@ -489,7 +686,7 @@ mod tests {
 
     #[test]
     fn reconhece_as_ferramentas_do_catalogo() {
-        for id in NATIVE_TOOLS {
+        for id in NATIVE_TOOLS.iter().chain(repair::REPAIR_TOOLS) {
             let command = catalog_command(id).unwrap_or_else(|| panic!("{id} fora do tools.ts"));
             assert_eq!(tool_for(&command), Some(*id));
         }

@@ -18,6 +18,7 @@ mod disk;
 mod forgotten;
 mod i18n;
 mod programs;
+mod repair;
 mod snapshots;
 mod startup;
 mod storage;
@@ -543,15 +544,39 @@ async fn remove_leftovers(app: AppHandle, ids: Vec<String>) -> serde_json::Value
 
 // Etapa 5: resto da Limpeza (ferramentas, arquivos esquecidos, memória).
 #[tauri::command]
-async fn run_tool(command: String, elevated: bool) -> serde_json::Value {
+async fn run_tool(
+    app: AppHandle,
+    command: String,
+    elevated: bool,
+    run_id: String,
+) -> serde_json::Value {
     blocking(move || {
         if tools::is_launcher(&command) {
             tools::open_target(&command)
         } else {
-            tools::run(&command, elevated)
+            // Cada linha vai para a tela enquanto roda (SFC/DISM/CHKDSK).
+            let mut live = |line: &str| {
+                background::emit(
+                    &app,
+                    "runData",
+                    serde_json::json!({ "runId": run_id, "chunk": format!("{line}
+") }),
+                )
+            };
+            tools::run(&command, elevated, &mut live)
         }
     })
     .await
+}
+
+#[tauri::command]
+async fn create_restore_point(description: String) -> serde_json::Value {
+    blocking(move || tools::restore_point(&description)).await
+}
+
+#[tauri::command]
+async fn restart_as_admin(app: AppHandle) -> serde_json::Value {
+    blocking(move || tools::restart_as_admin(move || app.exit(0))).await
 }
 
 #[tauri::command]
@@ -769,6 +794,8 @@ fn main() {
             scan_leftovers,
             remove_leftovers,
             run_tool,
+            create_restore_point,
+            restart_as_admin,
             is_elevated,
             optimize_memory,
             storage_forgotten,

@@ -92,14 +92,28 @@
     // Etapa 5: ferramentas do catálogo (src/tools.rs). A linha de comando só
     // identifica a ferramenta; a que não for do catálogo não roda.
     run: async (command, onData, options = {}) => {
-      const out = await invoke("run_tool", {
-        command: String(command || ""),
-        elevated: !!(options && options.elevated),
+      // Etapa 7: as ferramentas de reparo mandam cada linha enquanto rodam
+      // (evento "runData" com o runId deste pedido).
+      const runId = `run-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      const stop = on("runData")((data) => {
+        if (data && data.runId === runId && typeof onData === "function") onData(data.chunk);
       });
-      if (!out || out.unavailable) throw unavailable("run");
-      if (out.output && typeof onData === "function") onData(out.output);
-      return { code: out.code, result: out.result, output: out.output };
+      try {
+        const out = await invoke("run_tool", {
+          command: String(command || ""),
+          elevated: !!(options && options.elevated),
+          runId,
+        });
+        if (!out || out.unavailable) throw unavailable("run");
+        if (out.output && typeof onData === "function") onData(out.output);
+        return { code: out.code, result: out.result, output: out.output || "" };
+      } finally {
+        stop();
+      }
     },
+    createRestorePoint: (description) =>
+      invoke("create_restore_point", { description: String(description || "") }),
+    restartAsAdmin: () => invoke("restart_as_admin"),
     optimizeMemory: () => invoke("optimize_memory"),
     storageForgotten: (age) => invoke("storage_forgotten", { age: String(age || "180d") }),
     storageTrash: (ids) => invoke("storage_trash", { ids: (ids || []).map(String) }),

@@ -416,8 +416,70 @@ arquivos reais), a janela "Selecionar pasta" com clique e o mapa (treemap)
 clicado na tela. Exportar tabela (Excel/PDF) continua para depois. Como nas
 etapas 4 e 5, nada disso entra no Histórico ainda.
 
+## Etapa 7 da migração: tela Reparo
+
+A tela Reparo roda em Rust (`src/repair.rs`), sem `cmd.exe`, sem arquivo
+`.cmd` e sem PowerShell:
+
+| Parte da tela                            | Electron                                                  | Tauri                                                                      |
+| ---------------------------------------- | --------------------------------------------------------- | -------------------------------------------------------------------------- |
+| SFC, DISM (3 modos), CHKDSK (2 modos)    | `cmd.exe /c <linha que veio da tela>`                     | O programa do System32 com argumentos fixos; a tela só identifica qual é   |
+| Limpar cache do Windows Update           | `net stop` + `rd /s /q` + `net start` numa linha de `cmd` | `net.exe` para os serviços e Rust apaga as duas pastas                     |
+| Como administrador                       | `.cmd` temporário aberto pelo PowerShell (`-Verb RunAs`)  | Este exe abre a si mesmo pelo UAC só para a ferramenta (`--elevated-tool`) |
+| Saída ao vivo                            | Lê os arquivos de saída do `.cmd` a cada passo            | Sem administrador: lê a saída do programa; com: lê o log que o exe grava   |
+| Ponto de restauração                     | PowerShell (`Checkpoint-Computer`)                        | API do Windows (`SRSetRestorePoint`) e WMI para conferir                   |
+| Reabrir como administrador               | `.cmd` + `.vbs` temporários                               | Abre este exe pelo UAC e fecha o atual                                     |
+| Status SMART e espaço livre (tela Disco) | PowerShell (`Get-CimInstance`)                            | WMI e API do Windows                                                       |
+| Otimizar unidades (tela Disco)           | `cmd.exe /c defrag …`                                     | `defrag.exe` com argumentos fixos                                          |
+
+- **Saída ao vivo:** cada linha vai para a tela num evento (`runData`) com o id
+  do pedido, como o `wincare:data` do Electron. Linhas de andamento que se
+  reescrevem no mesmo lugar ("Verificação 45% concluída") viram no máximo uma
+  linha a cada 3 s. Limite de 300 linhas, como no Electron.
+- **Acentos:** o SFC escreve em UTF-16, o DISM e o defrag na página OEM (850) e
+  o CHKDSK na ANSI (1252). O Electron lia tudo como Latin-1, então o DISM saía
+  com acentos trocados. Agora cada programa é lido na sua página.
+- **Tempo limite:** 30 minutos para os reparos, como no Electron.
+- **Ponto de restauração:** mesmas regras do Electron. O Windows só deixa criar
+  um a cada 24 h e ignora os outros sem erro, então o app compara o ponto mais
+  recente antes e depois e aceita um de menos de 24 h ("recent"). A descrição
+  passa pelo mesmo filtro (letras, números e pontuação simples, 48 letras).
+- **Cache do Windows Update:** também para o `cryptsvc`, que segura a pasta
+  `catroot2`. No Electron o `rd` dessa pasta podia falhar com ele ligado.
+- **CHKDSK com correção:** o C: está em uso, então o CHKDSK pergunta se agenda
+  para a próxima reinicialização. O app responde "S" (ou "Y", "O", "J",
+  conforme o idioma do Windows).
+- Exe de 12,6 MB (era 12,5 MB).
+
+**Teste de ponta a ponta** (`test-etapa7.cjs`). Não roda nenhum reparo que
+mude o Windows e não pede administrador:
+
+```powershell
+node tauri-poc/test-etapa7.cjs --exe tauri-poc/src-tauri/target/release/wincare-tauri-poc.exe
+```
+
+| Cenário           | O que confere                                                              | Resultado |
+| ----------------- | -------------------------------------------------------------------------- | --------- |
+| Tela Reparo       | as ferramentas aparecem, sem "não disponível"                              | passou    |
+| CHKDSK pelo botão | roda e a saída aparece na tela (sem administrador: "Acesso negado…")       | passou    |
+| Saída ao vivo     | 4 linhas pelo evento antes da resposta final; o resultado é a última linha | passou    |
+| Acentos           | "você não tem privilégios" certo (antes saía "vocÛ nÒo")                   | passou    |
+| Tela Disco        | status SMART dos 3 discos e espaço livre das 4 unidades                    | passou    |
+| Fora do catálogo  | `sfc /scannow & del …` e `chkdsk C: /r` recusados, nada roda               | passou    |
+| Ponte             | `createRestorePoint` e `restartAsAdmin` existem                            | passou    |
+
+Os testes do Rust (51) também cobrem: UTF-16 cortado no meio de um caractere,
+UTF-8 cortado, as duas páginas de código, linhas de andamento, ler o log do
+processo administrador enquanto ele escreve (inclusive a última linha sem
+quebra) e datas do WMI.
+
+Não testado de verdade: tudo que pede administrador (SFC, DISM, CHKDSK com
+correção, cache do Windows Update, ponto de restauração e "Reabrir como
+administrador"), porque o UAC precisa de um clique na tela. Como nas etapas
+anteriores, nada disso entra no Histórico ainda.
+
 ## O que ficou de fora
 
-Reparo, agendamento, histórico e resumo semanal, instalador, encerrar
-processos, reabrir como administrador, exportar tabela, temperatura/memória
-total da GPU e o exe do Tauri no workflow de release.
+Agendamento, histórico e resumo semanal, instalador, encerrar processos,
+exportar tabela, temperatura/memória total da GPU e o exe do Tauri no workflow
+de release.
