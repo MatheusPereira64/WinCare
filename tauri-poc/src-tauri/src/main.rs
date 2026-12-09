@@ -857,6 +857,12 @@ fn panel_expand(app: AppHandle, expanded: bool) -> serde_json::Value {
     panel::set_expanded(&app, expanded)
 }
 
+/** Tamanho do painel escolhido pelo usuário; sem números volta ao padrão. */
+#[tauri::command]
+fn panel_resize(app: AppHandle, width: Option<f64>, height: Option<f64>) -> serde_json::Value {
+    panel::resize(&app, width, height)
+}
+
 #[tauri::command]
 fn panel_close(app: AppHandle) -> serde_json::Value {
     panel::hide(&app);
@@ -1142,6 +1148,7 @@ fn main() {
             bluetooth,
             panel_expand,
             panel_close,
+            panel_resize,
             panel_escape,
             panel_open_app,
             set_zoom,
@@ -1178,6 +1185,7 @@ fn main() {
                 });
             }
             i18n::init(&dir);
+            panel::init(&dir);
             // Histórico: a tela atualiza sozinha quando algo é registrado.
             let handle = app.handle().clone();
             history::init(

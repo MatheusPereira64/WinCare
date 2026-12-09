@@ -232,6 +232,17 @@
     bluetooth: () => invoke("bluetooth"),
     panelExpand: (expanded) => invoke("panel_expand", { expanded: !!expanded }),
     panelClose: () => invoke("panel_close"),
+    // Só números: qualquer outra coisa volta ao tamanho padrão.
+    panelResize: (size) => {
+      const width = Number(size?.width);
+      const height = Number(size?.height);
+      return invoke(
+        "panel_resize",
+        Number.isFinite(width) && Number.isFinite(height)
+          ? { width, height }
+          : { width: null, height: null },
+      );
+    },
     panelOpenApp: (to) => invoke("panel_open_app", { to: String(to || "/") }),
     onPanelVisibility: (handler) =>
       on("panelVisibility")((visible) => typeof handler === "function" && handler(!!visible)),

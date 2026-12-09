@@ -890,6 +890,53 @@ node tauri-poc/test-instancia.cjs --exe tauri-poc/src-tauri/target/release/winca
 Testes do Rust: 85 (mais 3: linha do log, nomes da trava, segunda cópia avisa
 a primeira).
 
+## Tamanho do mini painel
+
+Pedido depois da migração, no Electron e no Tauri (a interface é a mesma):
+o usuário pode diminuir o mini painel da bandeja.
+
+- **Arrastar:** a borda de cima muda a altura, a da esquerda a largura e o
+  canto as duas. O painel fica preso ao canto da tela, perto do relógio.
+- **Botão "Painel compacto"** no rodapé (320 × 460); depois ele vira
+  "Tamanho padrão".
+- **Teclado:** no canto, as setas mudam o tamanho (Shift anda mais) e Home
+  volta ao padrão. Duplo clique numa borda também volta.
+- Vai de 300 × 320 até o padrão (392 × 720, ou menos numa tela baixa). Fica
+  guardado em `panel.json`, na pasta de dados, e vale ao reabrir.
+- **Responsivo:** abaixo de 560 px de altura somem os gráficos e a
+  recomendação (cabem mais cartões); abaixo de 350 px de largura os cartões
+  ficam mais enxutos (sem a seta, que o cartão inteiro já abre o detalhe). Com
+  o detalhe aberto, os dois cartões usam a largura escolhida.
+- A tela só manda números; o processo principal limita ao mínimo e ao padrão,
+  e qualquer outra coisa volta ao padrão.
+
+**Teste** (`test-painel-tamanho.cjs`), mais `electron/tests/tray-panel.test.cjs`
+(limites, posição da janela, `panel.json`) e 1 teste do Rust (limites):
+
+```powershell
+node tauri-poc/test-painel-tamanho.cjs --exe tauri-poc/src-tauri/target/release/wincare-tauri-poc.exe
+```
+
+| Cenário                      | O que confere                                               | Resultado |
+| ---------------------------- | ----------------------------------------------------------- | --------- |
+| Tamanho padrão               | 392 × 720, com os gráficos                                  | passou    |
+| Botão compacto               | 320 × 460, gráficos escondidos, botão vira "Tamanho padrão" | passou    |
+| Volta ao padrão              | 392 × 720                                                   | passou    |
+| Arrastar a borda de cima     | 150 px para baixo: 720 → 570                                | passou    |
+| Arrastar a borda da esquerda | 50 px para a direita: 392 → 342                             | passou    |
+| Setas do teclado             | ↑ aumenta 24 px a altura; → diminui 24 px a largura         | passou    |
+| Limites                      | segurando as setas: mínimo 300 × 320, máximo 392 × 720      | passou    |
+| Com o detalhe aberto         | 340 escolhido: janela de 694 (340 × 2 + 14)                 | passou    |
+| Pedido inválido              | largura "x": volta ao padrão                                | passou    |
+| Guardado ao reabrir          | `panel.json` 340 × 500 e o painel reabre assim              | passou    |
+
+**Achado:** segurando a seta, cada toque partia do tamanho que a janela ainda
+não tinha aplicado e o painel parava antes do mínimo; agora conta a partir do
+último pedido.
+
+Não testado de verdade no Electron com a janela (só os testes do Node): o
+código da janela é o mesmo `setBounds` do detalhe, que já existia.
+
 ## O que ficou de fora
 
 Instalador (o exe roda sem instalar; atalhos só pelas Configurações).

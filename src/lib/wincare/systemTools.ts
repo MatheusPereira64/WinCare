@@ -126,6 +126,7 @@ interface SystemToolsBridge {
   cpuBreakdown?: () => Promise<CpuBreakdown>;
   panelExpand?: (expanded: boolean) => Promise<{ ok: boolean }>;
   panelClose?: () => Promise<{ ok: boolean }>;
+  panelResize?: (size: PanelSize | null) => Promise<{ ok: boolean } & PanelSize>;
   panelOpenApp?: (to?: string) => Promise<{ ok: boolean }>;
   onPanelVisibility?: (handler: (visible: boolean) => void) => () => void;
 }
@@ -425,6 +426,21 @@ export function cleanCpuName(model?: string) {
 /* ------------------------------ Painel da bandeja ------------------------------ */
 
 export const panelExpand = (expanded: boolean) => native()?.panelExpand?.(expanded);
+
+/** Largura do cartão e altura do painel, em px. */
+export type PanelSize = { width: number; height: number };
+
+/** Tamanho padrão e mínimo (o processo principal também limita). */
+export const PANEL_DEFAULT: PanelSize = { width: 392, height: 720 };
+export const PANEL_MIN: PanelSize = { width: 300, height: 320 };
+/** Tamanho do botão "compacto". */
+export const PANEL_COMPACT: PanelSize = { width: 320, height: 460 };
+
+/** Só no app desktop o painel muda de tamanho (no navegador não há janela própria). */
+export const canResizePanel = () => typeof native()?.panelResize === "function";
+
+/** Muda o tamanho do painel; null volta ao padrão. */
+export const panelResize = (size: PanelSize | null) => native()?.panelResize?.(size);
 
 /** Abre a janela principal na página pedida (no navegador, só navega). */
 export function panelOpenApp(to?: string) {

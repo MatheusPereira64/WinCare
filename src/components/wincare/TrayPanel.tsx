@@ -1,4 +1,13 @@
-import { useEffect, useMemo, useState, type ComponentType, type ReactNode } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentType,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+} from "react";
 import {
   AppWindow,
   Bluetooth,
@@ -9,7 +18,9 @@ import {
   Gauge,
   HardDrive,
   Loader2,
+  Maximize2,
   MemoryStick,
+  Minimize2,
   Network,
   PlugZap,
   Settings,
@@ -27,12 +38,18 @@ import { formatDecimal, formatRate } from "@/lib/wincare/format";
 import { formatBytes } from "@/lib/wincare/report";
 import {
   bluetoothState,
+  canResizePanel,
   cpuBreakdown,
   networkStatus,
   onPanelVisibility,
+  PANEL_COMPACT,
+  PANEL_DEFAULT,
+  PANEL_MIN,
   panelExpand,
   panelOpenApp,
+  panelResize,
   speedTest,
+  type PanelSize,
   type BluetoothState,
   type CpuBreakdown,
   type NetworkStatus,
@@ -116,7 +133,7 @@ function Tile({
   return (
     <div
       className={cn(
-        "relative flex min-h-[7.5rem] flex-col rounded-2xl border bg-card/80 p-3.5 shadow-sm transition-colors",
+        "relative flex min-h-[7.5rem] flex-col rounded-2xl border bg-card/80 p-3.5 shadow-sm transition-colors group-data-[narrow]/panel:p-2.5 group-data-[short]/panel:min-h-0",
         active ? "border-primary/70 ring-2 ring-primary/25" : "border-border/60",
         className,
       )}
@@ -127,13 +144,14 @@ function Tile({
         className="absolute inset-0 rounded-2xl focus-visible:outline-2 focus-visible:outline-ring"
         aria-label={t("Detalhes: {label}", { label })}
       />
-      <div className="pointer-events-none flex items-start gap-2.5">
-        <Icon className="mt-0.5 size-4.5 shrink-0 text-muted-foreground" />
+      <div className="pointer-events-none flex items-start gap-2.5 group-data-[narrow]/panel:gap-1.5">
+        <Icon className="mt-0.5 size-4.5 shrink-0 text-muted-foreground group-data-[narrow]/panel:size-4" />
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold">{title}</p>
           {subtitle && <p className="truncate text-xs text-muted-foreground">{subtitle}</p>}
         </div>
-        <ChevronRight className="size-4 shrink-0 text-muted-foreground/70" />
+        {/* Estreito: a seta sai (o cartão inteiro já abre o detalhe) e sobra espaço para o texto. */}
+        <ChevronRight className="size-4 shrink-0 text-muted-foreground/70 group-data-[narrow]/panel:hidden" />
       </div>
       <div className="relative mt-auto pt-2">{children}</div>
     </div>
@@ -188,6 +206,139 @@ function MiniRing({ value }: { value: number }) {
 const healthLabel = (h: number) =>
   h >= 80 ? t("Boa") : h >= 55 ? t("Regular") : t("Precisa de atenção");
 
+/* ------------------------------ Tamanho ------------------------------ */
+
+const GAP = 14;
+/** Abaixo disto o painel esconde os gráficos e a recomendação (cabe mais coisa). */
+const SHORT_HEIGHT = 560;
+/** Abaixo disto os cartões ficam mais enxutos. */
+const NARROW_WIDTH = 350;
+
+/** Tamanho da janela do painel (muda quando o usuário arrasta a borda). */
+function useWindowSize(): PanelSize {
+  const read = () =>
+    typeof window === "undefined"
+      ? PANEL_DEFAULT
+      : { width: window.innerWidth, height: window.innerHeight };
+  const [size, setSize] = useState<PanelSize>(read);
+  useEffect(() => {
+    const onResize = () => setSize(read());
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+  return size;
+}
+
+const clampSize = ({ width, height }: PanelSize): PanelSize => ({
+  width: Math.round(Math.min(PANEL_DEFAULT.width, Math.max(PANEL_MIN.width, width))),
+  height: Math.round(Math.min(PANEL_DEFAULT.height, Math.max(PANEL_MIN.height, height))),
+});
+
+/** Um pedido por quadro: arrastar manda dezenas de movimentos por segundo. */
+function useResizeRequest() {
+  const pending = useRef<PanelSize | null>(null);
+  const frame = useRef(0);
+  useEffect(() => () => cancelAnimationFrame(frame.current), []);
+  return (size: PanelSize) => {
+    pending.current = clampSize(size);
+    if (frame.current) return;
+    frame.current = requestAnimationFrame(() => {
+      frame.current = 0;
+      if (pending.current) void panelResize(pending.current);
+      pending.current = null;
+    });
+  };
+}
+
+/**
+ * Alças para diminuir (ou voltar a aumentar) o painel: borda de cima (altura),
+ * borda da esquerda (largura) e o canto (as duas). O painel fica preso ao canto
+ * inferior direito, então arrastar para baixo ou para a direita diminui. O canto
+ * também responde às setas do teclado; duplo clique volta ao tamanho padrão.
+ */
+function ResizeHandles({ size }: { size: PanelSize }) {
+  const request = useResizeRequest();
+  // Teclas seguidas (segurar a seta) contam a partir do último pedido, não do
+  // tamanho que a janela ainda não teve tempo de aplicar.
+  const target = useRef(size);
+  const start = (mode: "x" | "y" | "xy") => (event: ReactPointerEvent<HTMLElement>) => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    const target = event.currentTarget;
+    target.setPointerCapture(event.pointerId);
+    const origin = { x: event.screenX, y: event.screenY, ...size };
+    const move = (e: PointerEvent) =>
+      request({
+        width: mode === "y" ? origin.width : origin.width + origin.x - e.screenX,
+        height: mode === "x" ? origin.height : origin.height + origin.y - e.screenY,
+      });
+    const end = () => {
+      target.removeEventListener("pointermove", move);
+      target.removeEventListener("pointerup", end);
+      target.removeEventListener("pointercancel", end);
+    };
+    target.addEventListener("pointermove", move);
+    target.addEventListener("pointerup", end);
+    target.addEventListener("pointercancel", end);
+  };
+  const onKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>) => {
+    const step = event.shiftKey ? 64 : 24;
+    const change: Record<string, [number, number]> = {
+      ArrowUp: [0, step],
+      ArrowDown: [0, -step],
+      ArrowLeft: [step, 0],
+      ArrowRight: [-step, 0],
+    };
+    if (event.key === "Home") {
+      event.preventDefault();
+      target.current = PANEL_DEFAULT;
+      void panelResize(null);
+      return;
+    }
+    const delta = change[event.key];
+    if (!delta) return;
+    event.preventDefault();
+    target.current = clampSize({
+      width: target.current.width + delta[0],
+      height: target.current.height + delta[1],
+    });
+    request(target.current);
+  };
+  const hint = t(
+    "Arraste para mudar o tamanho do painel. Setas do teclado também mudam; duplo clique ou Home volta ao padrão.",
+  );
+  return (
+    <>
+      <div
+        aria-hidden
+        title={hint}
+        onPointerDown={start("y")}
+        onDoubleClick={() => void panelResize(null)}
+        className="group/top absolute inset-x-8 top-0 z-20 flex h-3 cursor-ns-resize justify-center pt-1"
+      >
+        <span className="h-1 w-10 rounded-full bg-muted-foreground/40 transition-colors group-hover/top:bg-muted-foreground/70" />
+      </div>
+      <div
+        aria-hidden
+        title={hint}
+        onPointerDown={start("x")}
+        onDoubleClick={() => void panelResize(null)}
+        className="absolute inset-y-8 left-0 z-20 w-2 cursor-ew-resize"
+      />
+      <button
+        type="button"
+        aria-label={t("Mudar o tamanho do painel")}
+        title={hint}
+        onPointerDown={start("xy")}
+        onDoubleClick={() => void panelResize(null)}
+        onFocus={() => (target.current = size)}
+        onKeyDown={onKeyDown}
+        className="absolute top-0 left-0 z-30 size-5 cursor-nwse-resize rounded-tl-3xl focus-visible:outline-2 focus-visible:outline-ring"
+      />
+    </>
+  );
+}
+
 /* ------------------------------ Painel ------------------------------ */
 
 /**
@@ -204,6 +355,22 @@ export function TrayPanel() {
   const bt = usePolling<BluetoothState>(bluetoothState, 30_000, visible);
   const cpu = usePolling<CpuBreakdown>(cpuBreakdown, 2000, visible && detail === "cpu");
   const [bg, setBg] = useState<BackgroundState | null>(null);
+
+  const windowSize = useWindowSize();
+  // Com o detalhe aberto a janela tem os dois cartões lado a lado.
+  const size = {
+    width: detail ? Math.round((windowSize.width - GAP) / 2) : windowSize.width,
+    height: windowSize.height,
+  };
+  const short = size.height < SHORT_HEIGHT;
+  const narrow = size.width < NARROW_WIDTH;
+  const resizable = canResizePanel();
+  // O tamanho padrão pode ser menor numa tela baixa.
+  const fullHeight =
+    typeof window === "undefined"
+      ? PANEL_DEFAULT.height
+      : Math.min(PANEL_DEFAULT.height, window.screen.availHeight - 24);
+  const isSmaller = size.width < PANEL_DEFAULT.width - 4 || size.height < fullHeight - 8;
 
   const cpuHistory = useHistory(info.cpuUsage);
   const downHistory = useHistory(net?.downBps ?? null);
@@ -245,11 +412,15 @@ export function TrayPanel() {
   const connected = bt?.devices.filter((d) => d.connected) ?? [];
 
   return (
-    <div className="flex h-svh w-full items-stretch justify-end gap-3.5 p-0 text-foreground select-none">
+    <div
+      data-short={short || undefined}
+      data-narrow={narrow || undefined}
+      className="group/panel flex h-svh w-full items-stretch justify-end gap-3.5 p-0 text-foreground select-none"
+    >
       {detail && (
         <section
           aria-label={t("Detalhes")}
-          className="animate-fade-in flex w-[392px] min-w-0 flex-col overflow-hidden rounded-3xl border border-border/70 bg-background/95 shadow-2xl backdrop-blur-xl"
+          className="animate-fade-in flex min-w-0 flex-1 basis-0 flex-col overflow-hidden rounded-3xl border border-border/70 bg-background/95 shadow-2xl backdrop-blur-xl"
         >
           <div className="flex items-center gap-2 bg-gradient-to-b from-primary/15 to-transparent px-5 pt-5 pb-3">
             <button
@@ -426,11 +597,12 @@ export function TrayPanel() {
 
       <section
         aria-label={t("Resumo do PC")}
-        className="flex w-[392px] shrink-0 flex-col overflow-hidden rounded-3xl border border-border/70 bg-background/95 shadow-2xl backdrop-blur-xl"
+        className="relative flex min-w-0 flex-1 basis-0 flex-col overflow-hidden rounded-3xl border border-border/70 bg-background/95 shadow-2xl backdrop-blur-xl"
       >
-        <header className="flex items-start justify-between gap-3 bg-gradient-to-b from-primary/20 via-primary/5 to-transparent px-5 pt-5 pb-3">
+        {resizable && !detail && <ResizeHandles size={size} />}
+        <header className="flex items-start justify-between gap-3 bg-gradient-to-b from-primary/20 via-primary/5 to-transparent px-5 pt-5 pb-3 group-data-[narrow]/panel:px-4 group-data-[short]/panel:pt-4 group-data-[short]/panel:pb-2">
           <div className="min-w-0">
-            <h1 className="text-xl font-semibold tracking-tight">
+            <h1 className="text-xl font-semibold tracking-tight group-data-[narrow]/panel:text-lg">
               {t("Saúde do PC:")} <span className="text-primary">{healthLabel(info.health)}</span>
             </h1>
             <p className="truncate text-sm text-muted-foreground">{info.hostname}</p>
@@ -554,7 +726,7 @@ export function TrayPanel() {
             >
               <AreaChart
                 series={[{ values: cpuHistory, className: "text-primary" }]}
-                className="h-9"
+                className="h-9 group-data-[short]/panel:hidden"
               />
             </Tile>
             <Tile
@@ -575,7 +747,7 @@ export function TrayPanel() {
                   { values: upHistory, className: "text-primary" },
                 ]}
                 max={1}
-                className="mt-1 h-8"
+                className="mt-1 h-8 group-data-[short]/panel:hidden"
               />
             </Tile>
             <Tile
@@ -600,7 +772,9 @@ export function TrayPanel() {
             </Tile>
           </div>
 
-          <Recommendation diskUsed={diskUsed} memory={info.memoryUsage} alerts={alerts.length} />
+          <div className="group-data-[short]/panel:hidden">
+            <Recommendation diskUsed={diskUsed} memory={info.memoryUsage} alerts={alerts.length} />
+          </div>
         </div>
 
         <footer className="flex items-center justify-between gap-2 border-t border-border/60 px-4 py-3">
@@ -616,11 +790,23 @@ export function TrayPanel() {
           </Button>
           <Button
             variant="ghost"
-            className="flex-1 rounded-xl font-semibold"
+            className="min-w-0 flex-1 rounded-xl font-semibold"
             onClick={() => void panelOpenApp("/")}
           >
-            <AppWindow /> {t("Abrir WinCare")}
+            <AppWindow /> <span className="truncate">{t("Abrir WinCare")}</span>
           </Button>
+          {resizable && (
+            <Button
+              size="icon"
+              variant="ghost"
+              className="rounded-xl"
+              aria-label={isSmaller ? t("Tamanho padrão") : t("Painel compacto")}
+              title={isSmaller ? t("Tamanho padrão") : t("Painel compacto")}
+              onClick={() => void panelResize(isSmaller ? null : PANEL_COMPACT)}
+            >
+              {isSmaller ? <Maximize2 /> : <Minimize2 />}
+            </Button>
+          )}
           <Button
             size="icon"
             variant="ghost"

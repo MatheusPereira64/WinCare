@@ -209,6 +209,13 @@ contextBridge.exposeInMainWorld("wincare", {
   setShortcuts: (patch) => ipcRenderer.invoke("wincare:setShortcuts", patch || {}),
   panelExpand: (expanded) => ipcRenderer.invoke("wincare:panelExpand", { expanded: !!expanded }),
   panelClose: () => ipcRenderer.invoke("wincare:panelClose"),
+  panelResize: (size) =>
+    ipcRenderer.invoke(
+      "wincare:panelResize",
+      size && Number.isFinite(Number(size.width)) && Number.isFinite(Number(size.height))
+        ? { width: Number(size.width), height: Number(size.height) }
+        : null,
+    ),
   panelOpenApp: (to) => ipcRenderer.invoke("wincare:panelOpenApp", { to }),
   onPanelVisibility: (handler) => {
     const listener = (_e, visible) => handler(!!visible);

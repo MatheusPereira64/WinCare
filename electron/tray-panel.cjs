@@ -10,7 +10,12 @@
  * criado 4 s depois de abrir o app e ficava o dia todo, mesmo sem ninguém
  * clicar. Agora é criado quando o mouse passa sobre o ícone (o clique já o
  * encontra carregado) e sai da memória depois de 10 min escondido.
+ *
+ * Tamanho: o usuário pode diminuir o painel (arrastando a borda de cima ou da
+ * esquerda, pelo botão "compacto" ou pelas setas do teclado). Vai do mínimo
+ * até o tamanho padrão e fica guardado em panel.json, na pasta de dados.
  */
+const fs = require("fs");
 const path = require("path");
 const { BrowserWindow, ipcMain, screen } = require("electron");
 
@@ -22,12 +27,17 @@ const CARD_WIDTH = 392;
 const GAP = 14;
 const MARGIN = 12;
 const MAX_HEIGHT = 720;
+const MIN_WIDTH = 300;
+const MIN_HEIGHT = 320;
 
 let panel = null;
 let expanded = false;
 let anchor = null;
 let hiddenAt = 0;
 let deps = null;
+/** Tamanho escolhido pelo usuário (largura do cartão e altura), ou null = padrão. */
+let size = null;
+let sizeFile = null;
 /** A página do painel já desenhou (mostrar antes disso pisca um quadro vazio). */
 let ready = false;
 let showWhenReady = false;
@@ -41,11 +51,42 @@ const release = createIdleRelease({
   },
 });
 
+/** Pedido da tela → tamanho válido (do mínimo ao padrão); qualquer outra coisa = padrão. */
+function clampPanelSize(request) {
+  const width = Number(request?.width);
+  const height = Number(request?.height);
+  if (!Number.isFinite(width) || !Number.isFinite(height)) return null;
+  return {
+    width: Math.round(Math.min(CARD_WIDTH, Math.max(MIN_WIDTH, width))),
+    height: Math.round(Math.min(MAX_HEIGHT, Math.max(MIN_HEIGHT, height))),
+  };
+}
+
+function loadSize() {
+  if (!sizeFile) return;
+  try {
+    size = clampPanelSize(JSON.parse(fs.readFileSync(sizeFile, "utf8")));
+  } catch {
+    size = null;
+  }
+}
+
+function saveSize() {
+  if (!sizeFile) return;
+  try {
+    if (size) fs.writeFileSync(sizeFile, JSON.stringify(size));
+    else fs.rmSync(sizeFile, { force: true });
+  } catch (error) {
+    logger.warn("panel", "Salvar tamanho", error instanceof Error ? error.message : error);
+  }
+}
+
 function computeBounds() {
   const point = anchor ? { x: anchor.x, y: anchor.y } : screen.getCursorScreenPoint();
   const { workArea } = screen.getDisplayNearestPoint(point);
-  const width = expanded ? CARD_WIDTH * 2 + GAP : CARD_WIDTH;
-  const height = Math.min(MAX_HEIGHT, workArea.height - MARGIN * 2);
+  const card = size?.width ?? CARD_WIDTH;
+  const width = expanded ? card * 2 + GAP : card;
+  const height = Math.min(size?.height ?? MAX_HEIGHT, workArea.height - MARGIN * 2);
   // Barra de tarefas embaixo/à direita (padrão): canto inferior direito da área útil.
   const x = Math.round(workArea.x + workArea.width - width - MARGIN);
   const y = Math.round(workArea.y + workArea.height - height - MARGIN);
@@ -160,8 +201,20 @@ function setExpanded(value) {
   return { ok: true, expanded };
 }
 
+/** Novo tamanho (null volta ao padrão); devolve o que valeu. */
+function setSize(request) {
+  size = clampPanelSize(request);
+  saveSize();
+  const bounds = computeBounds();
+  if (panel && !panel.isDestroyed()) panel.setBounds(bounds);
+  return { ok: true, width: size?.width ?? CARD_WIDTH, height: bounds.height };
+}
+
 function initTrayPanel(options) {
   deps = options;
+  sizeFile = options?.dataDir ? path.join(options.dataDir, "panel.json") : null;
+  loadSize();
+  ipcMain.handle("wincare:panelResize", (_e, payload) => setSize(payload));
   ipcMain.handle("wincare:panelExpand", (_e, payload) => setExpanded(payload?.expanded));
   ipcMain.handle("wincare:panelClose", () => {
     hidePanel();
@@ -180,4 +233,11 @@ function disposeTrayPanel() {
   panel = null;
 }
 
-module.exports = { disposeTrayPanel, hidePanel, initTrayPanel, preparePanel, togglePanel };
+module.exports = {
+  clampPanelSize,
+  disposeTrayPanel,
+  hidePanel,
+  initTrayPanel,
+  preparePanel,
+  togglePanel,
+};

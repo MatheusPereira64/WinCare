@@ -701,7 +701,7 @@ if (scheduledJob) {
         openApp({});
       },
     });
-    initTrayPanel({ openApp });
+    initTrayPanel({ openApp, dataDir: app.getPath("userData") });
     // Sem bandeja (falhou ao criar) não dá para ficar só em segundo plano.
     if (launchedHidden && !background.keepInTray()) createWindow();
   });

@@ -93,3 +93,51 @@ test("painel da bandeja: só nasce com o mouse no ícone e sai da memória 10 mi
   panel.disposeTrayPanel();
   t.mock.timers.reset();
 });
+
+test("painel da bandeja: tamanho escolhido vai do mínimo ao padrão", () => {
+  const { clampPanelSize } = require("../tray-panel.cjs");
+  assert.deepEqual(clampPanelSize({ width: 330.4, height: 500 }), { width: 330, height: 500 });
+  assert.deepEqual(clampPanelSize({ width: 10, height: 10 }), { width: 300, height: 320 });
+  assert.deepEqual(clampPanelSize({ width: 9999, height: 9999 }), { width: 392, height: 720 });
+  assert.equal(clampPanelSize(null), null);
+  assert.equal(clampPanelSize({ width: "x", height: 400 }), null);
+  assert.equal(clampPanelSize({ width: Infinity, height: 400 }), null);
+});
+
+test("painel da bandeja: diminuir muda a janela, guarda e volta ao padrão", () => {
+  const fs = require("node:fs");
+  const os = require("node:os");
+  const path = require("node:path");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "wincare-panel-"));
+  try {
+    const panel = require("../tray-panel.cjs");
+    panel.initTrayPanel({ openApp() {}, dataDir: dir });
+    const resize = handlers.get("wincare:panelResize");
+    const bounds = [];
+    panel.preparePanel();
+    const win = windows.at(-1);
+    win.setBounds = (b) => bounds.push(b);
+
+    assert.deepEqual(resize(null, { width: 320, height: 400 }), {
+      ok: true,
+      width: 320,
+      height: 400,
+    });
+    // Canto inferior direito da área útil (1920 x 1040, margem 12).
+    assert.deepEqual(bounds.at(-1), { x: 1588, y: 628, width: 320, height: 400 });
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, "panel.json"), "utf8")), {
+      width: 320,
+      height: 400,
+    });
+    // Com o detalhe aberto, os dois cartões ficam com a largura escolhida.
+    handlers.get("wincare:panelExpand")(null, { expanded: true });
+    assert.equal(bounds.at(-1).width, 320 * 2 + 14);
+    handlers.get("wincare:panelExpand")(null, { expanded: false });
+
+    assert.deepEqual(resize(null, null), { ok: true, width: 392, height: 720 });
+    assert.equal(fs.existsSync(path.join(dir, "panel.json")), false);
+    panel.disposeTrayPanel(); // sem o relógio de liberar a memória pendurado
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
