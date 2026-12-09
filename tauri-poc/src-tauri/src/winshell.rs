@@ -304,3 +304,159 @@ mod tests {
         assert!(file_icon(Path::new("C:\\nao\\existe.exe")).is_none());
     }
 }
+
+/* ------------------------------ Tela Disco ------------------------------ */
+
+/** Janela "Selecionar pasta" do Windows (a pasta nunca vem da tela). */
+pub fn pick_folder(title: &str, owner: Option<isize>) -> Option<PathBuf> {
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::System::Com::CoTaskMemFree;
+    use windows::Win32::UI::Shell::{
+        FileOpenDialog, IFileOpenDialog, FOS_FORCEFILESYSTEM, FOS_PICKFOLDERS, SIGDN_FILESYSPATH,
+    };
+    com_init();
+    // SAFETY: diálogo COM nesta thread; o texto devolvido é liberado com CoTaskMemFree.
+    unsafe {
+        let dialog: IFileOpenDialog =
+            CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER).ok()?;
+        let options = dialog.GetOptions().ok()?;
+        dialog
+            .SetOptions(options | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM)
+            .ok()?;
+        let wtitle = wide(title);
+        let _ = dialog.SetTitle(PCWSTR(wtitle.as_ptr()));
+        dialog
+            .Show(owner.map(|h| HWND(h as *mut core::ffi::c_void)))
+            .ok()?;
+        let item = dialog.GetResult().ok()?;
+        let name = item.GetDisplayName(SIGDN_FILESYSPATH).ok()?;
+        let path = name.to_string().ok();
+        CoTaskMemFree(Some(name.0 as *const core::ffi::c_void));
+        path.map(PathBuf::from)
+    }
+}
+
+/**
+ * Miniatura do Windows (a mesma do Explorer) em RGBA, cabendo em `size`×`size`,
+ * como o `nativeImage.createThumbnailFromPath` do Electron. Precisa de COM.
+ */
+pub fn thumbnail(path: &Path, size: i32) -> Option<(u32, u32, Vec<u8>)> {
+    use windows::Win32::Foundation::SIZE;
+    use windows::Win32::UI::Shell::{
+        IShellItemImageFactory, SHCreateItemFromParsingName, SIIGBF_RESIZETOFIT,
+        SIIGBF_THUMBNAILONLY,
+    };
+    let wpath = wide(&path.to_string_lossy());
+    // SAFETY: item COM do arquivo; o bitmap devolvido é apagado depois de copiado.
+    unsafe {
+        let factory: IShellItemImageFactory =
+            SHCreateItemFromParsingName(PCWSTR(wpath.as_ptr()), None).ok()?;
+        let bitmap = factory
+            .GetImage(
+                SIZE { cx: size, cy: size },
+                SIIGBF_RESIZETOFIT | SIIGBF_THUMBNAILONLY,
+            )
+            .ok()?;
+        let pixels = bitmap_bgra(bitmap);
+        let _ = DeleteObject(HGDIOBJ(bitmap.0));
+        let (w, h, mut px) = pixels?;
+        // Fotos vêm sem alfa (tudo 0): opacas.
+        let no_alpha = px.chunks(4).all(|p| p[3] == 0);
+        for p in px.chunks_mut(4) {
+            p.swap(0, 2);
+            if no_alpha {
+                p[3] = 255;
+            }
+        }
+        Some((w, h, px))
+    }
+}
+
+/** RGBA → PNG em data URL (miniaturas das fotos parecidas). */
+pub fn rgba_png_data_url(w: u32, h: u32, rgba: &[u8]) -> Option<String> {
+    png_data_url(w, h, rgba)
+}
+
+/** Conta dona do arquivo (`PC\usuário`, `BUILTIN\Administradores`), como o Get-Acl. */
+pub fn file_owner(path: &Path) -> Option<String> {
+    use windows::core::PWSTR;
+    use windows::Win32::Foundation::{LocalFree, ERROR_SUCCESS, HLOCAL};
+    use windows::Win32::Security::Authorization::{GetNamedSecurityInfoW, SE_FILE_OBJECT};
+    use windows::Win32::Security::{
+        LookupAccountSidW, OWNER_SECURITY_INFORMATION, PSECURITY_DESCRIPTOR, PSID, SID_NAME_USE,
+    };
+    let wpath = wide(&path.to_string_lossy());
+    // SAFETY: buffers locais de tamanho informado; o descritor é liberado com LocalFree.
+    unsafe {
+        let mut owner = PSID::default();
+        let mut descriptor = PSECURITY_DESCRIPTOR::default();
+        let err = GetNamedSecurityInfoW(
+            PCWSTR(wpath.as_ptr()),
+            SE_FILE_OBJECT,
+            OWNER_SECURITY_INFORMATION,
+            Some(&mut owner),
+            None,
+            None,
+            None,
+            &mut descriptor,
+        );
+        if err != ERROR_SUCCESS {
+            return None;
+        }
+        let mut name = [0u16; 256];
+        let mut domain = [0u16; 256];
+        let (mut name_len, mut domain_len) = (name.len() as u32, domain.len() as u32);
+        let mut kind = SID_NAME_USE::default();
+        let found = LookupAccountSidW(
+            PCWSTR::null(),
+            owner,
+            Some(PWSTR(name.as_mut_ptr())),
+            &mut name_len,
+            Some(PWSTR(domain.as_mut_ptr())),
+            &mut domain_len,
+            &mut kind,
+        )
+        .is_ok();
+        let _ = LocalFree(Some(HLOCAL(descriptor.0)));
+        if !found {
+            return None;
+        }
+        let name = String::from_utf16_lossy(&name[..name_len as usize]);
+        let domain = String::from_utf16_lossy(&domain[..domain_len as usize]);
+        Some(if domain.is_empty() {
+            name
+        } else {
+            format!("{domain}\\{name}")
+        })
+    }
+}
+
+/** Bytes na Lixeira (todas as unidades). */
+pub fn recycle_bin_size() -> u64 {
+    use windows::Win32::UI::Shell::{SHQueryRecycleBinW, SHQUERYRBINFO};
+    let mut info = SHQUERYRBINFO {
+        cbSize: std::mem::size_of::<SHQUERYRBINFO>() as u32,
+        ..Default::default()
+    };
+    // SAFETY: estrutura de saída com cbSize preenchido.
+    match unsafe { SHQueryRecycleBinW(PCWSTR::null(), &mut info) } {
+        Ok(()) => info.i64Size.max(0) as u64,
+        Err(_) => 0,
+    }
+}
+
+/** Esvazia a Lixeira (sem perguntar, sem janela, sem som). */
+pub fn empty_recycle_bin() -> bool {
+    use windows::Win32::UI::Shell::{
+        SHEmptyRecycleBinW, SHERB_NOCONFIRMATION, SHERB_NOPROGRESSUI, SHERB_NOSOUND,
+    };
+    // SAFETY: sem janela dona; todas as unidades.
+    unsafe {
+        SHEmptyRecycleBinW(
+            None,
+            PCWSTR::null(),
+            SHERB_NOCONFIRMATION | SHERB_NOPROGRESSUI | SHERB_NOSOUND,
+        )
+        .is_ok()
+    }
+}

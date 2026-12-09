@@ -23,7 +23,7 @@ use wmi::WMIConnection;
 use crate::alerts::{self, AlertState, ALERT_TYPES};
 use crate::i18n::{self, fmt_num, gb_text, t, tf, tn};
 use crate::updater;
-use crate::wmi_info::{self, num, query, text, WmiCache};
+use crate::wmi_info::{self, drive_letter, num, query, text, WmiCache};
 
 /** Identidade das notificações (nome e ícone registrados em HKCU, sem administrador). */
 pub const APP_ID: &str = "com.wincare.tauri-poc";
@@ -248,8 +248,7 @@ fn physical_disks() -> Vec<alerts::PhysicalDisk> {
     };
     let mut letters: HashMap<String, Vec<String>> = HashMap::new();
     for p in query(&con, "SELECT DiskNumber, DriveLetter FROM MSFT_Partition") {
-        let letter = num(p.get("DriveLetter")).unwrap_or(0.0) as u32;
-        let Some(c) = char::from_u32(letter).filter(|c| c.is_ascii_alphabetic()) else {
+        let Some(c) = drive_letter(p.get("DriveLetter")) else {
             continue;
         };
         let disk = (num(p.get("DiskNumber")).unwrap_or(-1.0) as i64).to_string();

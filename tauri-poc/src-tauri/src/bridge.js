@@ -104,6 +104,40 @@
     storageForgotten: (age) => invoke("storage_forgotten", { age: String(age || "180d") }),
     storageTrash: (ids) => invoke("storage_trash", { ids: (ids || []).map(String) }),
     storageReveal: (id) => invoke("storage_reveal", { id: String(id || "") }),
+    // Etapa 6: tela Disco (src/storage.rs, src/snapshots.rs, src/disk.rs).
+    storageScanStart: (options) =>
+      invoke("storage_scan_start", {
+        target: options && options.target === "folder" ? "folder" : "drive",
+        drive: String((options && options.drive) || ""),
+      }),
+    storageScanStatus: () => invoke("storage_scan_status"),
+    storageScanCancel: () => invoke("storage_scan_cancel"),
+    storageChildren: (id) => invoke("storage_children", { id: id ? String(id) : null }),
+    storageFind: (filters) => {
+      const f = filters || {};
+      return invoke("storage_find", {
+        category: String(f.category || "all"),
+        size: String(f.size || "any"),
+        age: String(f.age || "any"),
+        sort: String(f.sort || "size"),
+      });
+    },
+    storageOwners: (ids) => invoke("storage_owners", { ids: (ids || []).map(String) }),
+    storageDuplicatesStart: (minSize) =>
+      invoke("storage_duplicates_start", { minSize: String(minSize || "1mb") }),
+    storageDuplicates: () => invoke("storage_duplicates"),
+    storagePhotosStart: () => invoke("storage_photos_start"),
+    storagePhotos: () => invoke("storage_photos"),
+    storageSnapshots: () => invoke("storage_snapshots"),
+    storageSnapshotSave: () => invoke("storage_snapshot_save"),
+    storageSnapshotDelete: (id) => invoke("storage_snapshot_delete", { id: String(id || "") }),
+    storageSnapshotCompare: (a, b) =>
+      invoke("storage_snapshot_compare", { a: String(a || ""), b: String(b || "") }),
+    diskBreakdown: (drive, refresh) =>
+      invoke("disk_breakdown", { drive: String(drive || "C"), refresh: !!refresh }),
+    diskHealth: (details) => invoke("disk_health", { details: !!details }),
+    diskUsage: () => invoke("disk_usage"),
+    clearDiskFolder: (id) => invoke("clear_disk_folder", { id: String(id || "") }),
     // Chamada que a interface faz sem tratar erro: resposta neutra.
     shortcuts: async () => ({ supported: false }),
   };

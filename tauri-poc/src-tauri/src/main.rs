@@ -14,10 +14,13 @@
 mod alerts;
 mod background;
 mod cleaner;
+mod disk;
 mod forgotten;
 mod i18n;
 mod programs;
+mod snapshots;
 mod startup;
+mod storage;
 mod tools;
 mod updater;
 mod winshell;
@@ -253,10 +256,18 @@ fn system_info(metrics: State<Metrics>, wmi: State<Arc<wmi_info::WmiCache>>) -> 
 }
 
 #[tauri::command]
-fn disks() -> Vec<DiskDrive> {
+async fn disks() -> Vec<DiskDrive> {
+    tauri::async_runtime::spawn_blocking(read_disks)
+        .await
+        .unwrap_or_default()
+}
+
+/** Unidades com espaço (sysinfo) + modelo e status do disco físico (WMI). */
+fn read_disks() -> Vec<DiskDrive> {
     let Ok(list) = Disks::new_with_refreshed_list() else {
         return Vec::new();
     };
+    let models = disk::drive_models();
     list.iter()
         .filter(|d| !d.is_removable() && d.total_space() > 0)
         .map(|d| {
@@ -265,22 +276,27 @@ fn disks() -> Vec<DiskDrive> {
                 .to_string_lossy()
                 .trim_end_matches('\\')
                 .to_string();
+            let (model, smart) = models
+                .get(&letter.to_uppercase())
+                .cloned()
+                .filter(|(m, _)| !m.is_empty())
+                .unwrap_or_else(|| {
+                    (
+                        i18n::tf("Unidade {letter}", &[("letter", letter.clone())]),
+                        None,
+                    )
+                });
+            let by_name = model.to_uppercase();
             DiskDrive {
-                model: {
-                    let label = d.name().to_string_lossy().to_string();
-                    if label.is_empty() {
-                        format!("Disco {letter}")
-                    } else {
-                        label
-                    }
-                },
-                letter,
                 kind: match d.kind() {
                     DiskKind::SSD => Some("SSD"),
                     DiskKind::HDD => Some("HDD"),
+                    _ if by_name.contains("SSD") || by_name.contains("NVME") => Some("SSD"),
                     _ => None,
                 },
-                smart: None,
+                model,
+                letter,
+                smart,
                 free_gb: round1(d.available_space() as f64 / GB),
                 total_gb: round1(d.total_space() as f64 / GB),
             }
@@ -557,12 +573,142 @@ async fn storage_forgotten(app: AppHandle, age: String) -> serde_json::Value {
 
 #[tauri::command]
 async fn storage_trash(ids: Vec<String>) -> serde_json::Value {
-    blocking(move || forgotten::trash(&ids)).await
+    blocking(move || storage::trash(&ids)).await
 }
 
 #[tauri::command]
 async fn storage_reveal(id: String) -> serde_json::Value {
-    blocking(move || forgotten::reveal(&id)).await
+    blocking(move || storage::reveal(&id)).await
+}
+
+// Etapa 6: tela Disco (mapa, busca, duplicados, fotos, análises, saúde).
+fn user_dirs(app: &AppHandle) -> disk::UserDirs {
+    let p = app.path();
+    disk::UserDirs {
+        desktop: p.desktop_dir().ok(),
+        downloads: p.download_dir().ok(),
+        documents: p.document_dir().ok(),
+        pictures: p.picture_dir().ok(),
+        videos: p.video_dir().ok(),
+        music: p.audio_dir().ok(),
+    }
+}
+
+#[tauri::command]
+async fn storage_scan_start(
+    window: tauri::Window,
+    target: String,
+    drive: String,
+) -> serde_json::Value {
+    let owner = window.hwnd().ok().map(|h| h.0 as isize);
+    blocking(move || {
+        // WINCARE_TEST_PICK_FOLDER: só para o teste automático (vem do ambiente
+        // de quem abriu o exe, nunca da tela), no lugar de clicar na janela.
+        let folder = (target == "folder")
+            .then(|| match std::env::var_os("WINCARE_TEST_PICK_FOLDER") {
+                Some(dir) if !dir.is_empty() => Some(std::path::PathBuf::from(dir)),
+                _ => winshell::pick_folder(&i18n::t("Escolha a pasta para analisar"), owner),
+            })
+            .flatten();
+        storage::start_scan(&target, &drive, folder)
+    })
+    .await
+}
+
+#[tauri::command]
+fn storage_scan_status() -> serde_json::Value {
+    storage::status()
+}
+
+#[tauri::command]
+fn storage_scan_cancel() -> serde_json::Value {
+    storage::cancel_scan()
+}
+
+#[tauri::command]
+async fn storage_children(id: Option<String>) -> serde_json::Value {
+    blocking(move || storage::children(id.as_deref())).await
+}
+
+#[tauri::command]
+async fn storage_find(
+    category: String,
+    size: String,
+    age: String,
+    sort: String,
+) -> serde_json::Value {
+    blocking(move || storage::find(&category, &size, &age, &sort)).await
+}
+
+#[tauri::command]
+async fn storage_owners(ids: Vec<String>) -> serde_json::Value {
+    blocking(move || storage::owners(&ids)).await
+}
+
+#[tauri::command]
+async fn storage_duplicates_start(min_size: String) -> serde_json::Value {
+    blocking(move || storage::start_duplicates(&min_size)).await
+}
+
+#[tauri::command]
+fn storage_duplicates() -> serde_json::Value {
+    storage::duplicates()
+}
+
+#[tauri::command]
+async fn storage_photos_start() -> serde_json::Value {
+    blocking(storage::start_photos).await
+}
+
+#[tauri::command]
+fn storage_photos() -> serde_json::Value {
+    storage::photos()
+}
+
+#[tauri::command]
+async fn storage_snapshots(app: AppHandle) -> serde_json::Value {
+    let dir = data_dir(&app);
+    blocking(move || snapshots::list(&dir)).await
+}
+
+#[tauri::command]
+async fn storage_snapshot_save(app: AppHandle) -> serde_json::Value {
+    let dir = data_dir(&app);
+    blocking(move || snapshots::save(&dir)).await
+}
+
+#[tauri::command]
+async fn storage_snapshot_delete(app: AppHandle, id: String) -> serde_json::Value {
+    let dir = data_dir(&app);
+    blocking(move || snapshots::delete(&dir, &id)).await
+}
+
+#[tauri::command]
+async fn storage_snapshot_compare(app: AppHandle, a: String, b: String) -> serde_json::Value {
+    let dir = data_dir(&app);
+    blocking(move || snapshots::compare(&dir, &a, &b)).await
+}
+
+#[tauri::command]
+async fn disk_breakdown(app: AppHandle, drive: String, refresh: bool) -> serde_json::Value {
+    let (dirs, data) = (user_dirs(&app), data_dir(&app));
+    blocking(move || disk::breakdown(&drive, refresh, dirs, &data)).await
+}
+
+#[tauri::command]
+async fn disk_health(details: bool) -> serde_json::Value {
+    blocking(move || disk::health(details)).await
+}
+
+#[tauri::command]
+async fn disk_usage(app: AppHandle) -> serde_json::Value {
+    let downloads = app.path().download_dir().ok();
+    blocking(move || disk::usage(downloads)).await
+}
+
+#[tauri::command]
+async fn clear_disk_folder(id: String) -> serde_json::Value {
+    blocking(move || disk::clear_folder(&id)).await
 }
 
 fn main() {
@@ -628,6 +774,24 @@ fn main() {
             storage_forgotten,
             storage_trash,
             storage_reveal,
+            storage_scan_start,
+            storage_scan_status,
+            storage_scan_cancel,
+            storage_children,
+            storage_find,
+            storage_owners,
+            storage_duplicates_start,
+            storage_duplicates,
+            storage_photos_start,
+            storage_photos,
+            storage_snapshots,
+            storage_snapshot_save,
+            storage_snapshot_delete,
+            storage_snapshot_compare,
+            disk_breakdown,
+            disk_health,
+            disk_usage,
+            clear_disk_folder,
         ])
         .setup(move |app| {
             let dir = data_dir(app.handle());

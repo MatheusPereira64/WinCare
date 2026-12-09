@@ -91,6 +91,15 @@ pub fn text(v: Option<&Variant>) -> Option<String> {
     }
 }
 
+/** Letra de unidade do MSFT_Partition: chega como texto ("C", ou "\0" sem letra). */
+pub fn drive_letter(v: Option<&Variant>) -> Option<char> {
+    let c = match v? {
+        Variant::String(s) => s.chars().next()?,
+        other => char::from_u32(num(Some(other))? as u32)?,
+    };
+    c.is_ascii_alphabetic().then(|| c.to_ascii_uppercase())
+}
+
 pub fn query(con: &WMIConnection, q: &str) -> Vec<Row> {
     con.raw_query(q).unwrap_or_default()
 }
@@ -241,5 +250,18 @@ mod tests {
         assert_eq!(hotfix_date("1/5/2026").as_deref(), Some("2026-01-05"));
         assert_eq!(hotfix_date("01d9a7c3b2f1e000"), None);
         assert_eq!(hotfix_date(""), None);
+    }
+}
+
+#[cfg(test)]
+mod letter_tests {
+    use super::*;
+
+    #[test]
+    fn letra_da_particao() {
+        assert_eq!(drive_letter(Some(&Variant::String("c".into()))), Some('C'));
+        assert_eq!(drive_letter(Some(&Variant::String("\0".into()))), None);
+        assert_eq!(drive_letter(Some(&Variant::UI2(68))), Some('D'));
+        assert_eq!(drive_letter(None), None);
     }
 }

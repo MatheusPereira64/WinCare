@@ -7,18 +7,19 @@ Esta pasta tem um WinCare em Tauri que usa **a mesma interface React** (o build
 em `../dist`, de `vite.electron.config.ts`), sem mudar nada nela. O Rust injeta
 um `window.wincare` (`src-tauri/src/bridge.js`) com estas funções reais:
 
-| Função           | Como lê no Rust                                                                                                                                      |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `systemInfo`     | CPU, memória, C:, tempo ligado (`sysinfo`); Windows, Defender, última atualização, temperatura e GPU (WMI, `src/wmi_info.rs`)                        |
-| `disks`          | Unidades, espaço livre, SSD/HDD                                                                                                                      |
-| `topProcesses`   | Processos que mais usam CPU e memória                                                                                                                |
-| `processes`      | A mesma lista, no formato da tela Monitoramento                                                                                                      |
-| `cpuBreakdown`   | Processador, núcleos e uso por usuário / sistema / ocioso (`GetSystemTimes`)                                                                         |
-| `getAppVersion`  | Versão do app                                                                                                                                        |
-| Segundo plano    | Bandeja, alertas, notificações, "manter na bandeja", "abrir com o Windows" e idioma (`src/background.rs`, etapa 2)                                   |
-| Atualizador      | Versão nova no GitHub, download conferido, troca do exe e volta automática (`src/updater.rs`, etapa 3)                                               |
-| Telas da etapa 4 | Inicialização, Programas (desinstalar e sobras) e limpeza de navegadores/apps (`src/startup.rs`, `src/programs.rs`, `src/cleaner.rs`)                |
-| Telas da etapa 5 | Resto da Limpeza: ferramentas do catálogo, abrir ferramentas do Windows, arquivos esquecidos e otimizar memória (`src/tools.rs`, `src/forgotten.rs`) |
+| Função           | Como lê no Rust                                                                                                                                                                                     |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `systemInfo`     | CPU, memória, C:, tempo ligado (`sysinfo`); Windows, Defender, última atualização, temperatura e GPU (WMI, `src/wmi_info.rs`)                                                                       |
+| `disks`          | Unidades, espaço livre, SSD/HDD                                                                                                                                                                     |
+| `topProcesses`   | Processos que mais usam CPU e memória                                                                                                                                                               |
+| `processes`      | A mesma lista, no formato da tela Monitoramento                                                                                                                                                     |
+| `cpuBreakdown`   | Processador, núcleos e uso por usuário / sistema / ocioso (`GetSystemTimes`)                                                                                                                        |
+| `getAppVersion`  | Versão do app                                                                                                                                                                                       |
+| Segundo plano    | Bandeja, alertas, notificações, "manter na bandeja", "abrir com o Windows" e idioma (`src/background.rs`, etapa 2)                                                                                  |
+| Atualizador      | Versão nova no GitHub, download conferido, troca do exe e volta automática (`src/updater.rs`, etapa 3)                                                                                              |
+| Telas da etapa 4 | Inicialização, Programas (desinstalar e sobras) e limpeza de navegadores/apps (`src/startup.rs`, `src/programs.rs`, `src/cleaner.rs`)                                                               |
+| Telas da etapa 5 | Resto da Limpeza: ferramentas do catálogo, abrir ferramentas do Windows, arquivos esquecidos e otimizar memória (`src/tools.rs`, `src/forgotten.rs`)                                                |
+| Tela da etapa 6  | Disco: mapa do disco, busca, duplicados, fotos parecidas, análises salvas, o que ocupa a unidade, saúde dos discos e pastas que ocupam espaço (`src/storage.rs`, `src/snapshots.rs`, `src/disk.rs`) |
 
 Todas as outras funções do Electron existem na ponte, mas respondem "Ainda não
 disponível na versão Tauri do WinCare". Assim a tela mostra o erro em vez de
@@ -137,7 +138,7 @@ mais um período com as duas versões em paralelo.
 3. **Próximas etapas sugeridas:** ~~alertas em segundo plano e notificações~~
    (etapa 2, feita); ~~o atualizador~~ (etapa 3, feita); ~~Inicialização,
    Programas e limpeza de navegadores~~ (etapa 4, feita); ~~o resto da
-   Limpeza~~ (etapa 5, feita); depois Disco e Reparo.
+   Limpeza~~ (etapa 5, feita); ~~Disco~~ (etapa 6, feita); depois Reparo.
 
 ## Etapa 2 da migração: bandeja, alertas e notificações
 
@@ -345,8 +346,78 @@ Não testado de verdade: "Limpar cache do Windows" (reinicia o Explorer do
 usuário) e o pedido de administrador (UAC) com um clique; o modo elevado foi
 chamado direto. Como na etapa 4, nada disso entra no Histórico ainda.
 
+## Etapa 6 da migração: tela Disco
+
+A tela Disco inteira roda em Rust, sem PowerShell e sem worker do Node:
+
+| Parte da tela                      | Electron                                   | Tauri                                                       |
+| ---------------------------------- | ------------------------------------------ | ----------------------------------------------------------- |
+| Analisar unidade ou pasta (mapa)   | Node num worker, uma pasta por vez         | Rust, 8 pastas lidas ao mesmo tempo                         |
+| Busca, Lixeira, "mostrar na pasta" | Node                                       | Rust, mesmos ids ("s…-d…", "s…-f…") e mesmas regras         |
+| Dono do arquivo                    | PowerShell (`Get-Acl`)                     | API do Windows (`GetNamedSecurityInfo`)                     |
+| Duplicados                         | Node (SHA-1 do começo/fim, depois inteiro) | Rust, mesmo método (SHA-256)                                |
+| Fotos parecidas                    | Miniatura do Chromium + dHash              | Miniatura do próprio Windows + o mesmo dHash, 4 threads     |
+| Análises salvas e comparação       | JSON em `disk-snapshots`                   | O mesmo formato de arquivo                                  |
+| O que ocupa a unidade              | Node num worker                            | Rust, várias threads                                        |
+| Saúde dos discos                   | PowerShell (`Get-PhysicalDisk`)            | WMI direto; "Ver detalhes" abre este exe como administrador |
+| Pastas que ocupam espaço / limpar  | PowerShell                                 | Rust; só temporários, cache de internet e Lixeira           |
+
+- A pasta de "Analisar pasta" vem da janela "Selecionar pasta" do Windows,
+  aberta pelo processo do app. A tela continua mandando só ids e escolhas de
+  lista.
+- **Corrigido junto:** a letra das unidades chega do WMI como texto e o código
+  da etapa 2 esperava número. Por isso o alerta de saúde do disco na bandeja
+  saía sem "C:", "D:". Agora as letras aparecem, e os cartões de cada unidade
+  mostram o modelo do disco e o status SMART do Windows, como no Electron (antes
+  mostravam o nome do volume e "SMART sem informação").
+- Exe de 12,5 MB (era 12,2 MB).
+
+**Tempos** neste PC (unidade C: com 2,2 milhões de arquivos, 398 mil pastas e
+805 GB), com o cache do disco já quente:
+
+| Medida                           | 1 thread (1ª versão) | Versão final |
+| -------------------------------- | -------------------- | ------------ |
+| Analisar a unidade C: inteira    | 61 s                 | 30–36 s      |
+| O que ocupa a unidade (9 pastas) | 9,9 s                | 3–13 s       |
+| Pastas que ocupam espaço         | 14,6 s               | 6,4–6,8 s    |
+| Saúde dos discos (sem detalhes)  | –                    | 0,06–0,4 s   |
+
+A primeira análise com o cache frio levou 211 s (uma thread). A do Electron não
+foi medida nesta etapa.
+
+**Teste de ponta a ponta** (`test-etapa6.cjs`). Só apaga o que ele mesmo cria:
+uma pasta de teste em Downloads, que a variável `WINCARE_TEST_PICK_FOLDER`
+entrega no lugar da janela "Selecionar pasta". Essa variável só vale para quem
+abre o exe; a tela não tem como usá-la.
+
+```powershell
+node tauri-poc/test-etapa6.cjs --exe tauri-poc/src-tauri/target/release/wincare-tauri-poc.exe
+```
+
+| Cenário                  | O que confere                                                                                    | Resultado |
+| ------------------------ | ------------------------------------------------------------------------------------------------ | --------- |
+| Analisar pasta           | 7 arquivos, árvore com subpastas, caminho de volta ("breadcrumb")                                | passou    |
+| Busca e dono             | 3 imagens achadas; dono de cada arquivo no formato `PC\usuário`                                  | passou    |
+| Duplicados               | só as duas cópias idênticas; o arquivo do mesmo tamanho e conteúdo diferente fica de fora        | passou    |
+| Fotos parecidas          | a foto e a cópia editada juntas; a foto diferente fica de fora; miniatura em PNG                 | passou    |
+| Análises salvas          | salvar, listar, comparar com a atual, apagar; id com `..\` recusado                              | passou    |
+| Lixeira                  | a cópia vai para a Lixeira e o mapa desconta 2 MB; ids inventados, de pasta e caminhos recusados | passou    |
+| Saúde dos discos         | 3 discos com tipo, barramento, status e letras                                                   | passou    |
+| Pastas que ocupam espaço | 7 itens medidos; "Downloads" não pode ser limpo pela tela                                        | passou    |
+| O que ocupa a unidade    | 9 categorias e "Outros" calculado                                                                | passou    |
+| Unidade inteira          | cancelar funciona; a análise completa termina; unidade inválida recusada                         | passou    |
+
+Também conferido na tela: a tela Disco abre sem nenhum "não disponível" e sem
+erro no console, com as categorias da unidade, saúde e modelo de cada disco.
+
+Não testado de verdade: "Ver detalhes" da saúde (pede administrador pelo UAC),
+o botão "Liberar" da Lixeira e limpar os temporários pela tela (apagariam
+arquivos reais), a janela "Selecionar pasta" com clique e o mapa (treemap)
+clicado na tela. Exportar tabela (Excel/PDF) continua para depois. Como nas
+etapas 4 e 5, nada disso entra no Histórico ainda.
+
 ## O que ficou de fora
 
-Disco (mapa, busca, duplicados, fotos parecidas), Reparo, agendamento,
-histórico e resumo semanal, instalador, encerrar processos, reabrir como administrador, temperatura/memória total da
-GPU e o exe do Tauri no workflow de release.
+Reparo, agendamento, histórico e resumo semanal, instalador, encerrar
+processos, reabrir como administrador, exportar tabela, temperatura/memória
+total da GPU e o exe do Tauri no workflow de release.

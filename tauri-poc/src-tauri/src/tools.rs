@@ -216,10 +216,19 @@ pub fn run(command: &str, elevated: bool) -> Value {
     json!({ "code": code, "result": result, "output": format!("{result}\n") })
 }
 
-fn run_elevated(id: &str) -> (i32, String) {
-    let Ok(exe) = std::env::current_exe() else {
-        return (1, t("Falha ao executar com privilégios elevados."));
-    };
+/** Por que o modo administrador não trouxe resultado. */
+pub enum ElevateError {
+    Cancelled,
+    Failed,
+}
+
+/**
+ * Abre este exe como administrador só para a tarefa `id`
+ * (`--elevated-tool=<id>`) e devolve o JSON que ela gravou. O id é fixo: não
+ * há linha de comando nem arquivo de lista para trocar.
+ */
+pub fn elevated_json(id: &str, timeout: Duration) -> Result<Value, ElevateError> {
+    let exe = std::env::current_exe().map_err(|_| ElevateError::Failed)?;
     let stamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_millis())
@@ -229,40 +238,47 @@ fn run_elevated(id: &str) -> (i32, String) {
         "{ELEVATED_TOOL_ARG}={id} {RESULT_FILE_ARG}=\"{}\"",
         out.display()
     );
-    let result = winshell::run_and_wait(
-        &exe.to_string_lossy(),
-        &args,
-        true,
-        Duration::from_secs(5 * 60),
-    );
+    let result = winshell::run_and_wait(&exe.to_string_lossy(), &args, true, timeout);
     let parsed: Option<Value> = fs::read(&out)
         .ok()
         .and_then(|b| serde_json::from_slice(&b).ok());
     let _ = fs::remove_file(&out);
     match (result, parsed) {
-        (RunResult::Exited(_), Some(v)) => (
-            v["code"].as_i64().unwrap_or(1) as i32,
-            v["result"].as_str().unwrap_or("").to_string(),
-        ),
-        (RunResult::Cancelled, _) => (1, t("Permissão de administrador negada ou cancelada.")),
-        _ => (1, t("Falha ao executar com privilégios elevados.")),
+        (RunResult::Exited(_), Some(v)) => Ok(v),
+        (RunResult::Cancelled, _) => Err(ElevateError::Cancelled),
+        _ => Err(ElevateError::Failed),
     }
 }
 
-/** Modo `--elevated-tool=<id>`: roda a ferramenta como administrador, sem janela. */
+fn run_elevated(id: &str) -> (i32, String) {
+    match elevated_json(id, Duration::from_secs(5 * 60)) {
+        Ok(v) => (
+            v["code"].as_i64().unwrap_or(1) as i32,
+            v["result"].as_str().unwrap_or("").to_string(),
+        ),
+        Err(ElevateError::Cancelled) => (1, t("Permissão de administrador negada ou cancelada.")),
+        Err(ElevateError::Failed) => (1, t("Falha ao executar com privilégios elevados.")),
+    }
+}
+
+/**
+ * Modo `--elevated-tool=<id>`: roda a tarefa como administrador, sem janela,
+ * e grava o resultado no arquivo de `--result-file`.
+ */
 pub fn run_elevated_tool(args: &[String]) -> Option<i32> {
     let prefix = format!("{ELEVATED_TOOL_ARG}=");
     let id = args.iter().find_map(|a| a.strip_prefix(&prefix))?;
-    if !NATIVE_TOOLS.contains(&id) {
+    let (code, result) = if id == "disk-health" {
+        (0, crate::disk::read_details())
+    } else if NATIVE_TOOLS.contains(&id) {
+        let (code, result) = run_native(id);
+        (code, json!({ "code": code, "result": result }))
+    } else {
         return Some(1);
-    }
-    let (code, result) = run_native(id);
+    };
     let out_prefix = format!("{RESULT_FILE_ARG}=");
     if let Some(file) = args.iter().find_map(|a| a.strip_prefix(&out_prefix)) {
-        let _ = fs::write(
-            file.trim_matches('"'),
-            json!({ "code": code, "result": result }).to_string(),
-        );
+        let _ = fs::write(file.trim_matches('"'), result.to_string());
     }
     Some(code)
 }

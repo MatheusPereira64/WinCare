@@ -2,8 +2,8 @@
 // de electron/storage-explorer.cjs e as regras de electron/file-rules.cjs:
 // instaladores com mais de 14 dias em Downloads e na Área de Trabalho, e
 // downloads antigos (90 dias, 180 dias ou 1 ano). A tela manda só os ids "g…"
-// da última verificação; remover = Lixeira, e nunca em pasta de sistema ou de
-// programa.
+// da última verificação; a Lixeira e "mostrar na pasta" ficam em storage.rs
+// (as mesmas do mapa do disco), nunca em pasta de sistema ou de programa.
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -13,7 +13,6 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use serde_json::{json, Value};
 
 use crate::i18n::t;
-use crate::winshell;
 
 const DAY_MS: u64 = 24 * 60 * 60 * 1000;
 const INSTALLER_MIN_DAYS: u64 = 14;
@@ -154,14 +153,14 @@ pub fn is_user_deletable(target: &str) -> bool {
 
 /* ------------------------------ Verificação ------------------------------ */
 
-fn now_ms() -> u64 {
+pub fn now_ms() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_millis() as u64)
         .unwrap_or(0)
 }
 
-fn modified_ms(meta: &fs::Metadata) -> u64 {
+pub fn modified_ms(meta: &fs::Metadata) -> u64 {
     meta.modified()
         .ok()
         .and_then(|m| m.duration_since(UNIX_EPOCH).ok())
@@ -286,63 +285,20 @@ fn scan_with(
     })
 }
 
-fn lookup(id: &str) -> Option<(PathBuf, u64)> {
-    FOUND.lock().unwrap().as_ref()?.get(id).cloned()
+/** Caminho de um item "g…" da última verificação. */
+pub fn lookup(id: &str) -> Option<PathBuf> {
+    FOUND
+        .lock()
+        .unwrap()
+        .as_ref()?
+        .get(id)
+        .map(|(p, _)| p.clone())
 }
 
-/** Lixeira (recuperável). Só ids "g…" da última verificação. */
-pub fn trash(ids: &[String]) -> Value {
-    if ids.is_empty() {
-        return json!({ "ok": false, "reason": t("Nada selecionado.") });
-    }
-    let (mut removed, mut freed) = (0u64, 0u64);
-    let mut failed = Vec::new();
-    for id in ids.iter().take(2000) {
-        let Some((path, _)) = lookup(id) else {
-            failed.push(json!({ "id": id, "name": "?", "reason": t("Item não encontrado.") }));
-            continue;
-        };
-        let name = path
-            .file_name()
-            .map(|n| n.to_string_lossy().to_string())
-            .unwrap_or_default();
-        if !is_user_deletable(&path.to_string_lossy()) {
-            failed.push(json!({
-                "id": id,
-                "name": name,
-                "reason": t("Arquivo de sistema ou de programa: o WinCare não remove."),
-            }));
-            continue;
-        }
-        let meta = fs::symlink_metadata(&path);
-        let result = match &meta {
-            Ok(m) if m.is_file() => winshell::trash(&path),
-            Ok(_) => Err(t("Não é um arquivo.")),
-            Err(e) => Err(e.to_string()),
-        };
-        match result {
-            Ok(()) => {
-                removed += 1;
-                freed += meta.map(|m| m.len()).unwrap_or(0);
-                if let Some(map) = FOUND.lock().unwrap().as_mut() {
-                    map.remove(id);
-                }
-            }
-            Err(reason) => failed.push(json!({ "id": id, "name": name, "reason": reason })),
-        }
-    }
-    json!({
-        "ok": removed > 0 || failed.is_empty(),
-        "removed": removed,
-        "freedBytes": freed,
-        "failed": failed,
-    })
-}
-
-pub fn reveal(id: &str) -> Value {
-    match lookup(id) {
-        Some((path, _)) => json!({ "ok": winshell::reveal(&path) }),
-        None => json!({ "ok": false, "reason": t("Item não encontrado.") }),
+/** Item já foi para a Lixeira: sai da lista. */
+pub fn forget(id: &str) {
+    if let Some(map) = FOUND.lock().unwrap().as_mut() {
+        map.remove(id);
     }
 }
 
@@ -398,10 +354,7 @@ mod tests {
         assert_eq!(r["installers"].as_array().unwrap().len(), 1);
         assert_eq!(r["oldDownloads"].as_array().unwrap().len(), 1);
         assert_eq!(r["installers"][0]["name"], "velho-setup.exe");
-        assert_eq!(
-            trash(&["g999".into()])["failed"][0]["reason"],
-            t("Item não encontrado.")
-        );
+        assert!(lookup("g999").is_none());
         let _ = fs::remove_dir_all(base);
     }
 }
