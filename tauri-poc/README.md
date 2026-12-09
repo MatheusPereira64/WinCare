@@ -827,6 +827,26 @@ O workflow só roda no GitHub: o primeiro release com tag é que confirma o
 passo do Rust no runner. Ele só inclui o Tauri em tags feitas a partir desta
 branch, porque a pasta `tauri-poc` ainda não está na `main`.
 
+## Testes do Rust no CI
+
+Novo workflow `.github/workflows/tauri.yml`, no Windows, a cada push na
+`poc/tauri`, `main` ou `development` (e nos PRs para `main` e `development`)
+que mexa no Tauri, nos scripts do pacote ou no `package.json`:
+
+1. Compila a interface (`npm run wincare:build`), que vai dentro do exe.
+2. `cargo fmt --check`.
+3. `cargo clippy --release --locked --all-targets -- -D warnings`: qualquer
+   aviso, inclusive nos testes, reprova.
+4. `cargo test --release --locked` (os 82 testes).
+5. `cargo build --release --locked` e `node scripts/package-tauri.cjs`, que
+   confere a versão do `Cargo.toml` e o nome do arquivo.
+
+O clippy nos testes achou dois avisos, já corrigidos: um `assert_eq!(…, true)`
+em `alerts.rs` e o módulo de testes no meio de `winshell.rs` (foi para o fim).
+
+Conferido aqui com os mesmos comandos: formatação ok, clippy sem avisos, 82
+testes passando, exe gerado e pacote ok. No GitHub ele só roda depois do push.
+
 ## O que ficou de fora
 
 Instalador (o exe roda sem instalar; atalhos só pelas Configurações).

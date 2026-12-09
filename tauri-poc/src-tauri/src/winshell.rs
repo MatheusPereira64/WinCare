@@ -291,20 +291,6 @@ pub fn run_and_wait(file: &str, args: &str, elevate: bool, timeout: Duration) ->
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn icone_de_um_exe_do_windows() {
-        com_init();
-        let windir = std::env::var("WINDIR").unwrap_or_else(|_| "C:\\Windows".into());
-        let url = file_icon(&Path::new(&windir).join("notepad.exe")).expect("ícone");
-        assert!(url.starts_with("data:image/png;base64,"));
-        assert!(file_icon(Path::new("C:\\nao\\existe.exe")).is_none());
-    }
-}
-
 /* ------------------------------ Tela Disco ------------------------------ */
 
 /** Janela "Selecionar pasta" do Windows (a pasta nunca vem da tela). */
@@ -525,5 +511,19 @@ pub fn empty_recycle_bin() -> bool {
             SHERB_NOCONFIRMATION | SHERB_NOPROGRESSUI | SHERB_NOSOUND,
         )
         .is_ok()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn icone_de_um_exe_do_windows() {
+        com_init();
+        let windir = std::env::var("WINDIR").unwrap_or_else(|_| "C:\\Windows".into());
+        let url = file_icon(&Path::new(&windir).join("notepad.exe")).expect("ícone");
+        assert!(url.starts_with("data:image/png;base64,"));
+        assert!(file_icon(Path::new("C:\\nao\\existe.exe")).is_none());
     }
 }

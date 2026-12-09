@@ -1,0 +1,101 @@
+name: Tauri
+
+# WinCare em Tauri (PoC): formatação, clippy, testes do Rust e o build do exe,
+# no Windows (o app só roda nele). Roda quando algo do Tauri muda, ou o
+# package.json (a versão dele tem de ser a do Cargo.toml).
+
+on:
+  pull_request:
+    branches:
+      - main
+      - development
+    paths:
+      - "tauri-poc/src-tauri/**"
+      - "scripts/package-tauri.cjs"
+      - "scripts/sign-windows.cjs"
+      - "package.json"
+      - ".github/workflows/tauri.yml"
+  push:
+    branches:
+      - main
+      - development
+      - poc/tauri
+    paths:
+      - "tauri-poc/src-tauri/**"
+      - "scripts/package-tauri.cjs"
+      - "scripts/sign-windows.cjs"
+      - "package.json"
+      - ".github/workflows/tauri.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: tauri-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  rust:
+    name: Rust (fmt, clippy, testes, build)
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: tauri-poc/src-tauri
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.14"
+          cache: npm
+
+      - name: Align npm with lockfile
+        working-directory: .
+        run: npm install -g npm@11.16.0
+
+      - name: Install dependencies
+        working-directory: .
+        run: npm ci
+
+      # O exe leva a interface dentro dele: sem dist/ o Rust nem compila.
+      - name: Build interface
+        working-directory: .
+        run: npm run wincare:build
+
+      - name: Setup Rust
+        run: |
+          rustup default stable
+          rustup component add rustfmt clippy
+          rustc --version
+
+      - name: Cache Rust
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            tauri-poc/src-tauri/target
+          key: cargo-ci-${{ runner.os }}-${{ hashFiles('tauri-poc/src-tauri/Cargo.lock') }}
+          restore-keys: cargo-ci-${{ runner.os }}-
+
+      - name: Formatação (cargo fmt)
+        run: cargo fmt --check
+
+      - name: Clippy
+        run: cargo clippy --release --locked --all-targets -- -D warnings
+
+      - name: Testes do Rust
+        run: cargo test --release --locked
+
+      - name: Build do exe
+        run: cargo build --release --locked
+
+      - name: Pacote (versões e nome do arquivo)
+        working-directory: .
+        run: |
+          node --test electron/tests/package-tauri.test.cjs
+          node scripts/package-tauri.cjs

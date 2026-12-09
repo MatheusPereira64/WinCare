@@ -987,10 +987,7 @@ mod tests {
         )
         .unwrap();
         assert!(jump.active && jump.fresh);
-        assert_eq!(
-            describe("diskGrowth", &jump.detail).short.contains("C:"),
-            true
-        );
+        assert!(describe("diskGrowth", &jump.detail).short.contains("C:"));
     }
 
     #[test]
