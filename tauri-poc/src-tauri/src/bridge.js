@@ -111,12 +111,26 @@
         stop();
       }
     },
+    // Etapa 8: Histórico e Agendamento (src/history.rs, src/scheduler.rs).
+    maintenanceHistory: () => invoke("maintenance_history"),
+    clearMaintenanceHistory: () => invoke("clear_maintenance_history"),
+    onHistoryChanged: on("historyChanged"),
+    listSchedules: () => invoke("list_schedules"),
+    setSchedule: (job, config) =>
+      invoke("set_schedule", { job: String(job || ""), config: config || {} }),
+    removeSchedule: (job) => invoke("remove_schedule", { job: String(job || "") }),
+    runScheduleNow: (job) => invoke("run_schedule_now", { job: String(job || "") }),
     createRestorePoint: (description) =>
       invoke("create_restore_point", { description: String(description || "") }),
     restartAsAdmin: () => invoke("restart_as_admin"),
     optimizeMemory: () => invoke("optimize_memory"),
     storageForgotten: (age) => invoke("storage_forgotten", { age: String(age || "180d") }),
-    storageTrash: (ids) => invoke("storage_trash", { ids: (ids || []).map(String) }),
+    storageTrash: (ids, source) =>
+      invoke("storage_trash", {
+        ids: (ids || []).map(String),
+        // Só para o título no Histórico.
+        source: ["duplicates", "photos", "forgotten"].includes(source) ? source : "files",
+      }),
     storageReveal: (id) => invoke("storage_reveal", { id: String(id || "") }),
     // Etapa 6: tela Disco (src/storage.rs, src/snapshots.rs, src/disk.rs).
     storageScanStart: (options) =>

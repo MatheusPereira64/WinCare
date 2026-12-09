@@ -16,9 +16,11 @@ mod background;
 mod cleaner;
 mod disk;
 mod forgotten;
+mod history;
 mod i18n;
 mod programs;
 mod repair;
+mod scheduler;
 mod snapshots;
 mod startup;
 mod storage;
@@ -202,6 +204,8 @@ fn system_info(metrics: State<Metrics>, wmi: State<Arc<wmi_info::WmiCache>>) -> 
         - extra.gpu_usage.map_or(0.0, |g| g as f64 * 0.05))
     .round()
     .max(0.0) as u32;
+    // Saúde ao longo do tempo (média por dia) para o "antes e depois" do Histórico.
+    history::record_health(health as f64);
     let up = System::uptime().unwrap_or(0);
     SystemInfo {
         hostname: System::host_name().unwrap_or_default(),
@@ -508,7 +512,12 @@ async fn list_startup() -> serde_json::Value {
 
 #[tauri::command]
 async fn set_startup_enabled(id: String, enabled: bool) -> serde_json::Value {
-    blocking(move || startup::set_enabled(&id, enabled)).await
+    blocking(move || {
+        let out = startup::set_enabled(&id, enabled);
+        history::note_startup(&id, enabled, &out);
+        out
+    })
+    .await
 }
 
 #[tauri::command]
@@ -518,7 +527,12 @@ async fn cleaner_scan() -> serde_json::Value {
 
 #[tauri::command]
 async fn cleaner_clean(ids: Vec<String>) -> serde_json::Value {
-    blocking(move || cleaner::clean(&ids)).await
+    blocking(move || {
+        let out = cleaner::clean(&ids);
+        history::note_cleaner(&out);
+        out
+    })
+    .await
 }
 
 #[tauri::command]
@@ -528,7 +542,12 @@ async fn list_programs() -> serde_json::Value {
 
 #[tauri::command]
 async fn uninstall_program(id: String) -> serde_json::Value {
-    blocking(move || programs::uninstall(&id)).await
+    blocking(move || {
+        let out = programs::uninstall(&id);
+        history::note_uninstall(&out);
+        out
+    })
+    .await
 }
 
 #[tauri::command]
@@ -539,7 +558,12 @@ async fn scan_leftovers(id: String) -> serde_json::Value {
 #[tauri::command]
 async fn remove_leftovers(app: AppHandle, ids: Vec<String>) -> serde_json::Value {
     let dir = data_dir(&app);
-    blocking(move || programs::remove_leftovers(&ids, &dir)).await
+    blocking(move || {
+        let out = programs::remove_leftovers(&ids, &dir);
+        history::note_leftovers(&out);
+        out
+    })
+    .await
 }
 
 // Etapa 5: resto da Limpeza (ferramentas, arquivos esquecidos, memória).
@@ -559,8 +583,7 @@ async fn run_tool(
                 background::emit(
                     &app,
                     "runData",
-                    serde_json::json!({ "runId": run_id, "chunk": format!("{line}
-") }),
+                    serde_json::json!({ "runId": run_id, "chunk": format!("{line}\n") }),
                 )
             };
             tools::run(&command, elevated, &mut live)
@@ -586,7 +609,12 @@ fn is_elevated() -> bool {
 
 #[tauri::command]
 async fn optimize_memory() -> serde_json::Value {
-    blocking(tools::optimize_memory).await
+    blocking(|| {
+        let out = tools::optimize_memory();
+        history::note_memory(&out);
+        out
+    })
+    .await
 }
 
 #[tauri::command]
@@ -597,8 +625,13 @@ async fn storage_forgotten(app: AppHandle, age: String) -> serde_json::Value {
 }
 
 #[tauri::command]
-async fn storage_trash(ids: Vec<String>) -> serde_json::Value {
-    blocking(move || storage::trash(&ids)).await
+async fn storage_trash(ids: Vec<String>, source: Option<String>) -> serde_json::Value {
+    blocking(move || {
+        let out = storage::trash(&ids);
+        history::note_trash(source.as_deref().unwrap_or("files"), &out);
+        out
+    })
+    .await
 }
 
 #[tauri::command]
@@ -733,11 +766,53 @@ async fn disk_usage(app: AppHandle) -> serde_json::Value {
 
 #[tauri::command]
 async fn clear_disk_folder(id: String) -> serde_json::Value {
-    blocking(move || disk::clear_folder(&id)).await
+    blocking(move || {
+        let out = disk::clear_folder(&id);
+        history::note_disk_folder(&id, &out);
+        out
+    })
+    .await
+}
+
+// Etapa 8: Histórico e Agendamento (src/history.rs, src/scheduler.rs).
+#[tauri::command]
+async fn maintenance_history() -> serde_json::Value {
+    blocking(history::public_json).await
+}
+
+#[tauri::command]
+async fn clear_maintenance_history() -> serde_json::Value {
+    blocking(|| serde_json::json!({ "ok": history::clear() })).await
+}
+
+#[tauri::command]
+async fn list_schedules(app: AppHandle) -> serde_json::Value {
+    let dir = data_dir(&app);
+    blocking(move || scheduler::list(&dir)).await
+}
+
+#[tauri::command]
+async fn set_schedule(app: AppHandle, job: String, config: serde_json::Value) -> serde_json::Value {
+    let dir = data_dir(&app);
+    blocking(move || scheduler::set(&dir, &job, &config)).await
+}
+
+#[tauri::command]
+async fn remove_schedule(job: String) -> serde_json::Value {
+    blocking(move || scheduler::remove(&job)).await
+}
+
+#[tauri::command]
+async fn run_schedule_now(job: String) -> serde_json::Value {
+    blocking(move || scheduler::run_now(&job)).await
 }
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
+    // Aberto pelo Agendador de Tarefas para uma rotina: sem janela.
+    if let Some(code) = scheduler::run_job(&args) {
+        std::process::exit(code);
+    }
     // Aberto como administrador só para uma ferramenta da Limpeza (ex.: Prefetch).
     if let Some(code) = tools::run_elevated_tool(&args) {
         std::process::exit(code);
@@ -819,10 +894,24 @@ fn main() {
             disk_health,
             disk_usage,
             clear_disk_folder,
+            maintenance_history,
+            clear_maintenance_history,
+            list_schedules,
+            set_schedule,
+            remove_schedule,
+            run_schedule_now,
         ])
         .setup(move |app| {
             let dir = data_dir(app.handle());
             i18n::init(&dir);
+            // Histórico: a tela atualiza sozinha quando algo é registrado.
+            let handle = app.handle().clone();
+            history::init(
+                &dir,
+                Some(Box::new(move || {
+                    background::emit(&handle, "historyChanged", serde_json::Value::Null)
+                })),
+            );
             // Menu, dica e ícone de verdade vêm do Background (refresh_tray).
             TrayIconBuilder::with_id("tray")
                 .icon(app.default_window_icon().unwrap().clone())
@@ -859,6 +948,9 @@ fn main() {
             // Última janela fechada: fica na bandeja (opção ligada ou aberto com
             // o Windows) ou sai, como o Electron. Na bandeja o WebView2 já saiu
             // da memória; o ícone abre uma janela nova.
+            if let tauri::RunEvent::Exit = event {
+                history::flush();
+            }
             if let tauri::RunEvent::ExitRequested { api, code, .. } = event {
                 if code.is_none() {
                     if let Some(bg) = app.try_state::<Arc<Background>>() {

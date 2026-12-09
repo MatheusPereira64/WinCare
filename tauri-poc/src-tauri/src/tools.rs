@@ -104,7 +104,7 @@ fn env_path(name: &str) -> Option<PathBuf> {
 }
 
 /** Temporários: conteúdo de %TEMP% e %WINDIR%\Temp (arquivo em uso fica). */
-fn clean_temp() -> (i32, String) {
+fn clean_temp() -> (i32, String, u64) {
     let dirs: Vec<PathBuf> = [env_path("TEMP"), env_path("WINDIR").map(|w| w.join("Temp"))]
         .into_iter()
         .flatten()
@@ -121,7 +121,7 @@ fn clean_temp() -> (i32, String) {
             &[("skipped", r.skipped.to_string())],
         ));
     }
-    (0, text)
+    (0, text, r.freed)
 }
 
 /** Prefetch (administrador): o Windows recria conforme os programas abrem. */
@@ -196,14 +196,16 @@ fn rebuild_icon_cache() -> (i32, String) {
     )
 }
 
-fn run_native(id: &str, out: &mut dyn FnMut(&str)) -> (i32, String) {
-    match id {
-        "temp" => clean_temp(),
+/** Roda a ferramenta aqui: (código, resultado, bytes liberados). */
+fn run_native(id: &str, out: &mut dyn FnMut(&str)) -> (i32, String, u64) {
+    let (code, result) = match id {
+        "temp" => return clean_temp(),
         "prefetch" => clean_prefetch(),
         "icon-cache" => rebuild_icon_cache(),
         id if repair::REPAIR_TOOLS.contains(&id) => repair::run_tool(id, out),
         _ => (1, t("Ferramenta desconhecida.")),
-    }
+    };
+    (code, result, 0)
 }
 
 /**
@@ -219,11 +221,19 @@ pub fn run(command: &str, elevated: bool, live: &mut dyn FnMut(&str)) -> Value {
         return json!({ "code": 1, "unavailable": true });
     };
     let streams = repair::REPAIR_TOOLS.contains(&id);
-    let (code, result) = if elevated && !winshell::is_admin() {
+    let started = std::time::Instant::now();
+    let (code, result, freed) = if elevated && !winshell::is_admin() {
         run_elevated(id, live)
     } else {
         run_native(id, live)
     };
+    crate::history::record_tool(
+        id,
+        code,
+        &result,
+        freed,
+        started.elapsed().as_millis() as u64,
+    );
     if streams {
         json!({ "code": code, "result": result, "streamed": true })
     } else {
@@ -333,7 +343,7 @@ pub fn elevated_json(id: &str, timeout: Duration) -> Result<Value, ElevateError>
     elevated_streaming(id, "", timeout, &mut |_| {})
 }
 
-fn run_elevated(id: &str, live: &mut dyn FnMut(&str)) -> (i32, String) {
+fn run_elevated(id: &str, live: &mut dyn FnMut(&str)) -> (i32, String, u64) {
     // Reparos longos (SFC/DISM/CHKDSK) têm até 30 min, como no Electron.
     let timeout = if repair::REPAIR_TOOLS.contains(&id) {
         Duration::from_secs(31 * 60)
@@ -344,9 +354,12 @@ fn run_elevated(id: &str, live: &mut dyn FnMut(&str)) -> (i32, String) {
         Ok(v) => (
             v["code"].as_i64().unwrap_or(1) as i32,
             v["result"].as_str().unwrap_or("").to_string(),
+            v["freedBytes"].as_u64().unwrap_or(0),
         ),
-        Err(ElevateError::Cancelled) => (1, t("Permissão de administrador negada ou cancelada.")),
-        Err(ElevateError::Failed) => (1, t("Falha ao executar com privilégios elevados.")),
+        Err(ElevateError::Cancelled) => {
+            (1, t("Permissão de administrador negada ou cancelada."), 0)
+        }
+        Err(ElevateError::Failed) => (1, t("Falha ao executar com privilégios elevados."), 0),
     }
 }
 
@@ -384,8 +397,13 @@ pub fn run_elevated_tool(args: &[String]) -> Option<i32> {
             repair::create_restore_point(arg_value(args, RESTORE_DESCRIPTION_ARG).unwrap_or(""));
         (if point["ok"] == true { 0 } else { 1 }, point)
     } else if NATIVE_TOOLS.contains(&id) || repair::REPAIR_TOOLS.contains(&id) {
-        let (code, result) = run_native(id, &mut live);
-        (code, json!({ "code": code, "result": result }))
+        let (code, result, freed) = run_native(id, &mut live);
+        (
+            code,
+            json!({ "code": code, "result": result, "freedBytes": freed }),
+        )
+    } else if let Some(out) = crate::scheduler::run_elevated(id, args) {
+        (if out["ok"] == true { 0 } else { 1 }, out)
     } else {
         return Some(1);
     };
@@ -400,6 +418,23 @@ pub fn run_elevated_tool(args: &[String]) -> Option<i32> {
  * botão "Criar ponto de restauração"). Sem administrador, pede pelo UAC.
  */
 pub fn restore_point(description: &str) -> Value {
+    let out = restore_point_inner(description);
+    // "recent": já havia um ponto das últimas 24 h; "cancelled": UAC recusado.
+    let status = out["status"].as_str().unwrap_or("");
+    if status != "recent" && status != "cancelled" {
+        let ok = out["ok"] == true;
+        crate::history::record(json!({
+            "kind": "safety",
+            "action": "restore-point",
+            "title": if ok { t("Ponto de restauração criado") } else { t("Ponto de restauração não foi criado") },
+            "detail": if ok { Value::Null } else { out["message"].clone() },
+            "ok": ok,
+        }));
+    }
+    out
+}
+
+fn restore_point_inner(description: &str) -> Value {
     let description = repair::sanitize_description(description);
     if winshell::is_admin() {
         return repair::create_restore_point(&description);

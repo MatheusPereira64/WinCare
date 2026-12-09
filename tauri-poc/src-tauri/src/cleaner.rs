@@ -374,7 +374,16 @@ pub struct Removed {
 
 /** Apaga o conteúdo (a pasta-alvo fica); arquivo em uso é pulado e contado. */
 pub fn remove_contents(paths: &[PathBuf]) -> Removed {
-    fn clear_dir(dir: &Path, r: &mut Removed) {
+    remove_paths(paths, None, false)
+}
+
+/**
+ * Como `remove_contents`, mas só arquivos modificados antes de `cutoff_ms`
+ * (os mais novos contam como pulados) e, com `dry_run`, só conta.
+ */
+pub fn remove_paths(paths: &[PathBuf], cutoff_ms: Option<u64>, dry_run: bool) -> Removed {
+    let opts = (cutoff_ms, dry_run);
+    fn clear_dir(dir: &Path, r: &mut Removed, opts: (Option<u64>, bool)) {
         let Ok(entries) = fs::read_dir(dir) else {
             return;
         };
@@ -387,16 +396,30 @@ pub fn remove_contents(paths: &[PathBuf]) -> Removed {
             }
             let path = entry.path();
             if kind.is_dir() {
-                clear_dir(&path, r);
-                let _ = fs::remove_dir(&path);
+                clear_dir(&path, r, opts);
+                if !opts.1 {
+                    let _ = fs::remove_dir(&path);
+                }
             } else {
-                remove_file(&path, r);
+                remove_file(&path, r, opts);
             }
         }
     }
-    fn remove_file(path: &Path, r: &mut Removed) {
-        let size = fs::symlink_metadata(path).map(|m| m.len()).unwrap_or(0);
-        match fs::remove_file(path) {
+    fn remove_file(path: &Path, r: &mut Removed, (cutoff, dry_run): (Option<u64>, bool)) {
+        let Ok(meta) = fs::symlink_metadata(path) else {
+            return;
+        };
+        if cutoff.is_some_and(|c| crate::forgotten::modified_ms(&meta) > c) {
+            r.skipped += 1;
+            return;
+        }
+        let size = meta.len();
+        let result = if dry_run {
+            Ok(())
+        } else {
+            fs::remove_file(path)
+        };
+        match result {
             Ok(()) => {
                 r.freed += size;
                 r.removed += 1;
@@ -413,9 +436,9 @@ pub fn remove_contents(paths: &[PathBuf]) -> Removed {
             continue;
         }
         if meta.is_dir() {
-            clear_dir(target, &mut r);
+            clear_dir(target, &mut r, opts);
         } else {
-            remove_file(target, &mut r);
+            remove_file(target, &mut r, opts);
         }
     }
     r
@@ -430,6 +453,36 @@ fn running_processes() -> HashSet<String> {
         .values()
         .map(|p| p.name().to_string_lossy().to_lowercase())
         .collect()
+}
+
+/**
+ * Limpeza agendada (como runScheduledCleanup do Electron): temporários com
+ * mais de 24 h e caches dos apps que estão fechados. Cookies e histórico não.
+ */
+pub fn scheduled_cleanup(dry_run: bool) -> Removed {
+    let mut total = Removed::default();
+    let mut merge = |r: Removed| {
+        total.freed += r.freed;
+        total.removed += r.removed;
+        total.skipped += r.skipped;
+    };
+    let temp: Vec<PathBuf> = [
+        env_var("TEMP").map(PathBuf::from),
+        env_var("WINDIR").map(|w| Path::new(&w).join("Temp")),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+    let cutoff = crate::forgotten::now_ms().saturating_sub(24 * 60 * 60 * 1000);
+    merge(remove_paths(&temp, Some(cutoff), dry_run));
+    let running = running_processes();
+    for target in targets(&env_var) {
+        if target.category != "cache" || running.contains(&target.process) {
+            continue;
+        }
+        merge(remove_paths(&target.paths, None, dry_run));
+    }
+    total
 }
 
 /** Resultado da última varredura: apagar só aceita IDs daqui. */
@@ -476,6 +529,7 @@ pub fn clean(ids: &[String]) -> Value {
     let scan = LAST_SCAN.lock().unwrap().clone().unwrap_or_default();
     let (mut freed, mut removed, mut skipped) = (0u64, 0u64, 0u64);
     let mut blocked: Vec<String> = Vec::new();
+    let mut apps: Vec<String> = Vec::new();
     for id in ids {
         let Some(target) = scan.get(id) else { continue };
         if requires_closed_app(target.category) && running.contains(&target.process) {
@@ -485,6 +539,9 @@ pub fn clean(ids: &[String]) -> Value {
             continue;
         }
         let r = remove_contents(&target.paths);
+        if r.removed > 0 && !apps.contains(&target.app_name) {
+            apps.push(target.app_name.clone());
+        }
         freed += r.freed;
         removed += r.removed;
         skipped += r.skipped;
@@ -495,6 +552,7 @@ pub fn clean(ids: &[String]) -> Value {
         "removed": removed,
         "skipped": skipped,
         "blocked": blocked,
+        "apps": apps,
     })
 }
 

@@ -287,6 +287,36 @@ fn local_time(ms: u64) -> Option<SystemTime> {
     Some(local)
 }
 
+/** Data e hora locais de um instante em ms (fuso atual do Windows). */
+pub struct LocalTime {
+    pub year: i64,
+    pub month: u32,
+    pub day: u32,
+    /** 0 = domingo. */
+    pub weekday: u32,
+    pub hour: u32,
+    pub minute: u32,
+}
+
+pub fn local_parts(ms: u64) -> Option<LocalTime> {
+    let st = local_time(ms)?;
+    Some(LocalTime {
+        year: st.year as i64,
+        month: st.month as u32,
+        day: st.day as u32,
+        weekday: st.day_of_week as u32 % 7,
+        hour: st.hour as u32,
+        minute: st.minute as u32,
+    })
+}
+
+/** Dia local "2026-11-03": a média diária segue o calendário do usuário. */
+pub fn local_day(ms: u64) -> String {
+    local_parts(ms)
+        .map(|l| format!("{:04}-{:02}-{:02}", l.year, l.month, l.day))
+        .unwrap_or_default()
+}
+
 /** "seg., 14:30" / "Mon 2:30 PM" / "lun, 14:30" (como o Intl do Electron). */
 pub fn weekday_time(ms: u64) -> String {
     let Some(st) = local_time(ms) else {

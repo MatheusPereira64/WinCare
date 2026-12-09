@@ -478,8 +478,73 @@ correção, cache do Windows Update, ponto de restauração e "Reabrir como
 administrador"), porque o UAC precisa de um clique na tela. Como nas etapas
 anteriores, nada disso entra no Histórico ainda.
 
+## Etapa 8 da migração: Histórico e Agendamento
+
+Histórico, Agendamento e resumo semanal rodam em Rust (`src/history.rs` e
+`src/scheduler.rs`):
+
+| Parte                    | Electron                                      | Tauri                                                        |
+| ------------------------ | --------------------------------------------- | ------------------------------------------------------------ |
+| Histórico de manutenção  | `maintenance-history.json` (Node)             | O mesmo arquivo e formato, com os mesmos limites             |
+| Saúde por dia            | Média a cada 5 min, gravada a cada 10 min     | Igual; também grava ao fechar o app                          |
+| Ações que entram         | Reconhecidas pela linha de comando executada  | Pelo id da ferramenta do catálogo                            |
+| Agendar, listar, remover | PowerShell (`Get-ScheduledTask`) e `schtasks` | API do Agendador de Tarefas (COM), com o mesmo XML da tarefa |
+| Rotina sem janela        | Electron com `--wincare-job=<rotina>`         | Este exe com `--wincare-job=<rotina>`, sem abrir janela      |
+| Verificação completa     | `cmd.exe` para SFC, DISM e CHKDSK             | Os mesmos programas com argumentos fixos (`repair.rs`)       |
+| Resumo semanal           | Na segunda a partir das 9 h, pela bandeja     | Igual, pelo monitor da bandeja (confere a cada 30 min)       |
+
+- **O que entra no Histórico:** reparos e verificações (SFC, DISM, CHKDSK, cache
+  do Windows Update, otimizar unidades), temporários, Prefetch, cache de
+  ícones, memória, navegadores e apps, desinstalar, sobras, inicialização,
+  pastas da tela Disco, arquivos para a Lixeira, ponto de restauração e as
+  rotinas agendadas. Consultas (status SMART, espaço livre) não entram. UAC
+  recusado também não: nada foi feito.
+- A tela recebe o aviso `historyChanged` e atualiza sozinha.
+- **Nomes das tarefas:** `WinCare-Tauri-Limpeza` e `WinCare-Tauri-Verificacao`,
+  para não trocar as rotinas do WinCare (Electron) instalado. Na troca final
+  voltam a ser `WinCare-Limpeza` e `WinCare-Verificacao`.
+- A verificação completa roda com privilégio máximo: agendar ou remover abre
+  este exe como administrador só para isso (`--elevated-tool=schedule-…`). A
+  configuração chega como valores já validados, nunca texto livre.
+- A rotina agendada grava no mesmo `maintenance-history.json` do app e em
+  `schedule-history.json` (as 40 últimas), e avisa por notificação.
+- **Corrigido junto:** a saída ao vivo da etapa 7 tinha uma quebra de linha
+  literal no meio do código; agora é `\n` (o resultado era o mesmo).
+- Exe de 12,8 MB (era 12,6 MB).
+
+**Teste de ponta a ponta** (`test-etapa8.cjs`). Usa uma pasta de dados própria
+(`WINCARE_DATA_DIR`) e apaga só o que ele mesmo cria. Agenda a limpeza de
+verdade e a remove no fim. As rotinas rodam em modo de teste
+(`WINCARE_JOB_DRY_RUN=1`: só contam, não apagam nem reparam).
+
+```powershell
+node tauri-poc/test-etapa8.cjs --exe tauri-poc/src-tauri/target/release/wincare-tauri-poc.exe
+```
+
+| Cenário                | O que confere                                                                       | Resultado |
+| ---------------------- | ----------------------------------------------------------------------------------- | --------- |
+| Rotinas antigas        | `schedule-history.json` entra no histórico na primeira leitura                      | passou    |
+| Saúde                  | a média de hoje é gravada ao abrir o app                                            | passou    |
+| Tela Histórico         | mostra os eventos, sem "não disponível"                                             | passou    |
+| Ação registrada        | CHKDSK entra com o resultado real; a tela recebe `historyChanged`; status SMART não | passou    |
+| Apagar                 | o histórico fica vazio                                                              | passou    |
+| Agendar a limpeza      | tarefa no Agendador: quarta às 03:15, exe certo; configuração guardada              | passou    |
+| Rotina desconhecida    | agendar, rodar e remover recusados                                                  | passou    |
+| Remover                | a tarefa sai do Agendador                                                           | passou    |
+| Limpeza sem janela     | grava a execução, com o passo dos instaladores esquecidos                           | passou    |
+| Verificação sem janela | modo de teste: 5 passos, nenhum comando; nada entra no histórico                    | passou    |
+
+Os testes do Rust (60) também cobrem: validação dos eventos e da saúde, limite
+de 512 KB, rotinas antigas, quais ferramentas entram, resumo semanal e quando
+mandar, configuração só da lista, XML da tarefa, próximo horário (inclusive
+virada de ano) e datas do Agendador.
+
+Não testado de verdade: agendar a verificação completa (pede administrador),
+"Rodar agora" (rodaria a limpeza de verdade), a notificação da rotina e a do
+resumo semanal (só na segunda de manhã). Exportar o histórico (CSV/JSON) fica
+para a etapa 12.
+
 ## O que ficou de fora
 
-Agendamento, histórico e resumo semanal, instalador, encerrar processos,
-exportar tabela, temperatura/memória total da GPU e o exe do Tauri no workflow
-de release.
+Instalador, encerrar processos, exportar tabela (e o histórico em CSV/JSON),
+temperatura/memória total da GPU e o exe do Tauri no workflow de release.

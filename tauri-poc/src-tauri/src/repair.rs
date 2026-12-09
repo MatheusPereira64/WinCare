@@ -528,7 +528,7 @@ pub fn sanitize_description(value: &str) -> String {
 }
 
 /** Dias desde 1970-01-01 (calendário civil). */
-fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
+pub fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
     let y = if m <= 2 { y - 1 } else { y };
     let era = if y >= 0 { y } else { y - 399 } / 400;
     let yoe = y - era * 400;
@@ -544,7 +544,7 @@ fn wmi_time_ms(s: &str) -> Option<i64> {
     Some(((days * 24 + n(8, 10)?) * 60 + n(10, 12)?) * 60_000 + n(12, 14)? * 1000)
 }
 
-fn iso(ms: i64) -> String {
+pub fn iso(ms: i64) -> String {
     let days = ms.div_euclid(86_400_000);
     let rest = ms.rem_euclid(86_400_000) / 1000;
     // Inverso de days_from_civil.

@@ -21,6 +21,7 @@ use tauri_winrt_notification::{IconCrop, Toast};
 use wmi::WMIConnection;
 
 use crate::alerts::{self, AlertState, ALERT_TYPES};
+use crate::history;
 use crate::i18n::{self, fmt_num, gb_text, t, tf, tn};
 use crate::updater;
 use crate::wmi_info::{self, drive_letter, num, query, text, WmiCache};
@@ -41,6 +42,9 @@ const RECENT_INFO_MS: u64 = 2 * 60_000;
 /** Versão nova com o app aberto (mesmo ritmo do Electron): 30 min, depois a cada 6 h. */
 const UPDATE_FIRST_CHECK: Duration = Duration::from_secs(30 * 60);
 const UPDATE_EVERY: Duration = Duration::from_secs(6 * 60 * 60);
+/** Resumo semanal: confere 5 min depois de abrir e a cada 30 min. */
+const WEEKLY_FIRST_CHECK: Duration = Duration::from_secs(5 * 60);
+const WEEKLY_EVERY: Duration = Duration::from_secs(30 * 60);
 
 const NOTIFY_ICON: &[u8] = include_bytes!("../icons/icon-96.png");
 const TRAY_ICON_32: &[u8] = include_bytes!("../icons/icon-32.png");
@@ -682,7 +686,12 @@ impl Background {
         };
         let mut next_tick = Instant::now() + first;
         let mut next_update = Instant::now() + UPDATE_FIRST_CHECK;
+        let mut next_weekly = Instant::now() + WEEKLY_FIRST_CHECK;
         loop {
+            if Instant::now() >= next_weekly {
+                next_weekly = Instant::now() + WEEKLY_EVERY;
+                self.check_weekly();
+            }
             if Instant::now() >= next_update {
                 next_update = Instant::now() + UPDATE_EVERY;
                 // Rede pode demorar: fora da thread dos alertas.
@@ -691,6 +700,7 @@ impl Background {
             }
             let wait = next_tick
                 .min(next_update)
+                .min(next_weekly)
                 .saturating_duration_since(Instant::now());
             match rx.recv_timeout(wait) {
                 Ok(Job::Check { force, reply }) => {
@@ -707,6 +717,32 @@ impl Background {
                 Err(RecvTimeoutError::Timeout) => {}
                 Err(RecvTimeoutError::Disconnected) => break,
             }
+        }
+    }
+
+    /** Segunda de manhã: notificação com a semana (clique → Histórico). */
+    fn check_weekly(&self) {
+        let now = now_ms();
+        {
+            let mut inner = self.inner.lock().unwrap();
+            let weekly = &inner.settings.weekly_report;
+            if !weekly.enabled || inner.settings.snooze_until > now {
+                return;
+            }
+            let (due, mark) = history::is_digest_due(weekly.last_sent_at, now);
+            if !due && !mark {
+                return;
+            }
+            inner.settings.weekly_report.last_sent_at = now;
+            self.save(&inner.settings);
+            if mark {
+                return;
+            }
+        }
+        let digest = history::weekly_digest(&history::read(), now);
+        if digest.has_data() {
+            let (title, body) = history::describe_digest(&digest);
+            self.show_notification(&title, &body, Some("/historico"));
         }
     }
 
@@ -813,28 +849,11 @@ impl Background {
     /* ------------------------------ Notificações ------------------------------ */
 
     fn icon_file(&self) -> PathBuf {
-        self.data_dir.join("notification-icon.png")
+        notification_icon(&self.data_dir)
     }
 
-    /**
-     * Exe solto (sem instalador): o Windows só mostra a notificação de um
-     * AppUserModelID registrado. Mesmo truque do Electron: nome e ícone em
-     * HKCU\Software\Classes\AppUserModelId (sem administrador).
-     */
     fn ensure_notification_identity(&self) {
-        use winreg::enums::HKEY_CURRENT_USER;
-        use winreg::RegKey;
-        let icon = self.icon_file();
-        let _ = std::fs::create_dir_all(&self.data_dir);
-        if std::fs::read(&icon).ok().as_deref() != Some(NOTIFY_ICON) {
-            let _ = std::fs::write(&icon, NOTIFY_ICON);
-        }
-        if let Ok((key, _)) = RegKey::predef(HKEY_CURRENT_USER)
-            .create_subkey(format!("Software\\Classes\\AppUserModelId\\{APP_ID}"))
-        {
-            let _ = key.set_value("DisplayName", &"WinCare (Tauri)");
-            let _ = key.set_value("IconUri", &icon.to_string_lossy().to_string());
-        }
+        register_notification_identity(&self.data_dir);
     }
 
     /** Notificação do Windows; o clique abre o app na página `route`. */
@@ -1189,6 +1208,42 @@ impl Background {
 }
 
 /** Evento para a tela (a ponte entrega aos `onX` registrados). */
+fn notification_icon(data_dir: &std::path::Path) -> PathBuf {
+    data_dir.join("notification-icon.png")
+}
+
+/**
+ * Exe solto (sem instalador): o Windows só mostra a notificação de um
+ * AppUserModelID registrado. Mesmo truque do Electron: nome e ícone em
+ * HKCU\Software\Classes\AppUserModelId (sem administrador).
+ */
+fn register_notification_identity(data_dir: &std::path::Path) {
+    use winreg::enums::HKEY_CURRENT_USER;
+    use winreg::RegKey;
+    let icon = notification_icon(data_dir);
+    let _ = std::fs::create_dir_all(data_dir);
+    if std::fs::read(&icon).ok().as_deref() != Some(NOTIFY_ICON) {
+        let _ = std::fs::write(&icon, NOTIFY_ICON);
+    }
+    if let Ok((key, _)) = RegKey::predef(HKEY_CURRENT_USER)
+        .create_subkey(format!("Software\\Classes\\AppUserModelId\\{APP_ID}"))
+    {
+        let _ = key.set_value("DisplayName", &"WinCare (Tauri)");
+        let _ = key.set_value("IconUri", &icon.to_string_lossy().to_string());
+    }
+}
+
+/** Notificação sem o app aberto (rotina agendada); o clique não abre nada. */
+pub fn notify_without_app(data_dir: &std::path::Path, title: &str, body: &str) -> bool {
+    register_notification_identity(data_dir);
+    Toast::new(APP_ID)
+        .title(title)
+        .text1(body)
+        .icon(&notification_icon(data_dir), IconCrop::Square, "")
+        .show()
+        .is_ok()
+}
+
 pub fn emit(app: &AppHandle, channel: &str, payload: Value) {
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.eval(format!(
