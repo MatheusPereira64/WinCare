@@ -43,6 +43,21 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Resolve version
+        id: ver
+        shell: bash
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            echo "tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+            echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          elif [[ -n "${{ inputs.version }}" ]]; then
+            echo "tag=v${{ inputs.version }}" >> "$GITHUB_OUTPUT"
+            echo "version=${{ inputs.version }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "tag=v0.0.0-dev.${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
+            echo "version=0.0.0-dev.${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
+          fi
+
       # Assina quando os secrets existirem; sem eles o pacote sai sem assinatura.
       - name: Package WinCare (ZIP)
         run: npm run wincare:package
@@ -60,20 +75,39 @@ jobs:
             electron-release/WinCare-app.asar.gz
           if-no-files-found: error
 
-      - name: Resolve version
-        id: ver
-        shell: bash
+      # WinCare em Tauri (PoC): um exe só, que o próprio app baixa para se atualizar.
+      # A interface já foi compilada em dist/ pelo pacote do Electron, acima.
+      - name: Cache Rust
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            tauri-poc/src-tauri/target
+          key: cargo-${{ runner.os }}-${{ hashFiles('tauri-poc/src-tauri/Cargo.lock') }}
+          restore-keys: cargo-${{ runner.os }}-
+
+      - name: Build WinCare Tauri
+        working-directory: tauri-poc/src-tauri
         run: |
-          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
-            echo "tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
-            echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
-          elif [[ -n "${{ inputs.version }}" ]]; then
-            echo "tag=v${{ inputs.version }}" >> "$GITHUB_OUTPUT"
-            echo "version=${{ inputs.version }}" >> "$GITHUB_OUTPUT"
-          else
-            echo "tag=v0.0.0-dev.${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
-            echo "version=0.0.0-dev.${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
-          fi
+          rustup default stable
+          cargo build --release --locked
+
+      # Na tag (ou com versão no disparo manual), o Cargo.toml tem de estar na mesma versão.
+      - name: Package WinCare Tauri
+        run: node scripts/package-tauri.cjs
+        env:
+          WINCARE_EXPECT_VERSION: ${{ (startsWith(github.ref, 'refs/tags/v') || inputs.version != '') && steps.ver.outputs.version || '' }}
+          WINCARE_SIGN_PFX_BASE64: ${{ secrets.WINCARE_SIGN_PFX_BASE64 }}
+          WINCARE_SIGN_PASSWORD: ${{ secrets.WINCARE_SIGN_PASSWORD }}
+
+      - name: Upload artifact (Tauri)
+        uses: actions/upload-artifact@v4
+        with:
+          name: WinCare-Tauri-Windows-x64
+          path: tauri-release/WinCare-Tauri-Windows-x64.exe
+          if-no-files-found: error
 
       - name: Create GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
@@ -85,10 +119,12 @@ jobs:
           prerelease: ${{ contains(steps.ver.outputs.tag, '-') }}
           generate_release_notes: true
           # Manifesto + app.asar comprimido: a atualização pequena do app (só o que mudou).
+          # O exe do Tauri é o arquivo que o atualizador dele baixa.
           files: |
             electron-release/WinCare-Windows-x64.zip
             electron-release/WinCare-manifest.json
             electron-release/WinCare-app.asar.gz
+            tauri-release/WinCare-Tauri-Windows-x64.exe
           body: |
             ## Baixar o WinCare para Windows
 
@@ -106,5 +142,9 @@ jobs:
 
             - Não precisa instalar Node.js
             - Não precisa clonar o repositório
+
+            ### Versão em teste: WinCare Tauri
+
+            **`WinCare-Tauri-Windows-x64.exe`** é o WinCare refeito em Rust (mais leve). É um exe só: baixe e abra, sem extrair. Ele se atualiza sozinho pelos próximos releases. Usa o WebView2, que já vem no Windows 11.
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

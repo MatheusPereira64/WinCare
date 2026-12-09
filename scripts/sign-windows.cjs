@@ -52,8 +52,11 @@ function fail(message) {
   process.exit(1);
 }
 
-/** @returns {boolean} true se os binários foram assinados e verificados. */
-function signPackage(appDir, env = process.env) {
+/**
+ * @param mainExe exe conferido depois de assinar (o do Tauri tem outro nome).
+ * @returns {boolean} true se os binários foram assinados e verificados.
+ */
+function signPackage(appDir, env = process.env, mainExe = "WinCare.exe") {
   const required = env.WINCARE_SIGN_REQUIRED === "1";
   const hasCertificate = !!(env.WINCARE_SIGN_PFX_BASE64 || env.WINCARE_SIGN_PFX);
 
@@ -99,10 +102,10 @@ function signPackage(appDir, env = process.env) {
     );
     if (sign.status !== 0) fail("signtool sign falhou.");
 
-    const verify = spawnSync(signtool, ["verify", "/pa", path.join(appDir, "WinCare.exe")], {
+    const verify = spawnSync(signtool, ["verify", "/pa", path.join(appDir, mainExe)], {
       stdio: ["ignore", "inherit", "inherit"],
     });
-    if (verify.status !== 0) fail("a assinatura de WinCare.exe não passou na verificação.");
+    if (verify.status !== 0) fail(`a assinatura de ${mainExe} não passou na verificação.`);
 
     console.log(`Assinatura: ${files.length} arquivos assinados e verificados.`);
     return true;

@@ -42,3 +42,6 @@ blob-report
 *.sw?
 .update-test
 i18n-missing.json
+
+# Pacote do WinCare em Tauri (scripts/package-tauri.cjs)
+tauri-release

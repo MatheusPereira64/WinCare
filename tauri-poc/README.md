@@ -789,6 +789,44 @@ Não testado de verdade: clicar no ícone da bandeja (o teste abre o painel por
 variável de ambiente), Bluetooth com aparelhos, placa NVIDIA, e a janela "Salvar
 como" (o teste usa uma pasta fixa).
 
+## Empacotamento: o exe no release
+
+O workflow de release (`.github/workflows/release.yml`) agora gera também o
+exe do Tauri, ao lado do ZIP do Electron:
+
+1. A interface é compilada em `dist/` pelo pacote do Electron (o mesmo passo
+   de antes); o exe do Tauri leva essa pasta dentro dele.
+2. `cargo build --release --locked` em `tauri-poc/src-tauri`, com cache do
+   Cargo (`actions/cache`).
+3. `node scripts/package-tauri.cjs` copia o exe para
+   `tauri-release/WinCare-Tauri-Windows-x64.exe` (o nome que o atualizador
+   procura) e assina com os mesmos secrets do Electron, se existirem.
+4. O exe vai como artefato e, nas tags `v*`, como arquivo do release.
+
+**Versão:** o atualizador compara a versão do exe com a tag. Se o
+`Cargo.toml` ficasse para trás, o app ofereceria a mesma atualização para
+sempre. Por isso o script falha quando o `Cargo.toml` não está na versão do
+`package.json` ou, no release, na da tag. Ao lançar uma versão, suba as duas.
+
+```powershell
+npm run wincare:build
+cd tauri-poc/src-tauri; cargo build --release --locked; cd ../..
+node scripts/package-tauri.cjs
+```
+
+Conferido aqui: o script para com "a tag pede 1.3.1 e o Cargo.toml está em
+1.3.0" e, com a versão certa, gera o exe de 12,6 MB. Esse exe, aberto fora de
+`target
+elease`, abre a tela inicial, informa a versão 1.3.0 e acha o
+release mais novo no GitHub (ainda sem o exe do Tauri, então sem atualização
+automática até o próximo release). Testes do Node:
+`electron/tests/package-tauri.test.cjs` (versões e o nome do arquivo igual ao
+do `updater.rs`).
+
+O workflow só roda no GitHub: o primeiro release com tag é que confirma o
+passo do Rust no runner. Ele só inclui o Tauri em tags feitas a partir desta
+branch, porque a pasta `tauri-poc` ainda não está na `main`.
+
 ## O que ficou de fora
 
-Instalador e o exe do Tauri no workflow de release.
+Instalador (o exe roda sem instalar; atalhos só pelas Configurações).
