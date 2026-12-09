@@ -7,16 +7,17 @@ Esta pasta tem um WinCare em Tauri que usa **a mesma interface React** (o build
 em `../dist`, de `vite.electron.config.ts`), sem mudar nada nela. O Rust injeta
 um `window.wincare` (`src-tauri/src/bridge.js`) com estas funções reais:
 
-| Função          | Como lê no Rust                                                                                                               |
-| --------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `systemInfo`    | CPU, memória, C:, tempo ligado (`sysinfo`); Windows, Defender, última atualização, temperatura e GPU (WMI, `src/wmi_info.rs`) |
-| `disks`         | Unidades, espaço livre, SSD/HDD                                                                                               |
-| `topProcesses`  | Processos que mais usam CPU e memória                                                                                         |
-| `processes`     | A mesma lista, no formato da tela Monitoramento                                                                               |
-| `cpuBreakdown`  | Processador, núcleos e uso por usuário / sistema / ocioso (`GetSystemTimes`)                                                  |
-| `getAppVersion` | Versão do app                                                                                                                 |
-| Segundo plano   | Bandeja, alertas, notificações, "manter na bandeja", "abrir com o Windows" e idioma (`src/background.rs`, etapa 2)            |
-| Atualizador     | Versão nova no GitHub, download conferido, troca do exe e volta automática (`src/updater.rs`, etapa 3)                        |
+| Função           | Como lê no Rust                                                                                                                       |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `systemInfo`     | CPU, memória, C:, tempo ligado (`sysinfo`); Windows, Defender, última atualização, temperatura e GPU (WMI, `src/wmi_info.rs`)         |
+| `disks`          | Unidades, espaço livre, SSD/HDD                                                                                                       |
+| `topProcesses`   | Processos que mais usam CPU e memória                                                                                                 |
+| `processes`      | A mesma lista, no formato da tela Monitoramento                                                                                       |
+| `cpuBreakdown`   | Processador, núcleos e uso por usuário / sistema / ocioso (`GetSystemTimes`)                                                          |
+| `getAppVersion`  | Versão do app                                                                                                                         |
+| Segundo plano    | Bandeja, alertas, notificações, "manter na bandeja", "abrir com o Windows" e idioma (`src/background.rs`, etapa 2)                    |
+| Atualizador      | Versão nova no GitHub, download conferido, troca do exe e volta automática (`src/updater.rs`, etapa 3)                                |
+| Telas da etapa 4 | Inicialização, Programas (desinstalar e sobras) e limpeza de navegadores/apps (`src/startup.rs`, `src/programs.rs`, `src/cleaner.rs`) |
 
 Todas as outras funções do Electron existem na ponte, mas respondem "Ainda não
 disponível na versão Tauri do WinCare". Assim a tela mostra o erro em vez de
@@ -133,9 +134,10 @@ mais um período com as duas versões em paralelo.
    Tauri com a bandeja, métricas, alertas e atualizador (onde está o ganho), e as
    outras telas chamando os scripts PowerShell que já existem.
 3. **Próximas etapas sugeridas:** ~~alertas em segundo plano e notificações~~
-   (etapa 2, feita); ~~o atualizador~~ (etapa 3, feita); depois as telas que
-   hoje chamam PowerShell (Limpeza, Programas, Inicialização), reaproveitando os
-   mesmos scripts.
+   (etapa 2, feita); ~~o atualizador~~ (etapa 3, feita); ~~Inicialização,
+   Programas e limpeza de navegadores~~ (etapa 4, feita); depois o resto da
+   Limpeza (ferramentas do Windows, arquivos esquecidos, otimizar memória),
+   Disco e Reparo.
 
 ## Etapa 2 da migração: bandeja, alertas e notificações
 
@@ -238,8 +240,65 @@ responde "arquivo não disponível" (`canAutoUpdate: false`). Seria um passo a
 mais no workflow de release (`cargo build --release` e anexar o exe), que não
 foi mudado nesta prova de conceito.
 
+## Etapa 4 da migração: Inicialização, Programas e limpeza de navegadores
+
+Três telas que no Electron abrem PowerShell, `reg.exe` ou `tasklist` a cada uso
+agora leem direto do Windows, com as mesmas regras e o mesmo formato de dados:
+
+| Tela / função                      | Electron                                        | Tauri                                                       |
+| ---------------------------------- | ----------------------------------------------- | ----------------------------------------------------------- |
+| Inicialização: lista               | `reg query` ×5, PowerShell (processos, atalhos) | Registro direto, lista de processos, `IShellLink`           |
+| Inicialização: ligar/desligar      | `reg add` / `reg delete`                        | Registro direto (mesma chave `DisabledStartup` do Electron) |
+| Ícones (Inicialização e Programas) | `app.getFileIcon` do Chromium                   | `SHGetFileInfo` → PNG (`src/winshell.rs`)                   |
+| Programas: lista e último uso      | 2 scripts PowerShell (Uninstall, UserAssist)    | Registro direto                                             |
+| Programas: desinstalar             | PowerShell `Start-Process -Wait [-Verb RunAs]`  | `ShellExecuteEx` + espera (nunca em modo silencioso)        |
+| Sobras: pasta do usuário           | Lixeira                                         | Lixeira (`SHFileOperation`)                                 |
+| Sobras: pasta/chave de sistema     | PowerShell elevado com o script em arquivo      | O próprio exe como administrador (`--elevated-leftovers`)   |
+| Limpeza de navegadores e apps      | `tasklist` + Node                               | Lista de processos + Rust                                   |
+
+- **Mesmas proteções:** a tela manda só IDs da última varredura (nunca
+  caminhos); pastas do Windows, Arquivos de Programas, perfil do usuário e
+  chaves da Microsoft nunca são apagadas; pasta de outro programa instalado não
+  conta como sobra; chave do registro só é apagada depois do backup `.reg`;
+  cookies e histórico só com o navegador fechado; senhas, favoritos e extensões
+  nunca entram.
+- **Administrador mais seguro que no Electron:** o processo elevado recebe a
+  lista num arquivo e o SHA-256 dela na linha de comando; se o arquivo for
+  trocado no meio do caminho, ele não apaga nada. E confere de novo as
+  pastas/chaves protegidas.
+- Exe de 11,5 MB (era 11,3 MB).
+
+**Teste de ponta a ponta** (`test-etapa4.cjs`): tudo o que é alterado é criado
+pelo teste e apagado no fim (um item de teste na inicialização, um programa
+falso com desinstalador `.cmd`, um perfil falso do Chrome).
+
+```powershell
+node tauri-poc/test-etapa4.cjs --exe tauri-poc/src-tauri/target/release/wincare-tauri-poc.exe
+```
+
+| Cenário                   | O que confere                                                                           | Resultado |
+| ------------------------- | --------------------------------------------------------------------------------------- | --------- |
+| Lista de inicialização    | 23 itens (+1 de teste) com processo, memória e ícone, em ~1 s                           | passou    |
+| Desligar e religar        | sai de `Run`, vai para `DisabledStartup` e volta; caminho com `..` e HKLM recusados     | passou    |
+| Lista de programas        | 136 programas, 98 com ícone, 22 com último uso, em 0,6–2,6 s                            | passou    |
+| Desinstalar e sobras      | "ainda instalado" antes; depois pasta → Lixeira, chave apagada com backup `.reg`        | passou    |
+| Limpeza (perfil falso)    | cache, cookies e histórico apagados; senhas e favoritos ficam; IDs inventados ignorados | passou    |
+| Sobras como administrador | lista com SHA-256 errado é recusada; com o certo, a pasta some                          | passou    |
+
+Também conferido na tela: Inicialização, Programas e "Navegadores e
+aplicativos" (4,3 GB encontrados em 8 apps, varredura em 0,3–2,2 s) mostram os
+dados reais.
+
+Ainda diferente do Electron: essas ações não entram no Histórico (o histórico
+de manutenção não foi migrado); o pedido de administrador de verdade (UAC) para
+sobras de sistema e programas instalados para todos os usuários não foi
+testado com um clique, só o modo elevado chamado direto. Na tela Limpeza,
+"Arquivos esquecidos", "Otimizar memória" e as ferramentas do Windows ainda
+respondem "não disponível".
+
 ## O que ficou de fora
 
-Limpeza, desinstalador, agendamento, histórico e resumo semanal, instalador,
-encerrar processos, elevação para administrador, temperatura/memória total da
+Resto da Limpeza (ferramentas do Windows, arquivos esquecidos, otimizar
+memória), Disco, Reparo, agendamento, histórico e resumo semanal, instalador,
+encerrar processos, reabrir como administrador, temperatura/memória total da
 GPU e o exe do Tauri no workflow de release.

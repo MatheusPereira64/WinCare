@@ -79,6 +79,16 @@
     openReleasePage: () => invoke("open_release_page"),
     onUpdateProgress: on("updateProgress"),
     onUpdateAvailable: on("updateAvailable"),
+    // Etapa 4: Inicialização, Programas e limpeza de navegadores/apps.
+    listStartup: () => invoke("list_startup"),
+    setStartupEnabled: (id, enabled) =>
+      invoke("set_startup_enabled", { id: String(id || ""), enabled: !!enabled }),
+    cleanerScan: () => invoke("cleaner_scan"),
+    cleanerClean: (ids) => invoke("cleaner_clean", { ids: (ids || []).map(String) }),
+    listPrograms: () => invoke("list_programs"),
+    uninstallProgram: (id) => invoke("uninstall_program", { id: String(id || "") }),
+    scanLeftovers: (id) => invoke("scan_leftovers", { id: String(id || "") }),
+    removeLeftovers: (ids) => invoke("remove_leftovers", { ids: (ids || []).map(String) }),
     // Chamada que a interface faz sem tratar erro: resposta neutra.
     shortcuts: async () => ({ supported: false }),
   };

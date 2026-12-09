@@ -13,8 +13,12 @@
 
 mod alerts;
 mod background;
+mod cleaner;
 mod i18n;
+mod programs;
+mod startup;
 mod updater;
+mod winshell;
 mod wmi_info;
 
 use std::sync::{Arc, Mutex};
@@ -465,8 +469,66 @@ async fn open_release_page(app: AppHandle) -> serde_json::Value {
     .unwrap_or_default()
 }
 
+/** Roda trabalho bloqueante (registro, disco, desinstalador) fora da thread da janela. */
+async fn blocking<F>(work: F) -> serde_json::Value
+where
+    F: FnOnce() -> serde_json::Value + Send + 'static,
+{
+    tauri::async_runtime::spawn_blocking(work)
+        .await
+        .unwrap_or_else(
+            |e| serde_json::json!({ "ok": false, "reason": e.to_string(), "items": [] }),
+        )
+}
+
+// Etapa 4: Inicialização, Programas e limpeza de navegadores/apps.
+#[tauri::command]
+async fn list_startup() -> serde_json::Value {
+    blocking(|| serde_json::json!(startup::list())).await
+}
+
+#[tauri::command]
+async fn set_startup_enabled(id: String, enabled: bool) -> serde_json::Value {
+    blocking(move || startup::set_enabled(&id, enabled)).await
+}
+
+#[tauri::command]
+async fn cleaner_scan() -> serde_json::Value {
+    blocking(cleaner::scan).await
+}
+
+#[tauri::command]
+async fn cleaner_clean(ids: Vec<String>) -> serde_json::Value {
+    blocking(move || cleaner::clean(&ids)).await
+}
+
+#[tauri::command]
+async fn list_programs() -> serde_json::Value {
+    blocking(programs::list).await
+}
+
+#[tauri::command]
+async fn uninstall_program(id: String) -> serde_json::Value {
+    blocking(move || programs::uninstall(&id)).await
+}
+
+#[tauri::command]
+async fn scan_leftovers(id: String) -> serde_json::Value {
+    blocking(move || programs::scan_leftovers(&id)).await
+}
+
+#[tauri::command]
+async fn remove_leftovers(app: AppHandle, ids: Vec<String>) -> serde_json::Value {
+    let dir = data_dir(&app);
+    blocking(move || programs::remove_leftovers(&ids, &dir)).await
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
+    // Aberto como administrador só para apagar sobras de sistema: sem janela.
+    if let Some(code) = programs::run_elevated_job(&args) {
+        std::process::exit(code);
+    }
     // Aberto pelo app antigo para trocar o exe: sem janela, só a troca.
     if let Some(apply) = updater::parse_apply_args(&args) {
         std::process::exit(updater::run_apply(apply));
@@ -506,6 +568,14 @@ fn main() {
             check_for_update,
             apply_update,
             open_release_page,
+            list_startup,
+            set_startup_enabled,
+            cleaner_scan,
+            cleaner_clean,
+            list_programs,
+            uninstall_program,
+            scan_leftovers,
+            remove_leftovers,
         ])
         .setup(move |app| {
             let dir = data_dir(app.handle());
