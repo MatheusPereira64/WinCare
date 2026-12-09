@@ -660,8 +660,68 @@ Não testado de verdade: notebook com bateria (este PC não tem), Wi‑Fi (este 
 usa cabo), renovar IP, reset do Winsock/TCP-IP (pedem administrador e
 reiniciar) e desligar em X minutos.
 
+## Etapa 11 da migração: Inteligência ("PC lento") e encerrar processos
+
+Tudo em Rust (`src/slow.rs`, `src/processes.rs` e os perfis de energia em
+`src/system.rs`), sem PowerShell:
+
+| Parte                        | Electron                                                | Tauri                                                           |
+| ---------------------------- | ------------------------------------------------------- | --------------------------------------------------------------- |
+| "Por que meu PC está lento?" | PowerShell: processos e contadores, 5 amostras de 2,5 s | sysinfo (processos) e WMI (disco, memória, velocidade), igual   |
+| Causas e textos              | `slow-check.cjs`                                        | Mesmas regras, pontos e textos; os 4 testes do Electron em Rust |
+| Nome do programa             | Descrição do arquivo (PowerShell)                       | Descrição do arquivo (API de versão do Windows)                 |
+| Encerrar tarefa (causa)      | `process.kill` em cada PID da medição                   | `TerminateProcess`, conferindo o nome de cada PID antes         |
+| Encerrar processo (lista)    | Só PIDs da última lista; protege os do Windows          | Igual (mesma lista de 33 protegidos)                            |
+| "Tem janela"                 | `MainWindowTitle` do PowerShell                         | `EnumWindows` (janela visível, sem dona e com título)           |
+| Perfis (Jogos, Bateria…)     | `powercfg /setactive`                                   | Igual; a tela manda só o id do perfil                           |
+
+- O WinCare e a janela dele (WebView2) não entram na medição; o WmiPrvSE das
+  consultas sai do total do processador, como no Electron.
+- Uma medição por vez: um segundo pedido espera a que está rodando.
+- "Alto desempenho" que não existe no PC: cria a cópia com o mesmo GUID
+  (`-duplicatescheme guid guid`) e ativa.
+- A temperatura do processador vem da última leitura do monitor (até 2 min).
+  A da placa de vídeo fica para a etapa 12.
+- Exe de 13,1 MB (13.102.592 bytes, era 12.985.344).
+
+**Teste de ponta a ponta** (`test-etapa11.cjs`). Não fecha nenhum programa
+seu: abre duas cópias do Node com nome próprio que só ocupam o processador e
+encerra essas. O perfil de energia só é "trocado" para o que já está ativo.
+
+```powershell
+node tauri-poc/test-etapa11.cjs --exe tauri-poc/src-tauri/target/release/wincare-tauri-poc.exe
+```
+
+| Cenário                            | O que confere                                               | Resultado |
+| ---------------------------------- | ----------------------------------------------------------- | --------- |
+| Planos de energia                  | os mesmos 3 do `powercfg /list`, com o ativo                | passou    |
+| Ativar o perfil ativo              | Equilibrado continua ativo                                  | passou    |
+| Perfil desconhecido                | recusado, nada muda                                         | passou    |
+| Lista de processos                 | o de teste aparece, pode encerrar, sem janela; 6 com janela | passou    |
+| Protegidos                         | svchost, explorer, dwm, csrss e o WinCare não podem         | passou    |
+| PID fora da lista                  | recusado ("Atualize e tente de novo")                       | passou    |
+| Encerrar processo                  | o de teste fecha                                            | passou    |
+| Medição do PC lento                | 17 s; processador, memória e disco (C:) medidos             | passou    |
+| Programa pesado                    | "Node.js JavaScript Runtime está usando 25% do processador" | passou    |
+| O próprio WinCare                  | não vira causa (nem WebView2, nem WmiPrvSE)                 | passou    |
+| Encerrar só o medido               | svchost e um nome qualquer recusados                        | passou    |
+| Encerrar tarefa da causa           | o de teste fecha; de novo, pede para medir outra vez        | passou    |
+| Telas Inteligência e Monitoramento | carregam, sem "não disponível"                              | passou    |
+
+Os testes do Rust (74) cobrem também: PC lento (8 causas na ordem do
+Electron, "Google Chrome está usando 6,1 GB de memória", "Disco C: ocupado 90%
+do tempo"), PC tranquilo sem causa, PID reaproveitado, disco "100%" sem dado,
+processador quente e lento, disco quase cheio e os nomes protegidos.
+
+**Achado:** nas três rodadas o disco C: apareceu ocupado 96–100% do tempo, e a
+causa "disco" entrou na lista. Não investiguei o que ocupa o disco; a regra é a
+mesma do Electron.
+
+Não testado de verdade: trocar de perfil de energia (o teste não muda o plano
+ativo) e encerrar um programa que roda como administrador.
+
 ## O que ficou de fora
 
-Instalador, encerrar processos, exportar tabela (e o histórico em CSV/JSON),
+Instalador, exportar tabela (e o histórico em CSV/JSON),
 temperatura/memória total da GPU, Bluetooth do mini painel e o exe do Tauri no
 workflow de release.

@@ -1000,6 +1000,62 @@ pub fn battery() -> Value {
     report
 }
 
+/* ------------------------------ Perfis de energia ------------------------------ */
+
+/** Plano do Windows de cada perfil da tela (o mesmo do Electron). */
+fn profile_guid(profile: &str) -> Option<&'static str> {
+    Some(match profile {
+        "battery" => "a1841308-3541-4fab-bc81-f71556f20b4a",
+        "balanced" | "work" => "381b4222-f694-41f0-9685-ff5bb260df2e",
+        "gaming" => "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+        _ => return None,
+    })
+}
+
+fn plans_json() -> (Value, Option<String>) {
+    let plans = parse_power_plans(&powercfg(&["/list"], Duration::from_secs(12)));
+    let active = plans.iter().find(|p| p.2).cloned();
+    let list: Vec<Value> = plans
+        .into_iter()
+        .map(|(guid, name, active)| json!({ "guid": guid, "name": name, "active": active }))
+        .collect();
+    let active_json = active.as_ref().map_or(
+        Value::Null,
+        |(guid, name, _)| json!({ "guid": guid, "name": name, "active": true }),
+    );
+    (
+        json!({ "ok": true, "plans": list, "active": active_json }),
+        active.map(|a| a.0),
+    )
+}
+
+/**
+ * Lista os planos de energia ou ativa o de um perfil ("set"). A tela manda só
+ * o id do perfil; o GUID vem daqui.
+ */
+pub fn power_plan(action: &str, profile: &str) -> Value {
+    if action == "set" {
+        let Some(guid) = profile_guid(profile) else {
+            return json!({ "ok": false, "reason": t("Perfil desconhecido.") });
+        };
+        powercfg(&["/setactive", guid], Duration::from_secs(12));
+        let (_, active) = plans_json();
+        // "Alto desempenho" pode não estar na lista (PCs com espera moderna):
+        // cria a cópia com o mesmo GUID e tenta de novo.
+        if active.as_deref() != Some(guid) && profile == "gaming" {
+            powercfg(&["-duplicatescheme", guid, guid], Duration::from_secs(12));
+            powercfg(&["/setactive", guid], Duration::from_secs(12));
+        }
+        let (mut out, active) = plans_json();
+        if active.as_deref() != Some(guid) {
+            out["ok"] = json!(false);
+            out["reason"] = json!(t("O Windows não ativou o plano de energia."));
+        }
+        return out;
+    }
+    plans_json().0
+}
+
 /** Relatório HTML completo do Windows na pasta de dados do app, aberto no navegador. */
 pub fn open_battery_report(data_dir: &Path) -> Value {
     let dir = data_dir.join("reports");

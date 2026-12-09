@@ -111,6 +111,15 @@
         stop();
       }
     },
+    // Etapa 11: "PC lento", encerrar processos e perfis de energia. Só ids.
+    slowCheck: () => invoke("slow_check"),
+    slowCheckEndApp: (key) => invoke("slow_check_end_app", { key: String(key || "") }),
+    endProcess: (pid) => invoke("end_process", { pid: Math.trunc(Number(pid)) || 0 }),
+    powerPlan: (payload) =>
+      invoke("power_plan", {
+        action: payload && payload.action === "set" ? "set" : "list",
+        profile: String((payload && payload.profile) || ""),
+      }),
     // Etapa 10: telas Sistema e Redes (src/system.rs, src/network.rs).
     securityStatus: () => invoke("security_status"),
     problemDevices: () => invoke("problem_devices"),

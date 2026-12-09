@@ -19,9 +19,11 @@ mod forgotten;
 mod history;
 mod i18n;
 mod network;
+mod processes;
 mod programs;
 mod repair;
 mod scheduler;
+mod slow;
 mod snapshots;
 mod startup;
 mod storage;
@@ -97,7 +99,7 @@ struct TopProcess {
     cpu: f64,
     cpu_pct: Option<f64>,
     mem_mb: u64,
-    /** No Electron vem do título da janela; aqui fica de fora desta etapa. */
+    /** Tem janela aberta na área de trabalho (como o MainWindowTitle do Electron). */
     has_window: bool,
     can_end: bool,
 }
@@ -317,19 +319,21 @@ fn top_processes(metrics: State<Metrics>) -> Vec<TopProcess> {
     let mut sys = metrics.0.lock().unwrap();
     sys.refresh_processes(ProcessesToUpdate::All, true);
     let cores = sys.cpus().len().max(1) as f64;
+    let windows = processes::windowed_pids();
     let mut list: Vec<TopProcess> = sys
         .processes()
         .values()
         .filter(|p| p.pid().as_u32() != 0)
         .map(|p| TopProcess {
-            name: p.name().to_string_lossy().to_string(),
+            name: processes::display_name(&p.name().to_string_lossy()),
             pid: p.pid().as_u32(),
             cpu: p.accumulated_cpu_time() as f64 / 1000.0,
             cpu_pct: Some(round1(p.cpu_usage() as f64 / cores)),
             mem_mb: p.memory() / (1024 * 1024),
-            // Encerrar processos fica fora da prova de conceito.
-            has_window: false,
-            can_end: false,
+            has_window: windows.contains(&p.pid().as_u32()),
+            can_end: !processes::is_protected(&p.name().to_string_lossy())
+                && !processes::is_self(p.pid().as_u32())
+                && p.pid().as_u32() > 4,
         })
         .collect();
     // Os que mais usam CPU + os que mais usam memória, sem repetir (como o Electron).
@@ -345,6 +349,8 @@ fn top_processes(metrics: State<Metrics>) -> Vec<TopProcess> {
     }
     rest.sort_by_key(|p| std::cmp::Reverse(p.mem_mb));
     picked.extend(rest.into_iter().take(20));
+    // Só estes PIDs podem ser encerrados pela tela (end_process).
+    processes::remember_listed(picked.iter().map(|p| (p.pid, p.name.clone())));
     picked
 }
 
@@ -777,6 +783,30 @@ async fn clear_disk_folder(id: String) -> serde_json::Value {
     .await
 }
 
+// Etapa 11: tela Inteligência, "PC lento" e encerrar processos
+// (src/slow.rs, src/processes.rs, perfis de energia em src/system.rs).
+#[tauri::command]
+async fn slow_check(wmi: State<'_, Arc<wmi_info::WmiCache>>) -> Result<serde_json::Value, ()> {
+    // Temperatura do processador: a leitura do monitor dos últimos 2 minutos.
+    let temp = wmi.recent_cpu_temperature(120_000).flatten().map(f64::from);
+    Ok(blocking(move || slow::run(temp)).await)
+}
+
+#[tauri::command]
+async fn slow_check_end_app(key: String) -> serde_json::Value {
+    blocking(move || slow::end_app(&key)).await
+}
+
+#[tauri::command]
+async fn end_process(pid: u32) -> serde_json::Value {
+    blocking(move || processes::end_process(pid)).await
+}
+
+#[tauri::command]
+async fn power_plan(action: String, profile: String) -> serde_json::Value {
+    blocking(move || system::power_plan(&action, &profile)).await
+}
+
 // Etapa 10: telas Sistema e Redes (src/system.rs, src/network.rs).
 #[tauri::command]
 async fn security_status() -> serde_json::Value {
@@ -990,6 +1020,10 @@ fn main() {
             open_battery_report,
             network_status,
             speed_test,
+            slow_check,
+            slow_check_end_app,
+            end_process,
+            power_plan,
         ])
         .setup(move |app| {
             let dir = data_dir(app.handle());
