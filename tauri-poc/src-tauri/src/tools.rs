@@ -87,6 +87,7 @@ fn tool_for(command: &str) -> Option<&'static str> {
     NATIVE_TOOLS
         .iter()
         .chain(repair::REPAIR_TOOLS)
+        .chain(crate::network::NETWORK_TOOLS)
         .copied()
         .find(|id| catalog_command(id).is_some_and(|c| c.trim() == command))
 }
@@ -203,6 +204,7 @@ fn run_native(id: &str, out: &mut dyn FnMut(&str)) -> (i32, String, u64) {
         "prefetch" => clean_prefetch(),
         "icon-cache" => rebuild_icon_cache(),
         id if repair::REPAIR_TOOLS.contains(&id) => repair::run_tool(id, out),
+        id if crate::network::NETWORK_TOOLS.contains(&id) => crate::network::run_tool(id, out),
         _ => (1, t("Ferramenta desconhecida.")),
     };
     (code, result, 0)
@@ -220,7 +222,7 @@ pub fn run(command: &str, elevated: bool, live: &mut dyn FnMut(&str)) -> Value {
     let Some(id) = tool_for(command) else {
         return json!({ "code": 1, "unavailable": true });
     };
-    let streams = repair::REPAIR_TOOLS.contains(&id);
+    let streams = repair::REPAIR_TOOLS.contains(&id) || crate::network::NETWORK_TOOLS.contains(&id);
     let started = std::time::Instant::now();
     let (code, result, freed) = if elevated && !winshell::is_admin() {
         run_elevated(id, live)
@@ -396,7 +398,10 @@ pub fn run_elevated_tool(args: &[String]) -> Option<i32> {
         let point =
             repair::create_restore_point(arg_value(args, RESTORE_DESCRIPTION_ARG).unwrap_or(""));
         (if point["ok"] == true { 0 } else { 1 }, point)
-    } else if NATIVE_TOOLS.contains(&id) || repair::REPAIR_TOOLS.contains(&id) {
+    } else if NATIVE_TOOLS.contains(&id)
+        || repair::REPAIR_TOOLS.contains(&id)
+        || crate::network::NETWORK_TOOLS.contains(&id)
+    {
         let (code, result, freed) = run_native(id, &mut live);
         (
             code,

@@ -147,7 +147,7 @@ fn unavailable(current: &str, reason: &str, message: String) -> Value {
 
 /* ------------------------------ HTTP ------------------------------ */
 
-fn agent() -> ureq::Agent {
+pub(crate) fn agent() -> ureq::Agent {
     use ureq::tls::{RootCerts, TlsConfig, TlsProvider};
     ureq::Agent::config_builder()
         // HTTPS pelo Windows (schannel e os certificados do sistema).

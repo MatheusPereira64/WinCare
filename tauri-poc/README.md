@@ -597,7 +597,71 @@ do lote e o evento do Histórico. O teste da etapa 7 passou de novo (11/11).
 Não testado de verdade: atualizar um programa com o winget real (instalaria de
 verdade) e a notificação do fim do lote com a janela fora da frente.
 
+## Etapa 10 da migração: telas Sistema e Redes
+
+As duas telas rodam em Rust (`src/system.rs` e `src/network.rs`), sem
+PowerShell:
+
+| Parte                      | Electron                                                      | Tauri                                                      |
+| -------------------------- | ------------------------------------------------------------- | ---------------------------------------------------------- |
+| Proteção                   | PowerShell (`Get-MpComputerStatus` e outros)                  | WMI (Defender, firewall, Central de Segurança) e registro  |
+| Dispositivos com problema  | PowerShell (`Win32_PnPEntity`)                                | WMI; mesmos 38 códigos e textos (gerados do `devices.cjs`) |
+| Extensões dos navegadores  | Lê os perfis do Chrome, Edge, Brave, Vivaldi, Opera e Firefox | Igual                                                      |
+| Bateria                    | `powercfg /batteryreport /xml`                                | Igual; o XML é lido em Rust                                |
+| Adaptador e velocidade     | PowerShell (`Get-NetAdapter`) e `netstat -e`                  | API do Windows (`GetIfTable2`), a cada leitura             |
+| Teste de velocidade        | Cloudflare: 25 MB para baixo, 8 MB para cima                  | Igual                                                      |
+| Ping, DNS, ipconfig, netsh | `cmd.exe` com a linha do catálogo                             | O programa com argumentos fixos, saída ao vivo             |
+| Desligar em X minutos      | `cmd.exe` (`shutdown /s /t …`)                                | `shutdown.exe` com argumentos fixos                        |
+
+- Os atalhos (Serviços, Regedit, Gerenciador de Dispositivos…) já abriam desde
+  a etapa 5.
+- Limpar DNS, renovar IP, reset do Winsock e do TCP/IP entram no Histórico,
+  como no Electron. Consultas (ping, DNS, ipconfig) não entram.
+- "Velocidade da conexão" do catálogo baixa 1 MB da Cloudflare, sem
+  PowerShell.
+- **Achado:** neste Windows (build 26300), `ipconfig /flushdns` pede
+  administrador. O catálogo não marca essa ferramenta como de administrador,
+  então ela falha igual no Electron. O Histórico guarda a falha.
+- Bluetooth fica para a etapa 12 (só o mini painel da bandeja usa).
+- Exe de 13,0 MB (12.985.344 bytes, era 12.838.400).
+
+**Teste de ponta a ponta** (`test-etapa10.cjs`). Só lê o estado do PC e roda
+as consultas. Não renova o IP, não reseta o Winsock/TCP-IP e não agenda
+desligamento. O teste de velocidade baixa 25 MB e envia 8 MB (como o botão da
+tela), sem gravar nada.
+
+```powershell
+node tauri-poc/test-etapa10.cjs --exe tauri-poc/src-tauri/target/release/wincare-tauri-poc.exe
+```
+
+| Cenário                   | O que confere                                                              | Resultado |
+| ------------------------- | -------------------------------------------------------------------------- | --------- |
+| Firewall e Defender       | iguais ao PowerShell (3 perfis ligados, proteção em tempo real)            | passou    |
+| UAC e SmartScreen         | lidos do registro                                                          | passou    |
+| Dispositivos com problema | mesma contagem do `Win32_PnPEntity` (0 neste PC), com motivo e o que fazer | passou    |
+| Extensões                 | 16 extensões; as mesmas, com os mesmos níveis, do código do Electron       | passou    |
+| Bateria                   | PC sem bateria, como o `Win32_Battery`                                     | passou    |
+| Adaptador                 | nome, IP e velocidade do link iguais ao `Get-NetAdapter`                   | passou    |
+| Velocidade agora          | a primeira leitura não tem taxa; a segunda tem                             | passou    |
+| Teste de velocidade       | cerca de 80 Mbps para baixo, 30 Mbps para cima, 112 ms                     | passou    |
+| Ping, DNS, ipconfig       | saída ao vivo, linha por linha, com acentos certos                         | passou    |
+| Velocidade do catálogo    | "Download: 13,9 Mbps em 0,6s"                                              | passou    |
+| Cancelar desligamento     | sem desligamento agendado, mostra o erro do Windows (1116)                 | passou    |
+| Histórico                 | limpar DNS entra com o resultado real; ping não entra                      | passou    |
+| Linha fora do catálogo    | `ping … & calc` não roda                                                   | passou    |
+| Telas Sistema e Redes     | carregam, sem "não disponível"; Redes mostra o adaptador                   | passou    |
+
+Os testes do Rust (69) também cobrem: relatório da bateria (capacidade por
+mês desde a troca, autonomia, tempo na tomada), planos de energia,
+dispositivos (desconectados, código 45, sem nome), níveis das extensões, SSID
+do Wi‑Fi, velocidade do link e o catálogo com programa fixo.
+
+Não testado de verdade: notebook com bateria (este PC não tem), Wi‑Fi (este PC
+usa cabo), renovar IP, reset do Winsock/TCP-IP (pedem administrador e
+reiniciar) e desligar em X minutos.
+
 ## O que ficou de fora
 
 Instalador, encerrar processos, exportar tabela (e o histórico em CSV/JSON),
-temperatura/memória total da GPU e o exe do Tauri no workflow de release.
+temperatura/memória total da GPU, Bluetooth do mini painel e o exe do Tauri no
+workflow de release.

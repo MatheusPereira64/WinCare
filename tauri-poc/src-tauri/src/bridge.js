@@ -111,6 +111,14 @@
         stop();
       }
     },
+    // Etapa 10: telas Sistema e Redes (src/system.rs, src/network.rs).
+    securityStatus: () => invoke("security_status"),
+    problemDevices: () => invoke("problem_devices"),
+    browserExtensions: () => invoke("browser_extensions"),
+    batteryReport: () => invoke("battery_report"),
+    openBatteryReport: () => invoke("open_battery_report"),
+    networkStatus: () => invoke("network_status"),
+    speedTest: () => invoke("speed_test"),
     // Etapa 9: atualizar programas pelo winget (src/winget.rs). Só ids.
     programUpdates: () => invoke("program_updates"),
     programUpdateEnqueue: (ids) =>

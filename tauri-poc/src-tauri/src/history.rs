@@ -524,6 +524,10 @@ fn tool_rule(id: &str) -> Option<(&'static str, String)> {
         "prefetch" => ("cleanup", t("Prefetch limpo")),
         "icon-cache" => ("repair", t("Cache de ícones e miniaturas recriado")),
         "optimize-drives" => ("optimize", t("Unidades otimizadas (TRIM/desfragmentação)")),
+        "flushdns" => ("repair", t("Cache de DNS limpo")),
+        "renew-ip" => ("repair", t("Endereço IP renovado")),
+        "winsock" => ("repair", t("Winsock redefinido")),
+        "tcpip" => ("repair", t("Protocolo TCP/IP redefinido")),
         _ => return None,
     })
 }

@@ -18,12 +18,14 @@ mod disk;
 mod forgotten;
 mod history;
 mod i18n;
+mod network;
 mod programs;
 mod repair;
 mod scheduler;
 mod snapshots;
 mod startup;
 mod storage;
+mod system;
 mod tools;
 mod updater;
 mod winget;
@@ -775,6 +777,43 @@ async fn clear_disk_folder(id: String) -> serde_json::Value {
     .await
 }
 
+// Etapa 10: telas Sistema e Redes (src/system.rs, src/network.rs).
+#[tauri::command]
+async fn security_status() -> serde_json::Value {
+    blocking(system::security).await
+}
+
+#[tauri::command]
+async fn problem_devices() -> serde_json::Value {
+    blocking(system::problem_devices).await
+}
+
+#[tauri::command]
+async fn browser_extensions() -> serde_json::Value {
+    blocking(system::browser_extensions).await
+}
+
+#[tauri::command]
+async fn battery_report() -> serde_json::Value {
+    blocking(system::battery).await
+}
+
+#[tauri::command]
+async fn open_battery_report(app: AppHandle) -> serde_json::Value {
+    let dir = data_dir(&app);
+    blocking(move || system::open_battery_report(&dir)).await
+}
+
+#[tauri::command]
+async fn network_status() -> serde_json::Value {
+    blocking(network::status).await
+}
+
+#[tauri::command]
+async fn speed_test() -> serde_json::Value {
+    blocking(network::speed_test).await
+}
+
 // Etapa 9: atualizar programas pelo winget (src/winget.rs).
 #[tauri::command]
 async fn program_updates() -> serde_json::Value {
@@ -944,6 +983,13 @@ fn main() {
             program_update_dismiss,
             program_update_ignore,
             program_update_restore,
+            security_status,
+            problem_devices,
+            browser_extensions,
+            battery_report,
+            open_battery_report,
+            network_status,
+            speed_test,
         ])
         .setup(move |app| {
             let dir = data_dir(app.handle());
