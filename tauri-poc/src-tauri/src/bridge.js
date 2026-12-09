@@ -290,6 +290,33 @@
     { passive: false, capture: true },
   );
 
+  // Erros e avisos da interface vão para o log do app (logs\wincare.log), como o
+  // console-message do Electron. O Rust limita a 30 por minuto e a 500 letras.
+  const report = (level, parts) => {
+    try {
+      const message = parts
+        .map((p) => (p instanceof Error ? `${p.message} ${p.stack || ""}` : String(p)))
+        .join(" ")
+        .slice(0, 600);
+      invoke("log_renderer", { level, message }).catch(() => {});
+    } catch {
+      /* o log nunca pode quebrar a tela */
+    }
+  };
+  for (const level of ["error", "warn"]) {
+    const original = console[level].bind(console);
+    console[level] = (...parts) => {
+      original(...parts);
+      report(level, parts);
+    };
+  }
+  window.addEventListener("error", (event) =>
+    report("error", [event.error || event.message, `(${event.filename}:${event.lineno})`]),
+  );
+  window.addEventListener("unhandledrejection", (event) =>
+    report("error", ["Promessa rejeitada:", event.reason]),
+  );
+
   window.wincare = new Proxy(IMPL, {
     get(target, prop) {
       if (prop in target) return target[prop];

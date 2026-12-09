@@ -147,6 +147,50 @@ const TABLE = {
     const call = (name, ...args) =>
       page.evaluate(([n, a]) => window.wincare[n](...a), [name, args]);
 
+    // Mini painel da bandeja (aberto pelo WINCARE_TEST_OPEN_PANEL), primeiro: ele
+    // some ao perder o foco, e o resto do teste usa a janela principal.
+    const context = browser.contexts()[0];
+    let panel = context.pages().find((p) => p.url().includes("#/painel"));
+    for (let i = 0; i < 20 && !panel; i++) {
+      await sleep(500);
+      panel = context.pages().find((p) => p.url().includes("#/painel"));
+    }
+    if (panel) {
+      await panel.waitForFunction(() => document.body.innerText.length > 50, null, {
+        timeout: 20_000,
+      });
+      await sleep(3000);
+      const text = await panel.evaluate(() => document.body.innerText);
+      const width = await panel.evaluate(() => window.outerWidth);
+      await panel.evaluate(() => window.wincare.panelExpand(true));
+      await sleep(600);
+      const wide = await panel.evaluate(() => window.outerWidth);
+      await panel.evaluate(() => window.wincare.panelExpand(false));
+      check(
+        "Mini painel abre",
+        width === 392 && wide === 392 * 2 + 14 && !/Ainda não disponível/.test(text),
+        `${width}px; aberto o detalhe, ${wide}px`,
+      );
+      const visible = await panel.evaluate(() => {
+        window.__seen = [];
+        window.wincare.onPanelVisibility((v) => window.__seen.push(v));
+        return document.visibilityState;
+      });
+      await panel.evaluate(() =>
+        window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })),
+      );
+      await sleep(800);
+      const seen = await panel.evaluate(() => window.__seen);
+      check("Esc esconde o painel", visible === "visible" && seen.join() === "false", seen.join());
+      await page.goto(page.url().replace(/#.*$/, "#/"));
+      await sleep(1500);
+      await panel.evaluate(() => window.wincare.panelOpenApp("/disco"));
+      await sleep(2000);
+      check("Abrir o app numa tela pelo painel", page.url().endsWith("#/disco"), page.url());
+    } else {
+      check("Mini painel abre", false, "a janela do painel não apareceu");
+    }
+
     // Exportar: CSV e Excel iguais aos do Electron.
     const today = new Date().toISOString().slice(0, 10);
     const outs = {};
@@ -345,49 +389,6 @@ function T($f) { try { @(Get-WinEvent -FilterHashtable $f -ErrorAction Stop | % 
       for (const [k, v] of Object.entries(JSON.parse(text))) window.localStorage.setItem(k, v);
     }, saved);
     check("Limpar histórico local", cleared.ok && left === null);
-
-    // Mini painel da bandeja (aberto pelo WINCARE_TEST_OPEN_PANEL).
-    const context = browser.contexts()[0];
-    let panel = context.pages().find((p) => p.url().includes("#/painel"));
-    for (let i = 0; i < 20 && !panel; i++) {
-      await sleep(500);
-      panel = context.pages().find((p) => p.url().includes("#/painel"));
-    }
-    if (panel) {
-      await panel.waitForFunction(() => document.body.innerText.length > 50, null, {
-        timeout: 20_000,
-      });
-      await sleep(3000);
-      const text = await panel.evaluate(() => document.body.innerText);
-      const width = await panel.evaluate(() => window.outerWidth);
-      await panel.evaluate(() => window.wincare.panelExpand(true));
-      await sleep(600);
-      const wide = await panel.evaluate(() => window.outerWidth);
-      await panel.evaluate(() => window.wincare.panelExpand(false));
-      check(
-        "Mini painel abre",
-        width === 392 && wide === 392 * 2 + 14 && !/Ainda não disponível/.test(text),
-        `${width}px; aberto o detalhe, ${wide}px`,
-      );
-      const visible = await panel.evaluate(() => {
-        window.__seen = [];
-        window.wincare.onPanelVisibility((v) => window.__seen.push(v));
-        return document.visibilityState;
-      });
-      await panel.evaluate(() =>
-        window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })),
-      );
-      await sleep(800);
-      const seen = await panel.evaluate(() => window.__seen);
-      check("Esc esconde o painel", visible === "visible" && seen.join() === "false", seen.join());
-      await page.goto(page.url().replace(/#.*$/, "#/"));
-      await sleep(1500);
-      await panel.evaluate(() => window.wincare.panelOpenApp("/disco"));
-      await sleep(2000);
-      check("Abrir o app numa tela pelo painel", page.url().endsWith("#/disco"), page.url());
-    } else {
-      check("Mini painel abre", false, "a janela do painel não apareceu");
-    }
   } finally {
     if (browser) await browser.close().catch(() => {});
     killAll();

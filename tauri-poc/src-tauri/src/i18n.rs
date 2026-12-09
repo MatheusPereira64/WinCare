@@ -7,7 +7,7 @@
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, OnceLock};
+use std::sync::Mutex;
 
 const EN: &str = include_str!("../../../electron/locales/en.json");
 const ES: &str = include_str!("../../../electron/locales/es.json");
@@ -46,7 +46,23 @@ struct State {
     file: Option<PathBuf>,
 }
 
+// Nos testes, cada thread (cada teste) tem o seu idioma: o teste de idioma
+// troca para inglês sem mudar o texto que os outros testes, em paralelo, conferem.
+#[cfg(test)]
 fn state() -> &'static Mutex<State> {
+    thread_local! {
+        static STATE: &'static Mutex<State> = Box::leak(Box::new(Mutex::new(State {
+            locale: Locale::Pt,
+            catalog: None,
+            file: None,
+        })));
+    }
+    STATE.with(|s| *s)
+}
+
+#[cfg(not(test))]
+fn state() -> &'static Mutex<State> {
+    use std::sync::OnceLock;
     static STATE: OnceLock<Mutex<State>> = OnceLock::new();
     STATE.get_or_init(|| {
         Mutex::new(State {

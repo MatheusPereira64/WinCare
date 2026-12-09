@@ -482,7 +482,10 @@ pub fn restart_as_admin(quit: impl FnOnce() + Send + 'static) -> Value {
             "ok": false,
             "reason": t("Permissão de administrador negada ou cancelada."),
         }),
-        RunResult::Failed(e) => json!({ "ok": false, "reason": e }),
+        RunResult::Failed(e) => {
+            crate::log::error("admin", format!("Falha ao elevar: {e}"));
+            json!({ "ok": false, "reason": e })
+        }
         RunResult::Exited(_) | RunResult::TimedOut => {
             std::thread::spawn(move || {
                 std::thread::sleep(Duration::from_millis(300));

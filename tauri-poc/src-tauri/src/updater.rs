@@ -132,6 +132,7 @@ fn release_to_info(release: &Value, current: &str) -> Value {
 }
 
 fn unavailable(current: &str, reason: &str, message: String) -> Value {
+    crate::log::warn("updater", format!("Verificação: {reason} {message}"));
     json!({
         "ok": false,
         "currentVersion": current,
@@ -638,6 +639,7 @@ fn wide(s: &str) -> Vec<u16> {
 
 /** "A atualização voltou" (o Electron mostra a mesma mensagem). Não bloqueia. */
 pub fn show_rolled_back(failed_version: String) {
+    crate::log::warn("updater", format!("Atualização desfeita: {failed_version}"));
     std::thread::spawn(move || {
         let title = t("Atualização desfeita");
         let text = format!(

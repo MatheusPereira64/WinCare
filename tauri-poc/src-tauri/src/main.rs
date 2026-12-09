@@ -22,6 +22,7 @@ mod forgotten;
 mod gpu;
 mod history;
 mod i18n;
+mod log;
 mod network;
 mod panel;
 mod processes;
@@ -29,6 +30,7 @@ mod programs;
 mod repair;
 mod scheduler;
 mod shortcuts;
+mod single;
 mod slow;
 mod snapshots;
 mod startup;
@@ -492,6 +494,7 @@ async fn apply_update(app: AppHandle) -> serde_json::Value {
                 }
             }
         }
+        log_failure("updater", &result);
         result
     })
     .await
@@ -517,9 +520,17 @@ where
 {
     tauri::async_runtime::spawn_blocking(work)
         .await
-        .unwrap_or_else(
-            |e| serde_json::json!({ "ok": false, "reason": e.to_string(), "items": [] }),
-        )
+        .unwrap_or_else(|e| {
+            log::error("comando", e.to_string());
+            serde_json::json!({ "ok": false, "reason": e.to_string(), "items": [] })
+        })
+}
+
+/** Falha de verdade (não "cancelado" nem "nada a fazer") vai para o log. */
+fn log_failure(scope: &str, result: &serde_json::Value) {
+    if result["ok"] == serde_json::json!(false) && result["reason"] == "failed" {
+        log::error(scope, result["message"].as_str().unwrap_or("falhou"));
+    }
 }
 
 // Etapa 4: Inicialização, Programas e limpeza de navegadores/apps.
@@ -618,6 +629,12 @@ async fn create_restore_point(description: String) -> serde_json::Value {
 #[tauri::command]
 async fn restart_as_admin(app: AppHandle) -> serde_json::Value {
     blocking(move || tools::restart_as_admin(move || app.exit(0))).await
+}
+
+/** Erros e avisos da interface, como o console-message do Electron. */
+#[tauri::command]
+fn log_renderer(level: String, message: String) {
+    log::renderer(&level, &message);
 }
 
 #[tauri::command]
@@ -1056,6 +1073,7 @@ fn main() {
             background::take_tray_command,
             background::set_locale,
             check_for_update,
+            log_renderer,
             apply_update,
             open_release_page,
             list_startup,
@@ -1129,6 +1147,24 @@ fn main() {
             set_zoom,
         ])
         .setup(move |app| {
+            let dir = data_dir(app.handle());
+            log::init(&dir);
+            // Uma cópia só: abrir de novo mostra a janela da que já está aberta.
+            let handle = app.handle().clone();
+            let first = single::claim(&dir, move || {
+                let inner = handle.clone();
+                let _ = handle.run_on_main_thread(move || {
+                    panel::hide(&inner);
+                    show_main(&inner);
+                });
+            });
+            if !first {
+                std::process::exit(0);
+            }
+            log::info(
+                "app",
+                format!("WinCare {} aberto", app.package_info().version),
+            );
             shortcuts::set_process_app_id();
             panel::start_release(app.handle());
             // WINCARE_TEST_OPEN_PANEL: só para o teste automático (vem do ambiente
@@ -1141,7 +1177,6 @@ fn main() {
                     let _ = handle.run_on_main_thread(move || panel::toggle(&inner, None));
                 });
             }
-            let dir = data_dir(app.handle());
             i18n::init(&dir);
             // Histórico: a tela atualiza sozinha quando algo é registrado.
             let handle = app.handle().clone();

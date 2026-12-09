@@ -847,6 +847,49 @@ em `alerts.rs` e o módulo de testes no meio de `winshell.rs` (foi para o fim).
 Conferido aqui com os mesmos comandos: formatação ok, clippy sem avisos, 82
 testes passando, exe gerado e pacote ok. No GitHub ele só roda depois do push.
 
+## Cópia única e arquivo de log
+
+As duas coisas que o processo principal do Electron fazia sozinho e faltavam:
+
+- **Cópia única** (`src/single.rs`): abrir o WinCare de novo (atalho, exe)
+  mostra a janela da cópia que já está aberta, como o
+  `requestSingleInstanceLock` do Electron. Antes, cada abertura criava outro
+  ícone na bandeja e outro monitor (alertas em dobro). Usa uma trava e um aviso
+  do Windows com nome, por pasta de dados (a trava do Electron também é por
+  pasta). As rotinas do Agendador, o atualizador e as ferramentas de
+  administrador não passam por ela, como no Electron.
+- **Log** (`src/log.rs`): `<dados>\logs\wincare.log`, no formato do Electron
+  (`[data] [NÍVEL] [parte] mensagem`). Registra a abertura, falhas do
+  atualizador (verificação, download, atualização desfeita), ao salvar as
+  preferências, ao exportar, ao pedir administrador, pânicos do Rust e os
+  erros e avisos da interface (`console.error`/`console.warn`, erros e
+  promessas rejeitadas). Diferente do Electron, o arquivo não cresce sem fim
+  (passando de 1 MB vira `wincare.old.log`) e a interface manda no máximo 30
+  linhas por minuto, de até 500 letras.
+
+**Achado:** o teste de idioma do Rust troca o idioma do app para inglês, e os
+outros testes rodam em paralelo: às vezes o "PC lento" lia o texto em inglês e
+falhava (1 em cada 6 rodadas). Nos testes, agora cada teste tem o seu idioma;
+12 rodadas seguidas sem falha.
+
+**Teste** (`test-instancia.cjs`):
+
+```powershell
+node tauri-poc/test-instancia.cjs --exe tauri-poc/src-tauri/target/release/wincare-tauri-poc.exe
+```
+
+| Cenário                         | O que confere                                         | Resultado |
+| ------------------------------- | ----------------------------------------------------- | --------- |
+| Abre só na bandeja (`--hidden`) | 1 processo, sem janela                                | passou    |
+| Abrir de novo                   | continua 1 processo (o mesmo) e a janela dele aparece | passou    |
+| Outra pasta de dados            | abre outra cópia                                      | passou    |
+| Log da abertura                 | "[…] [INFO] [app] WinCare 1.3.0 aberto"               | passou    |
+| Erros da interface              | erro e aviso no log, em uma linha cada                | passou    |
+| Limite                          | 43 mensagens em seguida, 30 no log                    | passou    |
+
+Testes do Rust: 85 (mais 3: linha do log, nomes da trava, segunda cópia avisa
+a primeira).
+
 ## O que ficou de fora
 
 Instalador (o exe roda sem instalar; atalhos só pelas Configurações).

@@ -685,7 +685,10 @@ pub async fn export_table(app: &AppHandle, payload: Value, owner: Option<isize>)
     };
     match written {
         Ok(()) => json!({ "ok": true, "path": target, "rows": table.cells.len() }),
-        Err(_) => json!({ "ok": false, "reason": t("Falha ao salvar arquivo.") }),
+        Err(e) => {
+            crate::log::error("export", format!("{format}: {e}"));
+            json!({ "ok": false, "reason": t("Falha ao salvar arquivo.") })
+        }
     }
 }
 
@@ -728,7 +731,10 @@ pub fn save_text_file(
     };
     match std::fs::write(&path, content) {
         Ok(()) => json!({ "ok": true, "path": path }),
-        Err(_) => json!({ "ok": false, "reason": t("Falha ao salvar arquivo.") }),
+        Err(e) => {
+            crate::log::error("export", format!("texto: {e}"));
+            json!({ "ok": false, "reason": t("Falha ao salvar arquivo.") })
+        }
     }
 }
 

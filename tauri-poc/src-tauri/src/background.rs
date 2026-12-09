@@ -664,7 +664,9 @@ impl Background {
         };
         let tmp = file.with_extension("json.tmp");
         if std::fs::write(&tmp, &body).is_err() || std::fs::rename(&tmp, &file).is_err() {
-            let _ = std::fs::write(&file, &body);
+            if let Err(e) = std::fs::write(&file, &body) {
+                crate::log::warn("background", format!("Falha ao salvar: {e}"));
+            }
         }
     }
 
