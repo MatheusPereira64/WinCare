@@ -26,6 +26,7 @@ mod startup;
 mod storage;
 mod tools;
 mod updater;
+mod winget;
 mod winshell;
 mod wmi_info;
 
@@ -774,6 +775,42 @@ async fn clear_disk_folder(id: String) -> serde_json::Value {
     .await
 }
 
+// Etapa 9: atualizar programas pelo winget (src/winget.rs).
+#[tauri::command]
+async fn program_updates() -> serde_json::Value {
+    blocking(winget::list).await
+}
+
+#[tauri::command]
+async fn program_update_enqueue(ids: Vec<String>) -> serde_json::Value {
+    blocking(move || winget::enqueue(&ids)).await
+}
+
+#[tauri::command]
+fn program_update_cancel() -> serde_json::Value {
+    winget::cancel()
+}
+
+#[tauri::command]
+fn program_update_state() -> serde_json::Value {
+    winget::queue_state()
+}
+
+#[tauri::command]
+fn program_update_dismiss() -> serde_json::Value {
+    winget::dismiss()
+}
+
+#[tauri::command]
+fn program_update_ignore(id: String, mode: String) -> serde_json::Value {
+    winget::ignore(&id, &mode)
+}
+
+#[tauri::command]
+fn program_update_restore(id: String) -> serde_json::Value {
+    winget::restore(&id)
+}
+
 // Etapa 8: Histórico e Agendamento (src/history.rs, src/scheduler.rs).
 #[tauri::command]
 async fn maintenance_history() -> serde_json::Value {
@@ -900,6 +937,13 @@ fn main() {
             set_schedule,
             remove_schedule,
             run_schedule_now,
+            program_updates,
+            program_update_enqueue,
+            program_update_cancel,
+            program_update_state,
+            program_update_dismiss,
+            program_update_ignore,
+            program_update_restore,
         ])
         .setup(move |app| {
             let dir = data_dir(app.handle());
@@ -933,6 +977,54 @@ fn main() {
                     }
                 })
                 .build(app)?;
+            // Atualizações de programas: a fila continua ao trocar de tela.
+            let (h1, h3) = (app.handle().clone(), app.handle().clone());
+            winget::init(
+                &dir,
+                winget::Hooks {
+                    on_change: Box::new(move |state| {
+                        background::emit(&h1, "programUpdateQueue", state)
+                    }),
+                    on_item_done: Box::new(|out| {
+                        if let Some(event) = winget::history_event(out) {
+                            history::record(event);
+                        }
+                    }),
+                    on_finished: Box::new(move |state| {
+                        let Some(summary) = state.get("summary").filter(|s| s.is_object()) else {
+                            return;
+                        };
+                        let Some(bg) = h3.try_state::<Arc<Background>>() else {
+                            return;
+                        };
+                        let failures: Vec<String> = summary["failures"]
+                            .as_array()
+                            .into_iter()
+                            .flatten()
+                            .map(|f| {
+                                format!(
+                                    "{}: {}",
+                                    f["name"].as_str().unwrap_or(""),
+                                    f["message"].as_str().unwrap_or("")
+                                )
+                            })
+                            .collect();
+                        let body = if failures.is_empty() {
+                            i18n::t("Clique para ver os detalhes.")
+                        } else {
+                            failures.join("\n")
+                        };
+                        bg.notify_if_unseen(
+                            &i18n::tf(
+                                "Atualizações de programas: {title}",
+                                &[("title", summary["title"].as_str().unwrap_or("").to_string())],
+                            ),
+                            &body,
+                            "/programas",
+                        );
+                    }),
+                },
+            );
             let bg = Background::start(app.handle().clone(), dir, hidden, wmi.clone());
             app.manage(bg.clone());
             bg.refresh_tray();

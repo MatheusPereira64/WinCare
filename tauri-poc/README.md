@@ -544,6 +544,59 @@ Não testado de verdade: agendar a verificação completa (pede administrador),
 resumo semanal (só na segunda de manhã). Exportar o histórico (CSV/JSON) fica
 para a etapa 12.
 
+## Etapa 9 da migração: atualizar programas (winget)
+
+A lista de atualizações e a fila da tela Programas rodam em Rust
+(`src/winget.rs`):
+
+| Parte             | Electron                                         | Tauri                                                |
+| ----------------- | ------------------------------------------------ | ---------------------------------------------------- |
+| Listar            | `winget upgrade` por `execFile`, sem shell       | O mesmo comando, sem shell e sem janela              |
+| Ler a tabela      | Colunas pela posição, com a largura na tela      | Igual (chinês e emojis ocupam 2 colunas, acentos 0)  |
+| Fila              | No processo principal, um programa por vez       | Numa thread, um por vez; continua ao trocar de tela  |
+| Ignorados         | `program-updates-ignored.json`                   | O mesmo arquivo e formato (só esta versão, ou todas) |
+| Mensagens de erro | Tabela de códigos do winget (programa aberto…)   | A mesma tabela e os mesmos textos                    |
+| Fim do lote       | Resumo na tela ou notificação, se fora da frente | Igual, e cada programa entra no Histórico            |
+
+- **Só ids da última lista:** a tela manda só o id. Um id que não veio do
+  winget (ou que parece argumento, como `--force`) volta em `rejected`. Os
+  argumentos do `winget upgrade --id <id> --exact --silent …` são fixos.
+- Com a fila rodando, "Procurar" devolve a última lista em vez de rodar outro
+  winget ao mesmo tempo.
+- Cancelar tira os que ainda esperam; o instalador em andamento sempre termina
+  (parar no meio pode deixar o programa quebrado).
+- Só para teste: `WINCARE_TEST_WINGET` troca o winget por outro programa. Quem
+  define é quem abre o exe; a tela não tem como mudar.
+- Exe de 12,8 MB (12.838.400 bytes, era 12.756.480).
+
+**Teste de ponta a ponta** (`test-etapa9.cjs`). Não atualiza nenhum programa de
+verdade: o winget real só lista; a fila usa um winget falso (um `.cmd` que sai
+com os códigos de "atualizado", "programa aberto" e "reinicie o PC"). Usa uma
+pasta de dados própria e apaga só o que ele mesmo cria.
+
+```powershell
+node tauri-poc/test-etapa9.cjs --exe tauri-poc/src-tauri/target/release/wincare-tauri-poc.exe
+```
+
+| Cenário                 | O que confere                                                          | Resultado |
+| ----------------------- | ---------------------------------------------------------------------- | --------- |
+| Lista do winget real    | 42 programas com versão nova, ids válidos, em 2,5 s                    | passou    |
+| Ignorar e voltar        | some da lista, vai para o arquivo; volta ao restaurar                  | passou    |
+| Tela Programas          | mostra as atualizações, sem "não disponível"                           | passou    |
+| Ids fora da lista       | `--force`, `x & calc` e um id inventado recusados; ignorar também      | passou    |
+| Fila com winget falso   | um por vez, sem repetir; avisos `programUpdateQueue` para a tela       | passou    |
+| Resultado de cada um    | atualizado; "O programa está aberto…"; atualizado pedindo reiniciar    | passou    |
+| Resumo e Histórico      | "2 atualizados, 1 falhou"; 3 eventos no Histórico                      | passou    |
+| Atualizado sai da lista | pedir de novo o mesmo programa é recusado                              | passou    |
+| Fila andando            | a lista não roda outro winget; cancelar não para o que está instalando | passou    |
+
+Os testes do Rust (63) também cobrem: leitura da tabela (spinner, chinês,
+acento combinado, id cortado com "…", rodapé), ids, códigos do winget, resumo
+do lote e o evento do Histórico. O teste da etapa 7 passou de novo (11/11).
+
+Não testado de verdade: atualizar um programa com o winget real (instalaria de
+verdade) e a notificação do fim do lote com a janela fora da frente.
+
 ## O que ficou de fora
 
 Instalador, encerrar processos, exportar tabela (e o histórico em CSV/JSON),

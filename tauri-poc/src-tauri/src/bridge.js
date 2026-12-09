@@ -111,6 +111,20 @@
         stop();
       }
     },
+    // Etapa 9: atualizar programas pelo winget (src/winget.rs). Só ids.
+    programUpdates: () => invoke("program_updates"),
+    programUpdateEnqueue: (ids) =>
+      invoke("program_update_enqueue", { ids: (Array.isArray(ids) ? ids : []).map(String) }),
+    programUpdateCancel: () => invoke("program_update_cancel"),
+    programUpdateState: () => invoke("program_update_state"),
+    programUpdateDismiss: () => invoke("program_update_dismiss"),
+    programUpdateIgnore: (id, mode) =>
+      invoke("program_update_ignore", {
+        id: String(id || ""),
+        mode: mode === "all" ? "all" : "version",
+      }),
+    programUpdateRestore: (id) => invoke("program_update_restore", { id: String(id || "") }),
+    onProgramUpdateQueue: on("programUpdateQueue"),
     // Etapa 8: Histórico e Agendamento (src/history.rs, src/scheduler.rs).
     maintenanceHistory: () => invoke("maintenance_history"),
     clearMaintenanceHistory: () => invoke("clear_maintenance_history"),

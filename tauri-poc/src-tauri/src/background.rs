@@ -848,6 +848,13 @@ impl Background {
 
     /* ------------------------------ Notificações ------------------------------ */
 
+    /** Notificação só se a janela não estiver na frente (senão a tela mostra). */
+    pub fn notify_if_unseen(&self, title: &str, body: &str, route: &'static str) {
+        if !self.window_in_focus() {
+            self.show_notification(title, body, Some(route));
+        }
+    }
+
     fn icon_file(&self) -> PathBuf {
         notification_icon(&self.data_dir)
     }
