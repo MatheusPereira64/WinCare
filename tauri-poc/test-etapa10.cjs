@@ -4,7 +4,7 @@
  * Winsock/TCP-IP e não agenda desligamento. Usa uma pasta de dados própria
  * (WINCARE_DATA_DIR) e apaga só o que ele mesmo cria:
  *
- *   node tauri-poc/test-etapa10.cjs --exe <wincare-tauri-poc.exe>
+ *   node tauri-poc/test-etapa10.cjs --exe <wincare.exe>
  *
  * O teste de velocidade baixa 25 MB e envia 8 MB para a Cloudflare (o mesmo
  * que o botão da tela faz); nada é gravado em disco.
@@ -14,19 +14,19 @@ const { execFileSync, spawn } = require("child_process");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
+const { killExe } = require("./kill-exe.cjs");
 
 const PORT = 9223;
-const EXE_NAME = "wincare-tauri-poc.exe";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const exeArg = process.argv.indexOf("--exe");
-if (exeArg < 0) throw new Error("Use --exe <wincare-tauri-poc.exe>");
+if (exeArg < 0) throw new Error("Use --exe <wincare.exe>");
 const EXE = path.resolve(process.argv[exeArg + 1]);
 const DATA = fs.mkdtempSync(path.join(os.tmpdir(), "wincare-etapa10-"));
 
 function killAll() {
   try {
-    execFileSync("taskkill", ["/IM", EXE_NAME, "/T", "/F"], { stdio: "ignore" });
+    killExe(EXE);
   } catch {
     /* nada rodando */
   }

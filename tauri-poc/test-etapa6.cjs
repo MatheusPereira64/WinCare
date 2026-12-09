@@ -1,7 +1,7 @@
 /**
  * Teste da etapa 6 no app Tauri (tela Disco). Só apaga o que ele mesmo cria:
  *
- *   node tauri-poc/test-etapa6.cjs --exe <wincare-tauri-poc.exe>
+ *   node tauri-poc/test-etapa6.cjs --exe <wincare.exe>
  *
  * 1. Analisar pasta: uma pasta de teste em Downloads (WINCARE_TEST_PICK_FOLDER
  *    no lugar da janela "Selecionar pasta") com cópias idênticas e fotos
@@ -18,18 +18,18 @@ const crypto = require("crypto");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
+const { killExe } = require("./kill-exe.cjs");
 
 const PORT = 9223;
-const EXE_NAME = "wincare-tauri-poc.exe";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const exeArg = process.argv.indexOf("--exe");
-if (exeArg < 0) throw new Error("Use --exe <wincare-tauri-poc.exe>");
+if (exeArg < 0) throw new Error("Use --exe <wincare.exe>");
 const EXE = path.resolve(process.argv[exeArg + 1]);
 
 function killAll() {
   try {
-    execFileSync("taskkill", ["/IM", EXE_NAME, "/T", "/F"], { stdio: "ignore" });
+    killExe(EXE);
   } catch {
     /* nada rodando */
   }

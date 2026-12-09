@@ -5,6 +5,8 @@ const path = require("path");
 
 const {
   ASSET_NAME,
+  ZIP_NAME,
+  EXE_NAME,
   readCargoVersion,
   versionProblems,
 } = require("../../scripts/package-tauri.cjs");
@@ -52,4 +54,10 @@ test("o nome do arquivo é o que o atualizador do Tauri procura no release", () 
     "utf8",
   );
   assert.ok(updater.includes(`pub const ASSET_NAME: &str = "${ASSET_NAME}";`));
+});
+
+test("o ZIP é o que o atualizador do Electron baixa, com o WinCare.exe dentro", () => {
+  const electronUpdater = fs.readFileSync(path.join(root, "electron", "updater.cjs"), "utf8");
+  assert.ok(electronUpdater.includes(`const ASSET_NAME = "${ZIP_NAME}";`));
+  assert.ok(electronUpdater.includes(`path.join(sourceDir, "${EXE_NAME}")`));
 });

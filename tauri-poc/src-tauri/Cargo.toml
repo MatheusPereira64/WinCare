@@ -1,7 +1,7 @@
 [package]
-name = "wincare-tauri-poc"
+name = "wincare"
 version = "1.3.0"
-description = "Prova de conceito: WinCare com Tauri (Rust + WebView2)"
+description = "WinCare: manutenção do Windows (Tauri + Rust + WebView2)"
 edition = "2021"
 publish = false
 

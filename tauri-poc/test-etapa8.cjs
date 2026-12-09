@@ -2,13 +2,13 @@
  * Teste da etapa 8 no app Tauri (Histórico e Agendamento). Usa uma pasta de
  * dados própria (WINCARE_DATA_DIR) e apaga só o que ele mesmo cria:
  *
- *   node tauri-poc/test-etapa8.cjs --exe <wincare-tauri-poc.exe>
+ *   node tauri-poc/test-etapa8.cjs --exe <wincare.exe>
  *
  * 1. Histórico: rotinas antigas (schedule-history.json) entram na primeira
  *    leitura; a tela mostra os eventos; a saúde do dia é gravada.
  * 2. Uma ação registra o resultado real (CHKDSK sem administrador: falha) e a
  *    tela recebe o aviso "historyChanged". Apagar o histórico.
- * 3. Agendamento: agenda a limpeza ("WinCare-Tauri-Limpeza", sem
+ * 3. Agendamento: agenda a limpeza ("WinCare-Dev-Limpeza", sem
  *    administrador), confere dia e hora no Agendador e remove. A verificação
  *    completa não é agendada (pede administrador).
  * 4. Rotina sem janela em modo de teste (WINCARE_JOB_DRY_RUN=1: não apaga nem
@@ -19,19 +19,19 @@ const { execFileSync, spawn, spawnSync } = require("child_process");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
+const { killExe } = require("./kill-exe.cjs");
 
 const PORT = 9223;
-const EXE_NAME = "wincare-tauri-poc.exe";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const exeArg = process.argv.indexOf("--exe");
-if (exeArg < 0) throw new Error("Use --exe <wincare-tauri-poc.exe>");
+if (exeArg < 0) throw new Error("Use --exe <wincare.exe>");
 const EXE = path.resolve(process.argv[exeArg + 1]);
 const DATA = fs.mkdtempSync(path.join(os.tmpdir(), "wincare-etapa8-"));
 
 function killAll() {
   try {
-    execFileSync("taskkill", ["/IM", EXE_NAME, "/T", "/F"], { stdio: "ignore" });
+    killExe(EXE);
   } catch {
     /* nada rodando */
   }
@@ -261,7 +261,7 @@ const check = (name, ok, detail) => {
     if (browser) await browser.close().catch(() => {});
     killAll();
     if (scheduled) {
-      spawnSync("schtasks", ["/Delete", "/TN", "WinCare-Tauri-Limpeza", "/F"], {
+      spawnSync("schtasks", ["/Delete", "/TN", "WinCare-Dev-Limpeza", "/F"], {
         windowsHide: true,
       });
     }

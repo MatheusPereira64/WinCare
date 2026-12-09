@@ -6,27 +6,27 @@
  * - Outra pasta de dados é outro app (a trava é por pasta, como no Electron).
  * - logs\wincare.log recebe a abertura e os erros da interface.
  *
- *   node tauri-poc/test-instancia.cjs --exe <wincare-tauri-poc.exe>
+ *   node tauri-poc/test-instancia.cjs --exe <wincare.exe>
  */
 const { chromium } = require("@playwright/test");
 const { execFileSync, spawn } = require("child_process");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
+const { exePids, killExe } = require("./kill-exe.cjs");
 
 const PORT = 9223;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const exeArg = process.argv.indexOf("--exe");
-if (exeArg < 0) throw new Error("Use --exe <wincare-tauri-poc.exe>");
+if (exeArg < 0) throw new Error("Use --exe <wincare.exe>");
 const EXE = path.resolve(process.argv[exeArg + 1]);
-const NAME = path.basename(EXE);
 const DATA = fs.mkdtempSync(path.join(os.tmpdir(), "wincare-instancia-"));
 const OTHER = fs.mkdtempSync(path.join(os.tmpdir(), "wincare-instancia-"));
 const LOG = path.join(DATA, "logs", "wincare.log");
 
 function killAll() {
   try {
-    execFileSync("taskkill", ["/IM", NAME, "/T", "/F"], { stdio: "ignore" });
+    killExe(EXE);
   } catch {
     /* nada rodando */
   }
@@ -34,13 +34,7 @@ function killAll() {
 
 /** PIDs do exe (só o processo do app; o WebView2 é outro exe). */
 function pids() {
-  const out = execFileSync("tasklist", ["/FI", `IMAGENAME eq ${NAME}`, "/FO", "CSV", "/NH"], {
-    encoding: "utf8",
-  });
-  return out
-    .split(/\r?\n/)
-    .filter((l) => l.includes(NAME))
-    .map((l) => Number(l.split('","')[1]));
+  return exePids(EXE);
 }
 
 function launch(dir, args = [], port = PORT) {

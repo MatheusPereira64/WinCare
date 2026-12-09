@@ -38,6 +38,8 @@ const INSTALLER_MIN_DAYS: u64 = 30;
 pub struct Job {
     pub id: &'static str,
     task_name: &'static str,
+    /** Nome da tarefa do exe de teste (identity::is_dev_build). */
+    dev_task_name: &'static str,
     /** Verificação completa: privilégio máximo (o registro pede administrador). */
     admin: bool,
 }
@@ -45,12 +47,14 @@ pub struct Job {
 pub const JOBS: [Job; 2] = [
     Job {
         id: "cleanup",
-        task_name: "WinCare-Tauri-Limpeza",
+        task_name: "WinCare-Limpeza",
+        dev_task_name: "WinCare-Dev-Limpeza",
         admin: false,
     },
     Job {
         id: "full-check",
-        task_name: "WinCare-Tauri-Verificacao",
+        task_name: "WinCare-Verificacao",
+        dev_task_name: "WinCare-Dev-Verificacao",
         admin: true,
     },
 ];
@@ -60,6 +64,11 @@ fn job(id: &str) -> Option<&'static Job> {
 }
 
 impl Job {
+    /** Nome da tarefa no Agendador (o mesmo do Electron; "-Dev" no exe de teste). */
+    pub fn name(&self) -> &'static str {
+        crate::identity::task_name(self.task_name, self.dev_task_name)
+    }
+
     fn label(&self) -> String {
         if self.id == "cleanup" {
             t("Limpeza agendada")
@@ -376,7 +385,7 @@ fn register(job: &Job, config: &Config) -> Result<(), String> {
     // SAFETY: BSTRs locais; VARIANT vazio = usuário atual, sem senha.
     unsafe {
         folder.RegisterTask(
-            &BSTR::from(job.task_name),
+            &BSTR::from(job.name()),
             &BSTR::from(xml),
             TASK_CREATE_OR_UPDATE.0,
             &empty,
@@ -392,9 +401,71 @@ fn register(job: &Job, config: &Config) -> Result<(), String> {
 fn delete(job: &Job) -> windows::core::Result<()> {
     let folder = root_folder()?;
     // SAFETY: BSTR local.
-    match unsafe { folder.DeleteTask(&BSTR::from(job.task_name), 0) } {
+    match unsafe { folder.DeleteTask(&BSTR::from(job.name()), 0) } {
         Err(e) if e.code().0 == NOT_FOUND => Ok(()),
         other => other,
+    }
+}
+
+/** Nomes da versão de teste do Tauri (antes da troca), para migrar. */
+const LEGACY_TASKS: [(&str, &str); 2] = [
+    ("cleanup", "WinCare-Tauri-Limpeza"),
+    ("full-check", "WinCare-Tauri-Verificacao"),
+];
+
+/** A tarefa precisa ser registrada de novo para abrir este exe? */
+fn needs_repoint(command: &str, exe: &Path) -> bool {
+    let command = command.trim().trim_matches('"');
+    !command.is_empty() && !command.eq_ignore_ascii_case(&exe.to_string_lossy())
+}
+
+/**
+ * Na abertura (exe instalado): as rotinas que já existem passam a abrir este
+ * exe. Cobre o WinCare em Electron em outra pasta e as tarefas da versão de
+ * teste do Tauri. Mantém a configuração (schedules.json) e não cria rotina
+ * nova. A verificação completa (privilégio máximo) só muda como administrador.
+ */
+pub fn repair_tasks(dir: &Path) {
+    let Ok(exe) = std::env::current_exe() else {
+        return;
+    };
+    let admin = winshell::is_admin();
+    for job in JOBS.iter() {
+        let legacy = LEGACY_TASKS
+            .iter()
+            .find(|(id, _)| *id == job.id)
+            .map(|(_, name)| *name)
+            .filter(|name| crate::identity::migrates_legacy() && get_task(name).is_some());
+        let current = task_info(job.name());
+        let repoint = legacy.is_some()
+            || current
+                .as_ref()
+                .is_some_and(|info| needs_repoint(&info.command, &exe));
+        if !repoint {
+            continue;
+        }
+        if job.admin && !admin {
+            crate::log::warn(
+                "scheduler",
+                format!(
+                    "{}: precisa de administrador para apontar para este exe",
+                    job.name()
+                ),
+            );
+            continue;
+        }
+        match register(job, &stored_config(dir, job.id)) {
+            Ok(()) => {
+                crate::log::info("scheduler", format!("{} aponta para este exe", job.name()));
+                if let Some(name) = legacy {
+                    if let Ok(folder) = root_folder() {
+                        // SAFETY: BSTR local.
+                        let _ = unsafe { folder.DeleteTask(&BSTR::from(name), 0) };
+                    }
+                }
+            }
+            Err(e) => crate::log::warn("scheduler", format!("{}: {e}", job.name())),
+        }
     }
 }
 
@@ -434,7 +505,7 @@ pub fn list(dir: &Path) -> Value {
     let items: Vec<Value> = JOBS
         .iter()
         .map(|j| {
-            let info = task_info(j.task_name);
+            let info = task_info(j.name());
             json!({
                 "job": j.id,
                 "enabled": info.is_some(),
@@ -517,7 +588,7 @@ pub fn run_now(job_id: &str) -> Value {
     let Some(job) = job(job_id) else {
         return fail(t("Rotina desconhecida."));
     };
-    let Some(task) = get_task(job.task_name) else {
+    let Some(task) = get_task(job.name()) else {
         return fail(t("Rotina não agendada."));
     };
     // SAFETY: tarefa COM válida; sem parâmetros.
@@ -552,14 +623,9 @@ pub fn run_elevated(id: &str, args: &[String]) -> Option<Value> {
 
 /* ------------------------------ Rotina sem janela ------------------------------ */
 
-/** Pasta de dados sem o Tauri aberto (a mesma do app: %APPDATA%\<identificador>). */
+/** Pasta de dados sem o Tauri aberto (a mesma do app e do Electron). */
 pub fn default_data_dir() -> PathBuf {
-    if let Some(dir) = std::env::var_os("WINCARE_DATA_DIR").filter(|v| !v.is_empty()) {
-        return dir.into();
-    }
-    std::env::var_os("APPDATA")
-        .map(|a| PathBuf::from(a).join(crate::background::APP_ID))
-        .unwrap_or_else(std::env::temp_dir)
+    crate::identity::data_dir()
 }
 
 fn known_folder(id: &windows::core::GUID) -> Option<PathBuf> {
@@ -785,6 +851,15 @@ pub fn run_job(args: &[String]) -> Option<i32> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rotina_de_outro_exe_e_reapontada() {
+        let exe = Path::new(r"C:\Apps\WinCare\WinCare.exe");
+        assert!(!needs_repoint(r"C:\apps\wincare\WINCARE.exe", exe));
+        assert!(!needs_repoint(r#""C:\Apps\WinCare\WinCare.exe""#, exe));
+        assert!(needs_repoint(r"C:\Old\WinCare.exe", exe));
+        assert!(!needs_repoint("", exe));
+    }
 
     #[test]
     fn configuracao_so_da_lista() {

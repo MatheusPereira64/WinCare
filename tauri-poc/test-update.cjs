@@ -21,9 +21,10 @@ const fs = require("fs");
 const http = require("http");
 const os = require("os");
 const path = require("path");
+const { killExe } = require("./kill-exe.cjs");
 
-const ASSET = "WinCare-Tauri-Windows-x64.exe";
-const EXE_NAME = "WinCare-Tauri.exe";
+const ASSET = "WinCare-Windows-x64.exe";
+const EXE_NAME = "WinCare.exe";
 const PORT = 9223;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const sha = (file) => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
@@ -40,7 +41,8 @@ function opts(argv) {
 
 function killAll() {
   try {
-    execFileSync("taskkill", ["/IM", EXE_NAME, "/T", "/F"], { stdio: "ignore" });
+    // O teste e o atualizador usam pastas temporárias "wincare-tauri-update-…".
+    killExe(path.join(os.tmpdir(), "wincare-tauri-update-"), { prefix: true });
   } catch {
     /* nada rodando */
   }

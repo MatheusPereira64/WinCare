@@ -1,7 +1,8 @@
-# Prova de conceito: WinCare em Tauri (Rust)
+# WinCare em Tauri (Rust)
 
-Pergunta: trocar o Electron pelo Tauri (Rust + WebView2 do Windows) vale a pena
-para o WinCare?
+Começou como prova de conceito (trocar o Electron pelo Tauri, Rust + WebView2
+do Windows, vale a pena?) e agora **substitui o WinCare em Electron**, com o
+mesmo nome: veja [O Tauri no lugar do Electron](#o-tauri-no-lugar-do-electron).
 
 Esta pasta tem um WinCare em Tauri que usa **a mesma interface React** (o build
 em `../dist`, de `vite.electron.config.ts`), sem mudar nada nela. O Rust injeta
@@ -36,14 +37,14 @@ vem no Windows 11.
 npm run wincare:build
 cd tauri-poc/src-tauri
 cargo build --release
-.\target\release\wincare-tauri-poc.exe
+.\target\release\wincare.exe
 ```
 
 Medição (cada app sozinho no perfil limpo, com "Manter na bandeja ao fechar"
 ligado; `WINCARE_DATA_DIR` troca a pasta de dados do Tauri):
 
 ```powershell
-node tauri-poc/measure-compare.cjs --exe tauri-poc/src-tauri/target/release/wincare-tauri-poc.exe --label tauri
+node tauri-poc/measure-compare.cjs --exe tauri-poc/src-tauri/target/release/wincare.exe --label tauri
 node tauri-poc/measure-compare.cjs --exe electron-release/WinCare-win32-x64/WinCare.exe --label electron --electron
 ```
 
@@ -171,8 +172,7 @@ textos) e `src/background.rs` faz o papel de `electron/background.cjs`:
   "Silenciar por 24 horas" e Sair; ponto âmbar no ícone quando há alerta.
 - **Configurações → Bandeja e alertas funciona:** liga/desliga cada alerta,
   "Verificar agora", "Testar notificação", "Silenciar", últimas leituras e
-  "Abrir com o Windows" (entrada `WinCare-Tauri` no registro, separada da do
-  Electron).
+  "Abrir com o Windows" (entrada `WinCare` no registro, a mesma do Electron).
 - **Fechar a janela:** sai do app, ou fica na bandeja com "Manter na bandeja ao
   fechar" ligado (ou quando abriu com o Windows), como no Electron. Na primeira
   vez avisa "O WinCare continua na bandeja".
@@ -199,7 +199,7 @@ com a mesma tela (Configurações → Atualizações e o aviso "Nova versão"):
 
 1. **Procura versão nova** nos releases do GitHub (o mais novo, estável antes de
    pré-lançamento), por HTTPS do próprio Windows (schannel), em ~0,8 s.
-2. **Baixa o exe** `WinCare-Tauri-Windows-x64.exe` do release, com o progresso
+2. **Baixa o exe** `WinCare-Windows-x64.exe` do release, com o progresso
    na tela, e **confere tamanho e SHA-256** com o que o GitHub publica para o
    arquivo (o Electron só confere o hash na atualização pequena). Arquivo que
    não confere é apagado e nada é trocado.
@@ -274,7 +274,7 @@ pelo teste e apagado no fim (um item de teste na inicialização, um programa
 falso com desinstalador `.cmd`, um perfil falso do Chrome).
 
 ```powershell
-node tauri-poc/test-etapa4.cjs --exe tauri-poc/src-tauri/target/release/wincare-tauri-poc.exe
+node tauri-poc/test-etapa4.cjs --exe tauri-poc/src-tauri/target/release/wincare.exe
 ```
 
 | Cenário                   | O que confere                                                                           | Resultado |
@@ -328,7 +328,7 @@ Com isso a tela Limpeza inteira roda em Rust, sem nenhum "não disponível":
 criado em Downloads e em pastas de teste):
 
 ```powershell
-node tauri-poc/test-etapa5.cjs --exe tauri-poc/src-tauri/target/release/wincare-tauri-poc.exe
+node tauri-poc/test-etapa5.cjs --exe tauri-poc/src-tauri/target/release/wincare.exe
 ```
 
 | Cenário                        | O que confere                                                                          | Resultado |
@@ -391,7 +391,7 @@ entrega no lugar da janela "Selecionar pasta". Essa variável só vale para quem
 abre o exe; a tela não tem como usá-la.
 
 ```powershell
-node tauri-poc/test-etapa6.cjs --exe tauri-poc/src-tauri/target/release/wincare-tauri-poc.exe
+node tauri-poc/test-etapa6.cjs --exe tauri-poc/src-tauri/target/release/wincare.exe
 ```
 
 | Cenário                  | O que confere                                                                                    | Resultado |
@@ -455,7 +455,7 @@ A tela Reparo roda em Rust (`src/repair.rs`), sem `cmd.exe`, sem arquivo
 mude o Windows e não pede administrador:
 
 ```powershell
-node tauri-poc/test-etapa7.cjs --exe tauri-poc/src-tauri/target/release/wincare-tauri-poc.exe
+node tauri-poc/test-etapa7.cjs --exe tauri-poc/src-tauri/target/release/wincare.exe
 ```
 
 | Cenário           | O que confere                                                              | Resultado |
@@ -500,9 +500,8 @@ Histórico, Agendamento e resumo semanal rodam em Rust (`src/history.rs` e
   rotinas agendadas. Consultas (status SMART, espaço livre) não entram. UAC
   recusado também não: nada foi feito.
 - A tela recebe o aviso `historyChanged` e atualiza sozinha.
-- **Nomes das tarefas:** `WinCare-Tauri-Limpeza` e `WinCare-Tauri-Verificacao`,
-  para não trocar as rotinas do WinCare (Electron) instalado. Na troca final
-  voltam a ser `WinCare-Limpeza` e `WinCare-Verificacao`.
+- **Nomes das tarefas:** `WinCare-Limpeza` e `WinCare-Verificacao`, os mesmos
+  do Electron (`WinCare-Dev-…` no exe de teste).
 - A verificação completa roda com privilégio máximo: agendar ou remover abre
   este exe como administrador só para isso (`--elevated-tool=schedule-…`). A
   configuração chega como valores já validados, nunca texto livre.
@@ -518,7 +517,7 @@ verdade e a remove no fim. As rotinas rodam em modo de teste
 (`WINCARE_JOB_DRY_RUN=1`: só contam, não apagam nem reparam).
 
 ```powershell
-node tauri-poc/test-etapa8.cjs --exe tauri-poc/src-tauri/target/release/wincare-tauri-poc.exe
+node tauri-poc/test-etapa8.cjs --exe tauri-poc/src-tauri/target/release/wincare.exe
 ```
 
 | Cenário                | O que confere                                                                       | Resultado |
@@ -575,7 +574,7 @@ com os códigos de "atualizado", "programa aberto" e "reinicie o PC"). Usa uma
 pasta de dados própria e apaga só o que ele mesmo cria.
 
 ```powershell
-node tauri-poc/test-etapa9.cjs --exe tauri-poc/src-tauri/target/release/wincare-tauri-poc.exe
+node tauri-poc/test-etapa9.cjs --exe tauri-poc/src-tauri/target/release/wincare.exe
 ```
 
 | Cenário                 | O que confere                                                          | Resultado |
@@ -631,7 +630,7 @@ desligamento. O teste de velocidade baixa 25 MB e envia 8 MB (como o botão da
 tela), sem gravar nada.
 
 ```powershell
-node tauri-poc/test-etapa10.cjs --exe tauri-poc/src-tauri/target/release/wincare-tauri-poc.exe
+node tauri-poc/test-etapa10.cjs --exe tauri-poc/src-tauri/target/release/wincare.exe
 ```
 
 | Cenário                   | O que confere                                                              | Resultado |
@@ -689,7 +688,7 @@ seu: abre duas cópias do Node com nome próprio que só ocupam o processador e
 encerra essas. O perfil de energia só é "trocado" para o que já está ativo.
 
 ```powershell
-node tauri-poc/test-etapa11.cjs --exe tauri-poc/src-tauri/target/release/wincare-tauri-poc.exe
+node tauri-poc/test-etapa11.cjs --exe tauri-poc/src-tauri/target/release/wincare.exe
 ```
 
 | Cenário                            | O que confere                                               | Resultado |
@@ -736,9 +735,9 @@ O resto das funções da ponte, em Rust:
 | Zoom e Alt+número                               | Processo principal (teclas antes da página)            | A ponte, com as mesmas regras de teclas                            |
 | Limpar histórico local                          | Apaga o armazenamento da página                        | Igual                                                              |
 
-- **Atalhos:** o da PoC se chama "WinCare (Tauri).lnk", para não sobrescrever
-  o "WinCare.lnk" do WinCare em Electron. A PoC não cria atalho sozinha ao
-  abrir; só quando o usuário liga em Configurações. Só apaga atalho com o
+- **Atalhos:** "WinCare.lnk", o mesmo do Electron ("WinCare (Dev).lnk" no exe
+  de teste). O app não cria atalho sozinho ao abrir; só quando o usuário liga
+  em Configurações (os que já existem passam a abrir este exe). Só apaga atalho com o
   identificador do próprio app.
 - **Memória da placa de vídeo:** o total vem do registro do driver. O Electron
   não mostrava o total em placas AMD; aqui mostra (12 GB neste PC).
@@ -757,7 +756,7 @@ Arquivos e atalhos vão para pastas temporárias do teste, apagadas no fim. O
 painel abre sozinho (`WINCARE_TEST_OPEN_PANEL`), sem clicar na bandeja.
 
 ```powershell
-node tauri-poc/test-etapa12.cjs --exe tauri-poc/src-tauri/target/release/wincare-tauri-poc.exe
+node tauri-poc/test-etapa12.cjs --exe tauri-poc/src-tauri/target/release/wincare.exe
 ```
 
 | Cenário                      | O que confere                                                     | Resultado |
@@ -789,19 +788,24 @@ Não testado de verdade: clicar no ícone da bandeja (o teste abre o painel por
 variável de ambiente), Bluetooth com aparelhos, placa NVIDIA, e a janela "Salvar
 como" (o teste usa uma pasta fixa).
 
-## Empacotamento: o exe no release
+## Empacotamento: o release só com o Tauri
 
-O workflow de release (`.github/workflows/release.yml`) agora gera também o
-exe do Tauri, ao lado do ZIP do Electron:
+O workflow de release (`.github/workflows/release.yml`) gera só o WinCare em
+Tauri (o Electron não é mais empacotado):
 
-1. A interface é compilada em `dist/` pelo pacote do Electron (o mesmo passo
-   de antes); o exe do Tauri leva essa pasta dentro dele.
+1. `npm run wincare:build` compila a interface em `dist/`; o exe leva essa
+   pasta dentro dele.
 2. `cargo build --release --locked` em `tauri-poc/src-tauri`, com cache do
    Cargo (`actions/cache`).
-3. `node scripts/package-tauri.cjs` copia o exe para
-   `tauri-release/WinCare-Tauri-Windows-x64.exe` (o nome que o atualizador
-   procura) e assina com os mesmos secrets do Electron, se existirem.
-4. O exe vai como artefato e, nas tags `v*`, como arquivo do release.
+3. `node scripts/package-tauri.cjs` gera, assinados com os secrets de antes
+   (se existirem):
+   - `tauri-release/WinCare-Windows-x64.exe`: o app, o arquivo que o
+     atualizador do WinCare baixa;
+   - `tauri-release/WinCare-Windows-x64.zip`: o mesmo exe como `WinCare.exe`
+     dentro de um ZIP, o arquivo que o atualizador do WinCare em Electron
+     baixa. Assim quem ainda usa o Electron passa para o Tauri pelo botão
+     Atualizar.
+4. Os dois vão como artefato e, nas tags `v*`, como arquivos do release.
 
 **Versão:** o atualizador compara a versão do exe com a tag. Se o
 `Cargo.toml` ficasse para trás, o app ofereceria a mesma atualização para
@@ -820,12 +824,12 @@ Conferido aqui: o script para com "a tag pede 1.3.1 e o Cargo.toml está em
 elease`, abre a tela inicial, informa a versão 1.3.0 e acha o
 release mais novo no GitHub (ainda sem o exe do Tauri, então sem atualização
 automática até o próximo release). Testes do Node:
-`electron/tests/package-tauri.test.cjs` (versões e o nome do arquivo igual ao
-do `updater.rs`).
+`electron/tests/package-tauri.test.cjs` (versões, o nome do exe igual ao do
+`updater.rs` e o do ZIP igual ao do atualizador do Electron).
 
 O workflow só roda no GitHub: o primeiro release com tag é que confirma o
-passo do Rust no runner. Ele só inclui o Tauri em tags feitas a partir desta
-branch, porque a pasta `tauri-poc` ainda não está na `main`.
+passo do Rust no runner. A tag precisa ser feita de uma branch com a pasta
+`tauri-poc` (hoje `poc/tauri` e `development`; ainda não a `main`).
 
 ## Testes do Rust no CI
 
@@ -875,7 +879,7 @@ falhava (1 em cada 6 rodadas). Nos testes, agora cada teste tem o seu idioma;
 **Teste** (`test-instancia.cjs`):
 
 ```powershell
-node tauri-poc/test-instancia.cjs --exe tauri-poc/src-tauri/target/release/wincare-tauri-poc.exe
+node tauri-poc/test-instancia.cjs --exe tauri-poc/src-tauri/target/release/wincare.exe
 ```
 
 | Cenário                         | O que confere                                         | Resultado |
@@ -914,7 +918,7 @@ o usuário pode diminuir o mini painel da bandeja.
 (limites, posição da janela, `panel.json`) e 1 teste do Rust (limites):
 
 ```powershell
-node tauri-poc/test-painel-tamanho.cjs --exe tauri-poc/src-tauri/target/release/wincare-tauri-poc.exe
+node tauri-poc/test-painel-tamanho.cjs --exe tauri-poc/src-tauri/target/release/wincare.exe
 ```
 
 | Cenário                      | O que confere                                               | Resultado |
@@ -936,6 +940,66 @@ não tinha aplicado e o painel parava antes do mínimo; agora conta a partir do
 
 Não testado de verdade no Electron com a janela (só os testes do Node): o
 código da janela é o mesmo `setBounds` do detalhe, que já existia.
+
+## O Tauri no lugar do Electron
+
+O app Tauri agora é **o WinCare**, com os mesmos nomes do Electron
+(`src-tauri/src/identity.rs`), para quem atualiza continuar com tudo:
+
+| O quê                | Nome                                                      |
+| -------------------- | --------------------------------------------------------- |
+| Janela, bandeja, exe | WinCare (`WinCare-Windows-x64.exe` no release)            |
+| Pasta de dados       | `%APPDATA%\WinCare` (os mesmos arquivos JSON do Electron) |
+| Abrir com o Windows  | `WinCare` em `HKCU\...\CurrentVersion\Run`                |
+| Rotinas agendadas    | `WinCare-Limpeza` e `WinCare-Verificacao`                 |
+| Atalho               | `WinCare.lnk`                                             |
+| AppUserModelID       | `com.wincare.desktop`                                     |
+
+**Atualizar do Electron:** o atualizador do Electron baixa o
+`WinCare-Windows-x64.zip`, extrai e abre o `WinCare.exe` de dentro com
+`--apply-update --install-dir=<pasta do app>` (`electron/update-apply.cjs`).
+O exe do Tauri entende esse pedido (`updater.rs`): espera o Electron fechar,
+guarda o `WinCare.exe` antigo, entra no lugar dele e abre. Só depois que a
+janela nova carrega é que apaga os arquivos do Electron (lista fixa:
+`resources`, `locales`, DLLs e `.pak` do Electron; nada que o usuário tenha
+posto na pasta). Se a versão nova não abrir, o Electron volta e avisa, como
+numa atualização comum.
+
+**Ao abrir (exe instalado):** "Abrir com o Windows", as rotinas e os atalhos
+que já existem passam a abrir este exe, se apontavam para outro (Electron em
+outra pasta). Não liga nada que estava desligado. A rotina de verificação
+completa (privilégio máximo) só é trocada com o app aberto como administrador;
+sem isso fica no log. Quem usou a versão de teste do Tauri tem os nomes
+antigos (`WinCare-Tauri`, `WinCare-Tauri-Limpeza`, "WinCare (Tauri).lnk") e os
+dados de `%APPDATA%\com.wincare.tauri-poc` levados para os nomes novos.
+
+**Configurações da tela:** tema, zoom, introdução já vista, idioma e testes de
+velocidade ficavam no armazenamento da página do Electron (um banco LevelDB do
+Chromium, que o WebView2 não lê). `src-tauri/src/electron_data.rs` lê esse
+banco (inclusive os blocos comprimidos em Snappy, sem biblioteca nova) e copia
+para a página uma vez, sem passar por cima do que o Tauri já guardou.
+
+**Testes nunca mexem no WinCare de verdade:** o exe de `target\` e o exe aberto
+por um teste (`WINCARE_DATA_DIR`) usam nomes "-Dev" (`WinCare-Dev`,
+`WinCare-Dev-Limpeza`, "WinCare (Dev).lnk", `com.wincare.desktop.dev`) e não
+assumem nada ao abrir. Os scripts de teste fecham só o exe de teste, pelo
+caminho do arquivo (`kill-exe.cjs`), nunca um `WinCare.exe` instalado.
+
+```powershell
+node tauri-poc/test-migracao.cjs --exe tauri-poc/src-tauri/target/release/wincare.exe
+```
+
+O teste imita a pasta do Electron, abre o exe do Tauri com os argumentos que
+o Electron passa e confere: troca concluída, `WinCare.exe` igual ao do Tauri,
+arquivos do Electron apagados, arquivo do usuário mantido, a janela nova
+aberta e, se o PC tem dados do Electron, as configurações da tela importadas
+(9/9). Depois, com os nomes "-Dev", uma entrada de "Abrir com o Windows" e uma
+rotina apontando para outro exe passam a apontar para este. Os testes do Rust
+cobrem a leitura do LevelDB, os argumentos do Electron e a lista de arquivos
+apagados.
+
+**O código do Electron** (`electron/`) continua no repositório, mas não é mais
+empacotado. Pode ser removido depois que todos tiverem atualizado.
 
 ## O que ficou de fora
 

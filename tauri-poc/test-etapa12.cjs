@@ -8,13 +8,14 @@
  * (WINCARE_TEST_SAVE_DIR, WINCARE_TEST_SHORTCUT_DIR), apagadas no fim; o
  * painel abre sozinho (WINCARE_TEST_OPEN_PANEL), sem clicar na bandeja.
  *
- *   node tauri-poc/test-etapa12.cjs --exe <wincare-tauri-poc.exe>
+ *   node tauri-poc/test-etapa12.cjs --exe <wincare.exe>
  */
 const { chromium } = require("@playwright/test");
 const { execFileSync, spawn } = require("child_process");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
+const { killExe } = require("./kill-exe.cjs");
 const zlib = require("zlib");
 const Module = require("module");
 
@@ -36,11 +37,10 @@ const ROOT = path.resolve(__dirname, "..");
 const exporter = require(path.join(ROOT, "electron", "exporter.cjs"));
 
 const PORT = 9223;
-const EXE_NAME = "wincare-tauri-poc.exe";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const exeArg = process.argv.indexOf("--exe");
-if (exeArg < 0) throw new Error("Use --exe <wincare-tauri-poc.exe>");
+if (exeArg < 0) throw new Error("Use --exe <wincare.exe>");
 const EXE = path.resolve(process.argv[exeArg + 1]);
 const DATA = fs.mkdtempSync(path.join(os.tmpdir(), "wincare-etapa12-"));
 const SAVE = fs.mkdtempSync(path.join(os.tmpdir(), "wincare-save-"));
@@ -54,7 +54,7 @@ const ps = (script) =>
 
 function killAll() {
   try {
-    execFileSync("taskkill", ["/IM", EXE_NAME, "/T", "/F"], { stdio: "ignore" });
+    killExe(EXE);
   } catch {
     /* nada rodando */
   }
@@ -243,7 +243,7 @@ const TABLE = {
     // Atalhos (pasta temporária no lugar do Menu Iniciar e da Área de Trabalho).
     const before = await call("shortcuts");
     const on = await call("setShortcuts", { startMenu: true, desktop: true, extra: "x" });
-    const lnk = path.join(LINKS, "Start Menu", "WinCare (Tauri).lnk");
+    const lnk = path.join(LINKS, "Start Menu", "WinCare (Dev).lnk");
     const target = fs.existsSync(lnk)
       ? ps(`(New-Object -ComObject WScript.Shell).CreateShortcut('${lnk}').TargetPath`)
       : "";
@@ -260,7 +260,7 @@ const TABLE = {
     check("Remover atalhos", off.ok && !off.startMenu && !off.desktop && !fs.existsSync(lnk));
     // Atalho de mesmo nome de outro programa: não apaga.
     fs.mkdirSync(path.join(LINKS, "Desktop"), { recursive: true });
-    const foreign = path.join(LINKS, "Desktop", "WinCare (Tauri).lnk");
+    const foreign = path.join(LINKS, "Desktop", "WinCare (Dev).lnk");
     ps(
       `$s=(New-Object -ComObject WScript.Shell).CreateShortcut('${foreign}'); $s.TargetPath='C:\\Windows\\notepad.exe'; $s.Save()`,
     );

@@ -6,20 +6,20 @@
  * "trocado" para o que já está ativo. Usa uma pasta de dados própria
  * (WINCARE_DATA_DIR):
  *
- *   node tauri-poc/test-etapa11.cjs --exe <wincare-tauri-poc.exe>
+ *   node tauri-poc/test-etapa11.cjs --exe <wincare.exe>
  */
 const { chromium } = require("@playwright/test");
 const { execFileSync, spawn } = require("child_process");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
+const { killExe } = require("./kill-exe.cjs");
 
 const PORT = 9223;
-const EXE_NAME = "wincare-tauri-poc.exe";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const exeArg = process.argv.indexOf("--exe");
-if (exeArg < 0) throw new Error("Use --exe <wincare-tauri-poc.exe>");
+if (exeArg < 0) throw new Error("Use --exe <wincare.exe>");
 const EXE = path.resolve(process.argv[exeArg + 1]);
 const DATA = fs.mkdtempSync(path.join(os.tmpdir(), "wincare-etapa11-"));
 const BUSY_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "wincare-busy-"));
@@ -50,7 +50,7 @@ const alive = (pid) => {
 
 function killAll() {
   try {
-    execFileSync("taskkill", ["/IM", EXE_NAME, "/T", "/F"], { stdio: "ignore" });
+    killExe(EXE);
   } catch {
     /* nada rodando */
   }
@@ -192,7 +192,7 @@ const check = (name, ok, detail) => {
     );
     check(
       "O próprio WinCare não vira causa",
-      !slow.causes.some((c) => /wincare-tauri-poc|msedgewebview2|wmiprvse/.test(c.id)),
+      !slow.causes.some((c) => /wincare|msedgewebview2|wmiprvse/.test(c.id)),
       slow.causes.map((c) => c.id).join(", "),
     );
     const svc = await call("slowCheckEndApp", "svchost");

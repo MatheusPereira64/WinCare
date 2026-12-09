@@ -1209,7 +1209,7 @@ mod tests {
         let r = raw(
             &[
                 (0, 0, "System Idle Process", 700.0, 0.0),
-                (SELF, 1, "wincare-tauri-poc.exe", 3.0, 0.0),
+                (SELF, 1, "wincare.exe", 3.0, 0.0),
                 (43, SELF, "msedgewebview2.exe", 2.0, 0.0), // a janela do próprio app
                 (44, 43, "msedgewebview2.exe", 1.0, 0.0),
                 (600, 700, "WmiPrvSE.exe", 4.0, 0.0),
@@ -1243,7 +1243,7 @@ mod tests {
         let keys: Vec<&str> = m.processes.iter().map(|p| p.key.as_str()).collect();
         assert!(!keys.iter().any(|k| [
             "wmiprvse",
-            "wincare-tauri-poc",
+            "wincare",
             "msedgewebview2",
             "system idle process"
         ]

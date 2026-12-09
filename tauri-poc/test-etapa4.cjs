@@ -3,7 +3,7 @@
  * navegadores/apps) sem mexer em nada do usuário: tudo o que é alterado é
  * criado aqui antes e apagado no fim.
  *
- *   node tauri-poc/test-etapa4.cjs --exe <wincare-tauri-poc.exe>
+ *   node tauri-poc/test-etapa4.cjs --exe <wincare.exe>
  *
  * 1. Leitura real: lista de inicialização, de programas e varredura da limpeza
  *    (só contagens; nada é apagado).
@@ -25,15 +25,15 @@ const crypto = require("crypto");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
+const { killExe } = require("./kill-exe.cjs");
 
 const PORT = 9223;
-const EXE_NAME = "wincare-tauri-poc.exe";
 const TEST = "WinCareTauriTeste";
 const PROGRAM = "WinCare Teste Sobras";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const exeArg = process.argv.indexOf("--exe");
-if (exeArg < 0) throw new Error("Use --exe <wincare-tauri-poc.exe>");
+if (exeArg < 0) throw new Error("Use --exe <wincare.exe>");
 const EXE = path.resolve(process.argv[exeArg + 1]);
 
 const reg = (...args) => spawnSync("reg.exe", args, { encoding: "utf8", windowsHide: true });
@@ -41,7 +41,7 @@ const regHas = (key, value) => reg("query", key, ...(value ? ["/v", value] : [])
 
 function killAll() {
   try {
-    execFileSync("taskkill", ["/IM", EXE_NAME, "/T", "/F"], { stdio: "ignore" });
+    killExe(EXE);
   } catch {
     /* nada rodando */
   }

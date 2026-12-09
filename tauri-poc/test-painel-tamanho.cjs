@@ -6,18 +6,19 @@
  * O painel abre sozinho (WINCARE_TEST_OPEN_PANEL); a pasta de dados é
  * temporária e apagada no fim.
  *
- *   node tauri-poc/test-painel-tamanho.cjs --exe <wincare-tauri-poc.exe>
+ *   node tauri-poc/test-painel-tamanho.cjs --exe <wincare.exe>
  */
 const { chromium } = require("@playwright/test");
 const { execFileSync, spawn } = require("child_process");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
+const { killExe } = require("./kill-exe.cjs");
 
 const PORT = 9223;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const exeArg = process.argv.indexOf("--exe");
-if (exeArg < 0) throw new Error("Use --exe <wincare-tauri-poc.exe>");
+if (exeArg < 0) throw new Error("Use --exe <wincare.exe>");
 const EXE = path.resolve(process.argv[exeArg + 1]);
 const DATA = fs.mkdtempSync(path.join(os.tmpdir(), "wincare-painel-"));
 const SHOT = process.argv.includes("--shot")
@@ -26,7 +27,7 @@ const SHOT = process.argv.includes("--shot")
 
 function killAll() {
   try {
-    execFileSync("taskkill", ["/IM", path.basename(EXE), "/T", "/F"], { stdio: "ignore" });
+    killExe(EXE);
   } catch {
     /* nada rodando */
   }

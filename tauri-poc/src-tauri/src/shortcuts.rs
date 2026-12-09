@@ -19,11 +19,9 @@ use windows::Win32::System::Com::{
 use windows::Win32::UI::Shell::PropertiesSystem::IPropertyStore;
 use windows::Win32::UI::Shell::{IShellLinkW, ShellLink};
 
-use crate::background::APP_ID;
 use crate::i18n::t;
+use crate::identity::{app_id, shortcut_name};
 use crate::winshell::com_init;
-
-const NAME: &str = "WinCare (Tauri).lnk";
 
 fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain([0]).collect()
@@ -67,11 +65,11 @@ fn known_desktop() -> Option<PathBuf> {
 }
 
 fn start_menu_path() -> PathBuf {
-    folders().0.join(NAME)
+    folders().0.join(shortcut_name())
 }
 
 fn desktop_path() -> PathBuf {
-    folders().1.join(NAME)
+    folders().1.join(shortcut_name())
 }
 
 /** O que o atalho guarda: destino, ícone e AppUserModelID. */
@@ -141,7 +139,7 @@ pub fn write_link(file: &Path, exe: &Path) -> bool {
             link.SetIconLocation(PCWSTR(wexe.as_ptr()), 0)?;
             let store: IPropertyStore = link.cast()?;
             // PROPVARIANT libera o próprio texto ao sair de escopo.
-            let value = PROPVARIANT::from(APP_ID);
+            let value = PROPVARIANT::from(app_id());
             store.SetValue(&PKEY_AppUserModel_ID, &value)?;
             store.Commit()?;
             let wfile = wide(&file.to_string_lossy());
@@ -164,7 +162,7 @@ fn ensure(file: &Path) -> bool {
         let same = |a: &str| {
             Path::new(a) == exe.as_path() || a.eq_ignore_ascii_case(&exe.to_string_lossy())
         };
-        if same(&link.target) && same(&link.icon) && link.app_id == APP_ID {
+        if same(&link.target) && same(&link.icon) && link.app_id == app_id() {
             return true;
         }
     }
@@ -177,7 +175,7 @@ fn remove(file: &Path) -> bool {
         return true;
     }
     match read_link(file) {
-        Some(link) if link.app_id == APP_ID => std::fs::remove_file(file).is_ok(),
+        Some(link) if link.app_id == app_id() => std::fs::remove_file(file).is_ok(),
         _ => false,
     }
 }
@@ -212,12 +210,33 @@ pub fn set(patch: &Value) -> Value {
     out
 }
 
+/**
+ * Na abertura (exe instalado): atalhos do WinCare que já existem passam a abrir
+ * este exe (como o Electron fazia), e o atalho da versão de teste do Tauri vira
+ * o atalho "WinCare". Não cria atalho que o usuário não tinha.
+ */
+pub fn repair() {
+    let (start_menu, desktop) = folders();
+    for dir in [start_menu, desktop] {
+        let file = dir.join(shortcut_name());
+        if read_link(&file).is_some_and(|l| l.app_id == app_id()) {
+            ensure(&file);
+        }
+        let legacy = dir.join(crate::identity::LEGACY_SHORTCUT);
+        let is_legacy = crate::identity::migrates_legacy()
+            && read_link(&legacy).is_some_and(|l| l.app_id == crate::identity::LEGACY_APP_ID);
+        if is_legacy && (file.exists() || ensure(&file)) {
+            let _ = std::fs::remove_file(&legacy);
+        }
+    }
+}
+
 /** O app usa o mesmo AppUserModelID dos atalhos (barra de tarefas e notificações). */
 pub fn set_process_app_id() {
     use windows::core::HSTRING;
     use windows::Win32::UI::Shell::SetCurrentProcessExplicitAppUserModelID;
     // SAFETY: só registra o identificador deste processo.
-    let _ = unsafe { SetCurrentProcessExplicitAppUserModelID(&HSTRING::from(APP_ID)) };
+    let _ = unsafe { SetCurrentProcessExplicitAppUserModelID(&HSTRING::from(app_id())) };
 }
 
 #[cfg(test)]
@@ -227,7 +246,7 @@ mod tests {
     #[test]
     fn cria_le_e_apaga_atalho() {
         let dir = std::env::temp_dir().join(format!("wincare-lnk-{}", std::process::id()));
-        let file = dir.join(NAME);
+        let file = dir.join(shortcut_name());
         let exe = std::env::current_exe().unwrap();
         assert!(write_link(&file, &exe));
         let link = read_link(&file).unwrap();
@@ -235,7 +254,7 @@ mod tests {
             link.target.to_lowercase(),
             exe.to_string_lossy().to_lowercase()
         );
-        assert_eq!(link.app_id, APP_ID);
+        assert_eq!(link.app_id, app_id());
         assert!(ensure(&file));
         assert!(remove(&file));
         assert!(!file.exists());

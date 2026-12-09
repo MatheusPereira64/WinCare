@@ -17,11 +17,13 @@ mod bluetooth;
 mod boot;
 mod cleaner;
 mod disk;
+mod electron_data;
 mod export;
 mod forgotten;
 mod gpu;
 mod history;
 mod i18n;
+mod identity;
 mod log;
 mod network;
 mod panel;
@@ -422,11 +424,12 @@ fn show_main(app: &AppHandle) {
     }
     // O idioma vem do processo principal, como no preload do Electron.
     let script = format!(
-        "window.__WINCARE_LOCALE__ = {};\n{BRIDGE}",
-        serde_json::json!(i18n::current().id())
+        "window.__WINCARE_LOCALE__ = {};\n{}{BRIDGE}",
+        serde_json::json!(i18n::current().id()),
+        electron_data::take_script()
     );
     let _ = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
-        .title("WinCare (Tauri)")
+        .title("WinCare")
         .inner_size(1280.0, 800.0)
         .min_inner_size(900.0, 600.0)
         .initialization_script(&script)
@@ -438,11 +441,8 @@ fn show_main(app: &AppHandle) {
         .build();
 }
 
-fn data_dir(app: &AppHandle) -> std::path::PathBuf {
-    std::env::var_os("WINCARE_DATA_DIR")
-        .map(Into::into)
-        .or_else(|| app.path().app_data_dir().ok())
-        .unwrap_or_else(std::env::temp_dir)
+fn data_dir(_app: &AppHandle) -> std::path::PathBuf {
+    identity::data_dir()
 }
 
 /** Sinais da atualização: a versão nova avisa que abriu; a anterior, que voltou. */
@@ -1172,6 +1172,19 @@ fn main() {
                 "app",
                 format!("WinCare {} aberto", app.package_info().version),
             );
+            identity::migrate_legacy_data(&dir);
+            electron_data::prepare(&dir);
+            // Exe instalado: "Abrir com o Windows", rotinas e atalhos que já
+            // existem (do Electron ou da versão de teste) abrem este exe.
+            // WINCARE_TEST_TAKEOVER: só para o teste automático (nomes "-Dev").
+            if identity::takes_over() {
+                let dir = dir.clone();
+                std::thread::spawn(move || {
+                    background::repair_open_at_login();
+                    scheduler::repair_tasks(&dir);
+                    shortcuts::repair();
+                });
+            }
             shortcuts::set_process_app_id();
             panel::start_release(app.handle());
             // WINCARE_TEST_OPEN_PANEL: só para o teste automático (vem do ambiente
@@ -1281,7 +1294,7 @@ fn main() {
             Ok(())
         })
         .build(tauri::generate_context!())
-        .expect("falha ao iniciar o WinCare (Tauri)")
+        .expect("falha ao iniciar o WinCare")
         .run(|app, event| {
             // Última janela fechada: fica na bandeja (opção ligada ou aberto com
             // o Windows) ou sai, como o Electron. Na bandeja o WebView2 já saiu

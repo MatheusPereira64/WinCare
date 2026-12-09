@@ -58,25 +58,11 @@ jobs:
             echo "version=0.0.0-dev.${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
           fi
 
-      # Assina quando os secrets existirem; sem eles o pacote sai sem assinatura.
-      - name: Package WinCare (ZIP)
-        run: npm run wincare:package
-        env:
-          WINCARE_SIGN_PFX_BASE64: ${{ secrets.WINCARE_SIGN_PFX_BASE64 }}
-          WINCARE_SIGN_PASSWORD: ${{ secrets.WINCARE_SIGN_PASSWORD }}
+      # A interface (dist/) vai dentro do exe do WinCare.
+      - name: Build interface
+        run: npm run wincare:build
 
-      - name: Upload artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: WinCare-Windows-x64
-          path: |
-            electron-release/WinCare-Windows-x64.zip
-            electron-release/WinCare-manifest.json
-            electron-release/WinCare-app.asar.gz
-          if-no-files-found: error
-
-      # WinCare em Tauri (PoC): um exe só, que o próprio app baixa para se atualizar.
-      # A interface já foi compilada em dist/ pelo pacote do Electron, acima.
+      # WinCare em Tauri (Rust + WebView2): substitui o Electron, com o mesmo nome.
       - name: Cache Rust
         uses: actions/cache@v4
         with:
@@ -88,25 +74,28 @@ jobs:
           key: cargo-${{ runner.os }}-${{ hashFiles('tauri-poc/src-tauri/Cargo.lock') }}
           restore-keys: cargo-${{ runner.os }}-
 
-      - name: Build WinCare Tauri
+      - name: Build WinCare
         working-directory: tauri-poc/src-tauri
         run: |
           rustup default stable
           cargo build --release --locked
 
       # Na tag (ou com versão no disparo manual), o Cargo.toml tem de estar na mesma versão.
-      - name: Package WinCare Tauri
+      # Assina quando os secrets existirem; sem eles o pacote sai sem assinatura.
+      - name: Package WinCare
         run: node scripts/package-tauri.cjs
         env:
           WINCARE_EXPECT_VERSION: ${{ (startsWith(github.ref, 'refs/tags/v') || inputs.version != '') && steps.ver.outputs.version || '' }}
           WINCARE_SIGN_PFX_BASE64: ${{ secrets.WINCARE_SIGN_PFX_BASE64 }}
           WINCARE_SIGN_PASSWORD: ${{ secrets.WINCARE_SIGN_PASSWORD }}
 
-      - name: Upload artifact (Tauri)
+      - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: WinCare-Tauri-Windows-x64
-          path: tauri-release/WinCare-Tauri-Windows-x64.exe
+          name: WinCare-Windows-x64
+          path: |
+            tauri-release/WinCare-Windows-x64.exe
+            tauri-release/WinCare-Windows-x64.zip
           if-no-files-found: error
 
       - name: Create GitHub Release
@@ -118,33 +107,26 @@ jobs:
           draft: false
           prerelease: ${{ contains(steps.ver.outputs.tag, '-') }}
           generate_release_notes: true
-          # Manifesto + app.asar comprimido: a atualização pequena do app (só o que mudou).
-          # O exe do Tauri é o arquivo que o atualizador dele baixa.
+          # O exe é o que o atualizador do WinCare baixa. O ZIP (o mesmo WinCare.exe)
+          # é o que a versão antiga, em Electron, baixa: ela passa para esta sozinha.
           files: |
-            electron-release/WinCare-Windows-x64.zip
-            electron-release/WinCare-manifest.json
-            electron-release/WinCare-app.asar.gz
-            tauri-release/WinCare-Tauri-Windows-x64.exe
+            tauri-release/WinCare-Windows-x64.exe
+            tauri-release/WinCare-Windows-x64.zip
           body: |
             ## Baixar o WinCare para Windows
 
-            1. Baixe **`WinCare-Windows-x64.zip`** abaixo
-            2. Extraia a pasta (clique com o botão direito → Extrair tudo)
-            3. Abra **`WinCare.exe`**
+            1. Baixe **`WinCare-Windows-x64.exe`** abaixo
+            2. Abra o arquivo (é o app inteiro, não precisa instalar nem extrair)
+            3. Para deixar fixo no PC, guarde o `WinCare-Windows-x64.exe` numa pasta sua (ex.: Documentos) antes de abrir
+
+            Quem já usa o WinCare recebe esta versão pelo botão **Atualizar** do próprio app, com as configurações, o histórico, "Abrir com o Windows" e as rotinas agendadas mantidos.
 
             ### Dicas
 
-            - Windows 10 ou 11 (64 bits)
-            - Para ferramentas administrativas (SFC, DISM…): clique com o botão direito em `WinCare.exe` → **Executar como administrador**
-            - Se o SmartScreen avisar (“Windows protegeu seu PC”), escolha **Mais informações** → **Executar assim mesmo** (o app ainda não é assinado digitalmente)
+            - Windows 10 ou 11 (64 bits), com o WebView2 (já vem no Windows 11 e no Windows 10 atualizado)
+            - Para ferramentas administrativas (SFC, DISM…): clique com o botão direito no exe → **Executar como administrador**
+            - Se o SmartScreen avisar (“Windows protegeu seu PC”), escolha **Mais informações** → **Executar assim mesmo**
 
-            ### Requisitos
-
-            - Não precisa instalar Node.js
-            - Não precisa clonar o repositório
-
-            ### Versão em teste: WinCare Tauri
-
-            **`WinCare-Tauri-Windows-x64.exe`** é o WinCare refeito em Rust (mais leve). É um exe só: baixe e abra, sem extrair. Ele se atualiza sozinho pelos próximos releases. Usa o WebView2, que já vem no Windows 11.
+            `WinCare-Windows-x64.zip` traz o mesmo `WinCare.exe` dentro de um ZIP: é o arquivo que as versões antigas usam para se atualizar.
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

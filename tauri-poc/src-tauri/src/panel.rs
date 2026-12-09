@@ -95,8 +95,9 @@ fn create(app: &AppHandle) {
     with_state(|s| s.ready = false);
     let script = format!(
         "window.__WINCARE_LOCALE__ = {};\nwindow.__WINCARE_PANEL__ = true;\n\
-         if (!location.hash || location.hash === \"#\" || location.hash === \"#/\") history.replaceState(history.state, \"\", \"#/painel\");\n{}",
+         if (!location.hash || location.hash === \"#\" || location.hash === \"#/\") history.replaceState(history.state, \"\", \"#/painel\");\n{}{}",
         json!(crate::i18n::current().id()),
+        crate::electron_data::take_script(),
         crate::BRIDGE
     );
     let built = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("index.html".into()))

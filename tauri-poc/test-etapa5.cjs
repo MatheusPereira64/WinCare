@@ -2,7 +2,7 @@
  * Teste da etapa 5 no app Tauri (resto da tela Limpeza) sem mexer em nada do
  * usuário além de um arquivo de teste criado aqui:
  *
- *   node tauri-poc/test-etapa5.cjs --exe <wincare-tauri-poc.exe>
+ *   node tauri-poc/test-etapa5.cjs --exe <wincare.exe>
  *
  * 1. Ferramentas pela tela (`window.wincare.run`): linha que não é do catálogo
  *    é recusada; Prefetch sem administrador responde "permissão negada" (sem
@@ -20,13 +20,13 @@ const { execFileSync, spawn, spawnSync } = require("child_process");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
+const { killExe } = require("./kill-exe.cjs");
 
 const PORT = 9223;
-const EXE_NAME = "wincare-tauri-poc.exe";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const exeArg = process.argv.indexOf("--exe");
-if (exeArg < 0) throw new Error("Use --exe <wincare-tauri-poc.exe>");
+if (exeArg < 0) throw new Error("Use --exe <wincare.exe>");
 const EXE = path.resolve(process.argv[exeArg + 1]);
 
 /** Linha de comando da ferramenta no catálogo da interface (mesma que a tela manda). */
@@ -43,7 +43,7 @@ function catalogCommand(id) {
 
 function killAll() {
   try {
-    execFileSync("taskkill", ["/IM", EXE_NAME, "/T", "/F"], { stdio: "ignore" });
+    killExe(EXE);
   } catch {
     /* nada rodando */
   }

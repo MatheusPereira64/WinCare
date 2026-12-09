@@ -1,7 +1,13 @@
 /**
- * Empacota o WinCare em Tauri (PoC) para o GitHub Releases: um exe só.
+ * Empacota o WinCare (Tauri) para o GitHub Releases:
  *
- *   tauri-release/WinCare-Tauri-Windows-x64.exe
+ *   tauri-release/WinCare-Windows-x64.exe  o app (um exe só); o atualizador
+ *                                          do próprio WinCare baixa este
+ *   tauri-release/WinCare-Windows-x64.zip  o mesmo WinCare.exe dentro de um
+ *                                          ZIP: é o que o atualizador do WinCare
+ *                                          em Electron baixa, então quem ainda
+ *                                          usa o Electron passa para o Tauri
+ *                                          (mesma pasta, mesmos dados)
  *
  * Antes rode `npm run wincare:build` (a interface vai dentro do exe) e
  * `cargo build --release --locked` em tauri-poc/src-tauri.
@@ -13,15 +19,20 @@
  *
  * Assina com os mesmos secrets do Electron (sign-windows.cjs), se existirem.
  */
+const { spawnSync } = require("child_process");
 const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
 const { signPackage } = require("./sign-windows.cjs");
 
 const root = path.join(__dirname, "..");
-const ASSET_NAME = "WinCare-Tauri-Windows-x64.exe";
+const ASSET_NAME = "WinCare-Windows-x64.exe";
+/** Nome que o atualizador do Electron procura no release (electron/updater.cjs). */
+const ZIP_NAME = "WinCare-Windows-x64.zip";
+/** Nome do exe dentro do ZIP (o Electron abre este para trocar o app). */
+const EXE_NAME = "WinCare.exe";
 const crateDir = path.join(root, "tauri-poc", "src-tauri");
-const builtExe = path.join(crateDir, "target", "release", "wincare-tauri-poc.exe");
+const builtExe = path.join(crateDir, "target", "release", "wincare.exe");
 const outDir = path.join(root, "tauri-release");
 
 /** Versão da seção [package] do Cargo.toml. */
@@ -43,7 +54,7 @@ function versionProblems({ cargo, packageJson, expected }) {
 }
 
 function fail(message) {
-  console.error(`Pacote Tauri: ${message}`);
+  console.error(`Pacote: ${message}`);
   process.exit(1);
 }
 
@@ -57,20 +68,40 @@ function main(env = process.env) {
   if (!fs.existsSync(builtExe)) fail(`exe não encontrado (${builtExe}). Rode o cargo build antes.`);
 
   fs.rmSync(outDir, { recursive: true, force: true });
-  fs.mkdirSync(outDir, { recursive: true });
-  const target = path.join(outDir, ASSET_NAME);
-  fs.copyFileSync(builtExe, target);
+  const appDir = path.join(outDir, "app");
+  fs.mkdirSync(appDir, { recursive: true });
+  const appExe = path.join(appDir, EXE_NAME);
+  fs.copyFileSync(builtExe, appExe);
 
-  signPackage(outDir, env, ASSET_NAME);
+  signPackage(appDir, env, EXE_NAME);
+
+  const target = path.join(outDir, ASSET_NAME);
+  fs.copyFileSync(appExe, target);
+  const zipPath = path.join(outDir, ZIP_NAME);
+  zipFolder(appDir, zipPath);
+  fs.rmSync(appDir, { recursive: true, force: true });
 
   const bytes = fs.readFileSync(target);
   const sha256 = crypto.createHash("sha256").update(bytes).digest("hex");
-  console.log(
-    `Pacote Tauri: ${ASSET_NAME} ${cargo}, ${(bytes.length / 1024 / 1024).toFixed(1)} MB`,
-  );
+  const mb = (n) => `${(n / 1024 / 1024).toFixed(1)} MB`;
+  console.log(`Pacote: ${ASSET_NAME} ${cargo}, ${mb(bytes.length)}`);
   console.log(`SHA-256: ${sha256}`);
+  console.log(`Pacote: ${ZIP_NAME} (${EXE_NAME}), ${mb(fs.statSync(zipPath).size)}`);
+}
+
+/** ZIP com o conteúdo da pasta (Compress-Archive no Windows). */
+function zipFolder(sourceDir, destZip) {
+  const quote = (p) => `'${p.replace(/'/g, "''")}'`;
+  const command = [
+    "$ErrorActionPreference = 'Stop'",
+    `Compress-Archive -Path ${quote(path.join(sourceDir, "*"))} -DestinationPath ${quote(destZip)} -Force`,
+  ].join("; ");
+  const result = spawnSync("powershell", ["-NoProfile", "-NonInteractive", "-Command", command], {
+    stdio: "inherit",
+  });
+  if (result.status !== 0) fail("não foi possível criar o ZIP.");
 }
 
 if (require.main === module) main();
 
-module.exports = { ASSET_NAME, readCargoVersion, versionProblems };
+module.exports = { ASSET_NAME, ZIP_NAME, EXE_NAME, readCargoVersion, versionProblems };

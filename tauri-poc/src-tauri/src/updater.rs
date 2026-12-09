@@ -24,8 +24,8 @@ use crate::i18n::{t, tf};
 
 const OWNER: &str = "MatheusPereira64";
 const REPO: &str = "WinCare";
-pub const ASSET_NAME: &str = "WinCare-Tauri-Windows-x64.exe";
-const USER_AGENT: &str = "WinCare-Tauri-Updater";
+pub const ASSET_NAME: &str = "WinCare-Windows-x64.exe";
+const USER_AGENT: &str = "WinCare-Updater";
 
 const APPLY_ARG: &str = "--apply-update";
 pub const OK_ARG: &str = "--update-ok-file";
@@ -93,13 +93,7 @@ fn pick_best_release(list: &[Value]) -> Option<&Value> {
 
 /** Rodando de target\debug ou target\release (desenvolvimento): sem trocar o exe. */
 fn is_dev_build() -> bool {
-    std::env::current_exe()
-        .ok()
-        .and_then(|p| p.parent().map(Path::to_path_buf))
-        .is_some_and(|dir| {
-            let s = dir.to_string_lossy().to_lowercase();
-            s.ends_with("\\target\\release") || s.ends_with("\\target\\debug")
-        })
+    crate::identity::is_dev_build()
 }
 
 fn release_to_info(release: &Value, current: &str) -> Value {
@@ -419,6 +413,51 @@ pub struct ApplyArgs {
     install: PathBuf,
     pid: u32,
     log: PathBuf,
+    /** Pasta do WinCare em Electron que está sendo substituído (`--install-dir`). */
+    electron_dir: Option<PathBuf>,
+}
+
+/**
+ * Arquivos do WinCare em Electron (a pasta do app empacotado). Depois que o
+ * WinCare em Tauri abre no lugar dele, só estes nomes são apagados: nada que
+ * o usuário tenha posto na pasta.
+ */
+const ELECTRON_FILES: [&str; 18] = [
+    "LICENSE",
+    "LICENSES.chromium.html",
+    "chrome_100_percent.pak",
+    "chrome_200_percent.pak",
+    "d3dcompiler_47.dll",
+    "dxcompiler.dll",
+    "dxil.dll",
+    "ffmpeg.dll",
+    "icudtl.dat",
+    "libEGL.dll",
+    "libGLESv2.dll",
+    "resources.pak",
+    "snapshot_blob.bin",
+    "v8_context_snapshot.bin",
+    "version",
+    "vk_swiftshader.dll",
+    "vk_swiftshader_icd.json",
+    "vulkan-1.dll",
+];
+const ELECTRON_DIRS: [&str; 2] = ["locales", "resources"];
+
+/** Apaga o que sobrou do Electron (o exe já é o do Tauri). */
+fn remove_electron_files(dir: &Path, log: &mut dyn FnMut(String)) {
+    let mut removed = 0;
+    for name in ELECTRON_FILES {
+        if fs::remove_file(dir.join(name)).is_ok() {
+            removed += 1;
+        }
+    }
+    for name in ELECTRON_DIRS {
+        if fs::remove_dir_all(dir.join(name)).is_ok() {
+            removed += 1;
+        }
+    }
+    log(format!("Arquivos do Electron removidos: {removed}."));
 }
 
 /** Argumentos do modo de troca (None se o exe não foi aberto para isso). */
@@ -432,18 +471,25 @@ pub fn parse_apply_args(args: &[String]) -> Option<ApplyArgs> {
             .find_map(|a| a.strip_prefix(&prefix).map(str::to_string))
             .unwrap_or_default()
     };
-    let install = PathBuf::from(value("install-path"));
+    // O atualizador do Electron manda a pasta do app (`--install-dir`): o
+    // WinCare em Tauri entra no lugar do WinCare.exe dela.
+    let electron_dir = Some(PathBuf::from(value("install-dir"))).filter(|d| d.is_absolute());
+    let install = match &electron_dir {
+        Some(dir) if value("install-path").is_empty() => dir.join("WinCare.exe"),
+        _ => PathBuf::from(value("install-path")),
+    };
     if !install.is_absolute() || install.extension().and_then(|e| e.to_str()) != Some("exe") {
         return None;
     }
     let log = match value("log-file") {
         l if Path::new(&l).is_absolute() => PathBuf::from(l),
-        _ => std::env::temp_dir().join(format!("wincare-tauri-apply-{}.log", now_ms())),
+        _ => std::env::temp_dir().join(format!("wincare-apply-{}.log", now_ms())),
     };
     Some(ApplyArgs {
         install,
         pid: value("old-pid").parse().unwrap_or(0),
         log,
+        electron_dir: electron_dir.filter(|_| value("install-path").is_empty()),
     })
 }
 
@@ -588,6 +634,9 @@ pub fn run_apply(args: ApplyArgs) -> i32 {
         let _ = retry("Limpeza da cópia de segurança", &mut log, || {
             fs::remove_file(&backup)
         });
+        if let Some(dir) = &args.electron_dir {
+            remove_electron_files(dir, &mut log);
+        }
         return 0;
     }
 
@@ -744,5 +793,50 @@ mod tests {
             .map(|s| s.to_string())
             .collect();
         assert!(parse_apply_args(&relative).is_none());
+        assert!(a.electron_dir.is_none());
+    }
+
+    #[test]
+    fn troca_pedida_pelo_electron() {
+        let args: Vec<String> = [
+            "WinCare.exe",
+            "--apply-update",
+            r"--install-dir=C:\Users\x\AppData\Local\WinCare",
+            "--old-pid=7",
+            r"--log-file=C:\Temp\a.log",
+        ]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+        let a = parse_apply_args(&args).unwrap();
+        let dir = PathBuf::from(r"C:\Users\x\AppData\Local\WinCare");
+        assert_eq!(a.install, dir.join("WinCare.exe"));
+        assert_eq!(a.electron_dir, Some(dir));
+        assert_eq!(a.pid, 7);
+        assert_eq!(a.log, PathBuf::from(r"C:\Temp\a.log"));
+    }
+
+    #[test]
+    fn apaga_so_arquivos_do_electron() {
+        let dir = std::env::temp_dir().join(format!("wincare-electron-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("resources")).unwrap();
+        std::fs::create_dir_all(dir.join("locales")).unwrap();
+        for f in [
+            r"resources\app.asar",
+            r"locales\pt-BR.pak",
+            "ffmpeg.dll",
+            "icudtl.dat",
+            "WinCare.exe",
+            "meu.txt",
+        ] {
+            std::fs::write(dir.join(f), "x").unwrap();
+        }
+        remove_electron_files(&dir, &mut |_| {});
+        assert!(!dir.join("resources").exists());
+        assert!(!dir.join("locales").exists());
+        assert!(!dir.join("ffmpeg.dll").exists());
+        assert!(dir.join("WinCare.exe").exists());
+        assert!(dir.join("meu.txt").exists());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

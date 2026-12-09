@@ -3,7 +3,7 @@
  * atualiza nenhum programa de verdade; usa uma pasta de dados própria
  * (WINCARE_DATA_DIR) e apaga só o que ele mesmo cria:
  *
- *   node tauri-poc/test-etapa9.cjs --exe <wincare-tauri-poc.exe>
+ *   node tauri-poc/test-etapa9.cjs --exe <wincare.exe>
  *
  * 1. winget de verdade, só leitura: a lista de atualizações e a tela
  *    Programas; ignorar e voltar a mostrar (fica só na pasta de teste).
@@ -17,20 +17,20 @@ const { execFileSync, spawn } = require("child_process");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
+const { killExe } = require("./kill-exe.cjs");
 
 const PORT = 9223;
-const EXE_NAME = "wincare-tauri-poc.exe";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const exeArg = process.argv.indexOf("--exe");
-if (exeArg < 0) throw new Error("Use --exe <wincare-tauri-poc.exe>");
+if (exeArg < 0) throw new Error("Use --exe <wincare.exe>");
 const EXE = path.resolve(process.argv[exeArg + 1]);
 const DATA = fs.mkdtempSync(path.join(os.tmpdir(), "wincare-etapa9-"));
 const FAKE_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "wincare-fake-winget-"));
 
 function killAll() {
   try {
-    execFileSync("taskkill", ["/IM", EXE_NAME, "/T", "/F"], { stdio: "ignore" });
+    killExe(EXE);
   } catch {
     /* nada rodando */
   }

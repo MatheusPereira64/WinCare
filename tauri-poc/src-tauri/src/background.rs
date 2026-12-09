@@ -26,10 +26,6 @@ use crate::i18n::{self, fmt_num, gb_text, t, tf, tn};
 use crate::updater;
 use crate::wmi_info::{self, drive_letter, num, query, text, WmiCache};
 
-/** Identidade das notificações (nome e ícone registrados em HKCU, sem administrador). */
-pub const APP_ID: &str = "com.wincare.tauri-poc";
-/** Nome na inicialização do Windows: diferente do "WinCare" do Electron. */
-const LOGIN_ITEM_NAME: &str = "WinCare-Tauri";
 const RUN_KEY: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 const APPROVED_KEY: &str =
     "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run";
@@ -872,7 +868,7 @@ impl Background {
     fn show_notification(&self, title: &str, body: &str, route: Option<&'static str>) -> bool {
         let app = self.app.clone();
         let route = route.map(str::to_string);
-        Toast::new(APP_ID)
+        Toast::new(crate::identity::app_id())
             .title(title)
             .text1(body)
             .icon(&self.icon_file(), IconCrop::Square, "")
@@ -951,7 +947,7 @@ impl Background {
             return;
         }
         let app = self.app.clone();
-        Toast::new(APP_ID)
+        Toast::new(crate::identity::app_id())
             .title(&tf(
                 "WinCare {latestVersion} disponível",
                 &[("latestVersion", latest)],
@@ -1237,10 +1233,11 @@ fn register_notification_identity(data_dir: &std::path::Path) {
     if std::fs::read(&icon).ok().as_deref() != Some(NOTIFY_ICON) {
         let _ = std::fs::write(&icon, NOTIFY_ICON);
     }
-    if let Ok((key, _)) = RegKey::predef(HKEY_CURRENT_USER)
-        .create_subkey(format!("Software\\Classes\\AppUserModelId\\{APP_ID}"))
-    {
-        let _ = key.set_value("DisplayName", &"WinCare (Tauri)");
+    if let Ok((key, _)) = RegKey::predef(HKEY_CURRENT_USER).create_subkey(format!(
+        "Software\\Classes\\AppUserModelId\\{}",
+        crate::identity::app_id()
+    )) {
+        let _ = key.set_value("DisplayName", &crate::identity::APP_NAME);
         let _ = key.set_value("IconUri", &icon.to_string_lossy().to_string());
     }
 }
@@ -1248,7 +1245,7 @@ fn register_notification_identity(data_dir: &std::path::Path) {
 /** Notificação sem o app aberto (rotina agendada); o clique não abre nada. */
 pub fn notify_without_app(data_dir: &std::path::Path, title: &str, body: &str) -> bool {
     register_notification_identity(data_dir);
-    Toast::new(APP_ID)
+    Toast::new(crate::identity::app_id())
         .title(title)
         .text1(body)
         .icon(&notification_icon(data_dir), IconCrop::Square, "")
@@ -1311,13 +1308,13 @@ fn login_item_state() -> Value {
     let hkcu = RegKey::predef(HKEY_CURRENT_USER);
     let enabled = hkcu
         .open_subkey(RUN_KEY)
-        .and_then(|k| k.get_value::<String, _>(LOGIN_ITEM_NAME))
+        .and_then(|k| k.get_value::<String, _>(crate::identity::login_item_name()))
         .is_ok();
     // Desativado em Configurações → Aplicativos → Inicialização: 1º byte ímpar.
     let blocked = enabled
         && hkcu
             .open_subkey(APPROVED_KEY)
-            .and_then(|k| k.get_raw_value(LOGIN_ITEM_NAME))
+            .and_then(|k| k.get_raw_value(crate::identity::login_item_name()))
             .is_ok_and(|v| v.bytes.first().is_some_and(|b| b % 2 == 1));
     json!({ "supported": true, "enabled": enabled, "blockedByWindows": blocked })
 }
@@ -1330,10 +1327,41 @@ fn set_open_at_login(enabled: bool) {
         return;
     };
     let _ = if enabled {
-        key.set_value(LOGIN_ITEM_NAME, &login_command())
+        key.set_value(crate::identity::login_item_name(), &login_command())
     } else {
-        key.delete_value(LOGIN_ITEM_NAME)
+        key.delete_value(crate::identity::login_item_name())
     };
+}
+
+/**
+ * Na abertura (exe instalado): "Abrir com o Windows" aponta para este exe.
+ * Cobre quem veio do Electron com o app em outra pasta e quem usou a versão de
+ * teste do Tauri (nome "WinCare-Tauri"). Não liga nada que estava desligado.
+ */
+pub fn repair_open_at_login() {
+    use winreg::enums::{HKEY_CURRENT_USER, KEY_QUERY_VALUE, KEY_SET_VALUE};
+    use winreg::RegKey;
+    let Ok(key) = RegKey::predef(HKEY_CURRENT_USER)
+        .open_subkey_with_flags(RUN_KEY, KEY_QUERY_VALUE | KEY_SET_VALUE)
+    else {
+        return;
+    };
+    let name = crate::identity::login_item_name();
+    let legacy = crate::identity::migrates_legacy()
+        && key
+            .get_value::<String, _>(crate::identity::LEGACY_LOGIN_ITEM)
+            .is_ok();
+    let current = key.get_value::<String, _>(name).ok();
+    let wanted = login_command();
+    let stale = current
+        .as_ref()
+        .is_some_and(|c| !c.eq_ignore_ascii_case(&wanted));
+    if (legacy || stale) && key.set_value(name, &wanted).is_ok() {
+        crate::log::info("background", "Abrir com o Windows apontado para este exe");
+    }
+    if legacy {
+        let _ = key.delete_value(crate::identity::LEGACY_LOGIN_ITEM);
+    }
 }
 
 /* ------------------------------ Comandos ------------------------------ */

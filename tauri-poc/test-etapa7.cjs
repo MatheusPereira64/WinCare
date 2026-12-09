@@ -2,7 +2,7 @@
  * Teste da etapa 7 no app Tauri (tela Reparo). Não roda nenhum reparo que
  * mude o Windows e não pede administrador:
  *
- *   node tauri-poc/test-etapa7.cjs --exe <wincare-tauri-poc.exe>
+ *   node tauri-poc/test-etapa7.cjs --exe <wincare.exe>
  *
  * 1. Tela Reparo: as ferramentas aparecem e "Verificar disco (somente
  *    leitura)" roda pelo botão, com a saída do CHKDSK na tela.
@@ -17,18 +17,18 @@ const { chromium } = require("@playwright/test");
 const { execFileSync, spawn } = require("child_process");
 const fs = require("fs");
 const path = require("path");
+const { killExe } = require("./kill-exe.cjs");
 
 const PORT = 9223;
-const EXE_NAME = "wincare-tauri-poc.exe";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const exeArg = process.argv.indexOf("--exe");
-if (exeArg < 0) throw new Error("Use --exe <wincare-tauri-poc.exe>");
+if (exeArg < 0) throw new Error("Use --exe <wincare.exe>");
 const EXE = path.resolve(process.argv[exeArg + 1]);
 
 function killAll() {
   try {
-    execFileSync("taskkill", ["/IM", EXE_NAME, "/T", "/F"], { stdio: "ignore" });
+    killExe(EXE);
   } catch {
     /* nada rodando */
   }
