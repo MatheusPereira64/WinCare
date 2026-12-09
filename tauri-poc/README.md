@@ -7,17 +7,18 @@ Esta pasta tem um WinCare em Tauri que usa **a mesma interface React** (o build
 em `../dist`, de `vite.electron.config.ts`), sem mudar nada nela. O Rust injeta
 um `window.wincare` (`src-tauri/src/bridge.js`) com estas funções reais:
 
-| Função           | Como lê no Rust                                                                                                                       |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `systemInfo`     | CPU, memória, C:, tempo ligado (`sysinfo`); Windows, Defender, última atualização, temperatura e GPU (WMI, `src/wmi_info.rs`)         |
-| `disks`          | Unidades, espaço livre, SSD/HDD                                                                                                       |
-| `topProcesses`   | Processos que mais usam CPU e memória                                                                                                 |
-| `processes`      | A mesma lista, no formato da tela Monitoramento                                                                                       |
-| `cpuBreakdown`   | Processador, núcleos e uso por usuário / sistema / ocioso (`GetSystemTimes`)                                                          |
-| `getAppVersion`  | Versão do app                                                                                                                         |
-| Segundo plano    | Bandeja, alertas, notificações, "manter na bandeja", "abrir com o Windows" e idioma (`src/background.rs`, etapa 2)                    |
-| Atualizador      | Versão nova no GitHub, download conferido, troca do exe e volta automática (`src/updater.rs`, etapa 3)                                |
-| Telas da etapa 4 | Inicialização, Programas (desinstalar e sobras) e limpeza de navegadores/apps (`src/startup.rs`, `src/programs.rs`, `src/cleaner.rs`) |
+| Função           | Como lê no Rust                                                                                                                                      |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `systemInfo`     | CPU, memória, C:, tempo ligado (`sysinfo`); Windows, Defender, última atualização, temperatura e GPU (WMI, `src/wmi_info.rs`)                        |
+| `disks`          | Unidades, espaço livre, SSD/HDD                                                                                                                      |
+| `topProcesses`   | Processos que mais usam CPU e memória                                                                                                                |
+| `processes`      | A mesma lista, no formato da tela Monitoramento                                                                                                      |
+| `cpuBreakdown`   | Processador, núcleos e uso por usuário / sistema / ocioso (`GetSystemTimes`)                                                                         |
+| `getAppVersion`  | Versão do app                                                                                                                                        |
+| Segundo plano    | Bandeja, alertas, notificações, "manter na bandeja", "abrir com o Windows" e idioma (`src/background.rs`, etapa 2)                                   |
+| Atualizador      | Versão nova no GitHub, download conferido, troca do exe e volta automática (`src/updater.rs`, etapa 3)                                               |
+| Telas da etapa 4 | Inicialização, Programas (desinstalar e sobras) e limpeza de navegadores/apps (`src/startup.rs`, `src/programs.rs`, `src/cleaner.rs`)                |
+| Telas da etapa 5 | Resto da Limpeza: ferramentas do catálogo, abrir ferramentas do Windows, arquivos esquecidos e otimizar memória (`src/tools.rs`, `src/forgotten.rs`) |
 
 Todas as outras funções do Electron existem na ponte, mas respondem "Ainda não
 disponível na versão Tauri do WinCare". Assim a tela mostra o erro em vez de
@@ -135,9 +136,8 @@ mais um período com as duas versões em paralelo.
    outras telas chamando os scripts PowerShell que já existem.
 3. **Próximas etapas sugeridas:** ~~alertas em segundo plano e notificações~~
    (etapa 2, feita); ~~o atualizador~~ (etapa 3, feita); ~~Inicialização,
-   Programas e limpeza de navegadores~~ (etapa 4, feita); depois o resto da
-   Limpeza (ferramentas do Windows, arquivos esquecidos, otimizar memória),
-   Disco e Reparo.
+   Programas e limpeza de navegadores~~ (etapa 4, feita); ~~o resto da
+   Limpeza~~ (etapa 5, feita); depois Disco e Reparo.
 
 ## Etapa 2 da migração: bandeja, alertas e notificações
 
@@ -292,13 +292,61 @@ dados reais.
 Ainda diferente do Electron: essas ações não entram no Histórico (o histórico
 de manutenção não foi migrado); o pedido de administrador de verdade (UAC) para
 sobras de sistema e programas instalados para todos os usuários não foi
-testado com um clique, só o modo elevado chamado direto. Na tela Limpeza,
-"Arquivos esquecidos", "Otimizar memória" e as ferramentas do Windows ainda
-respondem "não disponível".
+testado com um clique, só o modo elevado chamado direto. (O resto da tela
+Limpeza veio na etapa 5.)
+
+## Etapa 5 da migração: o resto da tela Limpeza
+
+Com isso a tela Limpeza inteira roda em Rust, sem nenhum "não disponível":
+
+| Parte da tela                    | Electron                                           | Tauri                                                           |
+| -------------------------------- | -------------------------------------------------- | --------------------------------------------------------------- |
+| Limpar temporários               | PowerShell (linha de comando vinda da tela)        | Rust (`%TEMP%` e `%WINDIR%\Temp`, arquivo em uso fica)          |
+| Limpar Prefetch (administrador)  | PowerShell elevado                                 | O próprio exe como administrador (`--elevated-tool=prefetch`)   |
+| Limpar cache do Windows (ícones) | PowerShell: fecha o Explorer, apaga `*.db`, reabre | O mesmo, em Rust                                                |
+| Abrir Limpeza de Disco e outras  | `cmd.exe start …`                                  | `ShellExecuteEx`, só ferramentas do Windows da lista            |
+| Arquivos esquecidos              | Node (Downloads e Área de Trabalho)                | Rust, mesmas regras (instalador > 14 dias, downloads antigos)   |
+| Otimizar memória                 | PowerShell compilando C# na hora                   | `EmptyWorkingSet` direto (+ lista de espera como administrador) |
+
+- **A tela não manda mais comando para rodar.** No Electron, o catálogo
+  (`src/lib/wincare/tools.ts`) envia a linha de comando inteira e o processo
+  principal a roda no `cmd.exe`. Aqui a linha só identifica a ferramenta: ela é
+  comparada com o texto exato do `tools.ts` (embutido no exe na compilação, e
+  um teste falha se as duas pontas se desencontrarem) e a ferramenta roda em
+  Rust. Linha fora do catálogo responde "não disponível". "Abrir" só aceita as
+  ferramentas do Windows do catálogo, `ms-settings:` e `windowsdefender://`.
+- **Administrador por id fixo:** o modo elevado recebe só o nome da ferramenta
+  (`temp`, `prefetch`, `icon-cache`), nada de linha de comando.
+- Deve valer também para outras telas: os botões que abrem Configurações do
+  Windows, Windows Update, Segurança do Windows e Gerenciador de Dispositivos
+  (Sistema, Programas, Configurações) usam o mesmo caminho. Testado só a regra
+  de quais endereços abrem, não o clique em cada botão.
+- Exe de 11,6 MB (era 11,5 MB).
+
+**Teste de ponta a ponta** (`test-etapa5.cjs`; só mexe num arquivo de teste
+criado em Downloads e em pastas de teste):
+
+```powershell
+node tauri-poc/test-etapa5.cjs --exe tauri-poc/src-tauri/target/release/wincare-tauri-poc.exe
+```
+
+| Cenário                        | O que confere                                                                          | Resultado |
+| ------------------------------ | -------------------------------------------------------------------------------------- | --------- |
+| Comando fora do catálogo       | `run("del /s /q …")` é recusado sem rodar nada                                         | passou    |
+| Prefetch sem administrador     | responde "permissão negada" em vez de "limpo" (o Windows nem deixa listar)             | passou    |
+| Otimizar memória               | 342 processos esvaziados, ~2,6 GB a menos em uso logo depois                           | passou    |
+| Arquivos esquecidos            | instalador de teste com 60 dias aparece e vai para a Lixeira; ids inventados recusados | passou    |
+| Ferramentas como administrador | temporários e Prefetch (pastas de teste) apagados; ferramenta fora da lista recusada   | passou    |
+
+Também conferido na tela: Otimizar memória, Navegadores e aplicativos,
+Arquivos esquecidos (34 instaladores, 3,2 GB) e os cartões das ferramentas.
+
+Não testado de verdade: "Limpar cache do Windows" (reinicia o Explorer do
+usuário) e o pedido de administrador (UAC) com um clique; o modo elevado foi
+chamado direto. Como na etapa 4, nada disso entra no Histórico ainda.
 
 ## O que ficou de fora
 
-Resto da Limpeza (ferramentas do Windows, arquivos esquecidos, otimizar
-memória), Disco, Reparo, agendamento, histórico e resumo semanal, instalador,
-encerrar processos, reabrir como administrador, temperatura/memória total da
+Disco (mapa, busca, duplicados, fotos parecidas), Reparo, agendamento,
+histórico e resumo semanal, instalador, encerrar processos, reabrir como administrador, temperatura/memória total da
 GPU e o exe do Tauri no workflow de release.

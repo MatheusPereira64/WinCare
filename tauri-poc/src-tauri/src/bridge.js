@@ -60,7 +60,7 @@
     // Só ajustam a aparência da janela no Electron: aqui não fazem nada.
     setNativeTheme: async () => ({ ok: true }),
     setZoomFactor: () => {},
-    isElevated: async () => false,
+    isElevated: () => invoke("is_elevated"),
     // Etapa 2: bandeja, alertas e notificações (src/background.rs).
     backgroundState: () => invoke("background_state"),
     setBackgroundSettings: (patch) => invoke("set_background_settings", { patch: patch || {} }),
@@ -89,6 +89,21 @@
     uninstallProgram: (id) => invoke("uninstall_program", { id: String(id || "") }),
     scanLeftovers: (id) => invoke("scan_leftovers", { id: String(id || "") }),
     removeLeftovers: (ids) => invoke("remove_leftovers", { ids: (ids || []).map(String) }),
+    // Etapa 5: ferramentas do catálogo (src/tools.rs). A linha de comando só
+    // identifica a ferramenta; a que não for do catálogo não roda.
+    run: async (command, onData, options = {}) => {
+      const out = await invoke("run_tool", {
+        command: String(command || ""),
+        elevated: !!(options && options.elevated),
+      });
+      if (!out || out.unavailable) throw unavailable("run");
+      if (out.output && typeof onData === "function") onData(out.output);
+      return { code: out.code, result: out.result, output: out.output };
+    },
+    optimizeMemory: () => invoke("optimize_memory"),
+    storageForgotten: (age) => invoke("storage_forgotten", { age: String(age || "180d") }),
+    storageTrash: (ids) => invoke("storage_trash", { ids: (ids || []).map(String) }),
+    storageReveal: (id) => invoke("storage_reveal", { id: String(id || "") }),
     // Chamada que a interface faz sem tratar erro: resposta neutra.
     shortcuts: async () => ({ supported: false }),
   };

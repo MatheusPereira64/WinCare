@@ -210,6 +210,32 @@ pub fn trash(path: &Path) -> Result<(), String> {
 
 /* ------------------------------ Abrir e esperar ------------------------------ */
 
+/** Abre arquivo, ferramenta ou endereço pelo Windows (como um clique duplo). */
+pub fn shell_open(target: &str) -> bool {
+    let verb = wide("open");
+    let file = wide(target);
+    let mut info = SHELLEXECUTEINFOW {
+        cbSize: std::mem::size_of::<SHELLEXECUTEINFOW>() as u32,
+        fMask: SEE_MASK_NOASYNC,
+        lpVerb: PCWSTR(verb.as_ptr()),
+        lpFile: PCWSTR(file.as_ptr()),
+        nShow: 1,
+        ..Default::default()
+    };
+    // SAFETY: textos vivos até o fim da chamada.
+    unsafe { ShellExecuteExW(&mut info).is_ok() }
+}
+
+/** Mostra o arquivo selecionado no Explorador. */
+pub fn reveal(path: &Path) -> bool {
+    use std::os::windows::process::CommandExt;
+    // O Explorer só entende /select,"caminho" (aspas só no caminho).
+    std::process::Command::new("explorer.exe")
+        .raw_arg(format!("/select,\"{}\"", path.display()))
+        .spawn()
+        .is_ok()
+}
+
 pub enum RunResult {
     Exited(u32),
     Cancelled,

@@ -14,9 +14,11 @@
 mod alerts;
 mod background;
 mod cleaner;
+mod forgotten;
 mod i18n;
 mod programs;
 mod startup;
+mod tools;
 mod updater;
 mod winshell;
 mod wmi_info;
@@ -523,8 +525,52 @@ async fn remove_leftovers(app: AppHandle, ids: Vec<String>) -> serde_json::Value
     blocking(move || programs::remove_leftovers(&ids, &dir)).await
 }
 
+// Etapa 5: resto da Limpeza (ferramentas, arquivos esquecidos, memória).
+#[tauri::command]
+async fn run_tool(command: String, elevated: bool) -> serde_json::Value {
+    blocking(move || {
+        if tools::is_launcher(&command) {
+            tools::open_target(&command)
+        } else {
+            tools::run(&command, elevated)
+        }
+    })
+    .await
+}
+
+#[tauri::command]
+fn is_elevated() -> bool {
+    winshell::is_admin()
+}
+
+#[tauri::command]
+async fn optimize_memory() -> serde_json::Value {
+    blocking(tools::optimize_memory).await
+}
+
+#[tauri::command]
+async fn storage_forgotten(app: AppHandle, age: String) -> serde_json::Value {
+    let downloads = app.path().download_dir().ok();
+    let desktop = app.path().desktop_dir().ok();
+    blocking(move || forgotten::scan(&age, downloads, desktop)).await
+}
+
+#[tauri::command]
+async fn storage_trash(ids: Vec<String>) -> serde_json::Value {
+    blocking(move || forgotten::trash(&ids)).await
+}
+
+#[tauri::command]
+async fn storage_reveal(id: String) -> serde_json::Value {
+    blocking(move || forgotten::reveal(&id)).await
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
+    // Aberto como administrador só para uma ferramenta da Limpeza (ex.: Prefetch).
+    if let Some(code) = tools::run_elevated_tool(&args) {
+        std::process::exit(code);
+    }
     // Aberto como administrador só para apagar sobras de sistema: sem janela.
     if let Some(code) = programs::run_elevated_job(&args) {
         std::process::exit(code);
@@ -576,6 +622,12 @@ fn main() {
             uninstall_program,
             scan_leftovers,
             remove_leftovers,
+            run_tool,
+            is_elevated,
+            optimize_memory,
+            storage_forgotten,
+            storage_trash,
+            storage_reveal,
         ])
         .setup(move |app| {
             let dir = data_dir(app.handle());
