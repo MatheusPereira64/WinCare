@@ -936,8 +936,8 @@ type AppPids = HashMap<String, (String, Vec<u32>)>;
 static LAST_APPS: Mutex<Option<AppPids>> = Mutex::new(None);
 static RUNNING: Mutex<()> = Mutex::new(());
 
-/** Mede por ~15 s e analisa. `cpu_temp`: a última leitura do monitor, se houver. */
-pub fn run(cpu_temp: Option<f64>) -> Value {
+/** Mede por ~15 s e analisa. Temperaturas: a última leitura do monitor, se houver. */
+pub fn run(cpu_temp: Option<f64>, gpu_temp: Option<f64>) -> Value {
     // Um por vez: um segundo pedido espera a medição em andamento.
     let _running = RUNNING.lock().unwrap();
     let Ok(con) = WMIConnection::new() else {
@@ -1036,7 +1036,7 @@ pub fn run(cpu_temp: Option<f64>) -> Value {
             uptime_sec: sysinfo::System::uptime().ok(),
             system_drive: system_drive(),
             cpu_temp,
-            gpu_temp: None,
+            gpu_temp,
         },
     );
     let result = analyze(&measure);

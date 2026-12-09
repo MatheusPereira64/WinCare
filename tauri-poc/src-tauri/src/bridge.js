@@ -57,9 +57,13 @@
     topProcesses: () => invoke("top_processes"),
     processes: () => invoke("processes"),
     cpuBreakdown: () => invoke("cpu_breakdown"),
-    // Só ajustam a aparência da janela no Electron: aqui não fazem nada.
+    // Só ajusta a aparência da janela no Electron: aqui não faz nada.
     setNativeTheme: async () => ({ ok: true }),
-    setZoomFactor: () => {},
+    // A tela guarda o zoom nas Configurações e manda aplicar (0,8 a 2).
+    setZoomFactor: (factor) => {
+      const value = Number(factor);
+      if (Number.isFinite(value)) invoke("set_zoom", { factor: value }).catch(() => {});
+    },
     isElevated: () => invoke("is_elevated"),
     // Etapa 2: bandeja, alertas e notificações (src/background.rs).
     backgroundState: () => invoke("background_state"),
@@ -197,9 +201,94 @@
     diskHealth: (details) => invoke("disk_health", { details: !!details }),
     diskUsage: () => invoke("disk_usage"),
     clearDiskFolder: (id) => invoke("clear_disk_folder", { id: String(id || "") }),
-    // Chamada que a interface faz sem tratar erro: resposta neutra.
-    shortcuts: async () => ({ supported: false }),
+    // Etapa 12: detalhes (exportar, atalhos, tempo de inicialização,
+    // Bluetooth, mini painel da bandeja, teclado).
+    exportTable: (payload) =>
+      invoke("export_table", { payload: payload && typeof payload === "object" ? payload : {} }),
+    saveTextFile: (content, defaultName, title) =>
+      invoke("save_text_file", {
+        content: String(content ?? ""),
+        defaultName: String(defaultName || ""),
+        title: typeof title === "string" ? title : "",
+      }),
+    // O histórico local fica no localStorage da página (o mesmo em todas as janelas).
+    clearStorage: async () => {
+      try {
+        window.localStorage.clear();
+        return { ok: true };
+      } catch {
+        return { ok: false };
+      }
+    },
+    shortcuts: () => invoke("shortcuts_state"),
+    setShortcuts: (patch) => {
+      const clean = {};
+      for (const key of ["startMenu", "desktop"]) {
+        if (typeof patch?.[key] === "boolean") clean[key] = patch[key];
+      }
+      return invoke("set_shortcuts", { patch: clean });
+    },
+    bootTimes: () => invoke("boot_times"),
+    bluetooth: () => invoke("bluetooth"),
+    panelExpand: (expanded) => invoke("panel_expand", { expanded: !!expanded }),
+    panelClose: () => invoke("panel_close"),
+    panelOpenApp: (to) => invoke("panel_open_app", { to: String(to || "/") }),
+    onPanelVisibility: (handler) =>
+      on("panelVisibility")((visible) => typeof handler === "function" && handler(!!visible)),
+    onZoomCommand: on("zoomCommand"),
+    onPageShortcut: on("pageShortcut"),
+    // No Electron vem do menu "Exibir"; aqui não há menu (F1 e "?" já abrem na tela).
+    onShowShortcuts: on("showShortcuts"),
   };
+
+  /*
+   * Teclado que o processo principal do Electron tratava (before-input-event):
+   * Ctrl +/−/0 e Ctrl + roda do mouse (zoom), Alt+1…9/0 (páginas) e Esc no
+   * mini painel. Mesmas regras de electron/window-ui.cjs.
+   */
+  const ZOOM_IN = new Set(["+", "=", "Add"]);
+  const ZOOM_OUT = new Set(["-", "_", "Subtract"]);
+  window.addEventListener(
+    "keydown",
+    (event) => {
+      if (window.__WINCARE_PANEL__ && event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        invoke("panel_escape").catch(() => {});
+        return;
+      }
+      // Ctrl+Alt é AltGr no Windows (digita símbolos): fica de fora.
+      if ((event.ctrlKey || event.metaKey) && !event.altKey) {
+        const { key, code } = event;
+        let zoom = null;
+        if (ZOOM_IN.has(key) || code === "NumpadAdd") zoom = "in";
+        else if (ZOOM_OUT.has(key) || code === "NumpadSubtract") zoom = "out";
+        else if (key === "0" || code === "Digit0" || code === "Numpad0") zoom = "reset";
+        if (zoom) {
+          event.preventDefault();
+          window.__wincareEmit("zoomCommand", zoom);
+        }
+        return;
+      }
+      if (event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+        const digit = /^Digit([0-9])$/.exec(event.code || "");
+        if (digit) {
+          event.preventDefault();
+          window.__wincareEmit("pageShortcut", digit[1]);
+        }
+      }
+    },
+    true,
+  );
+  window.addEventListener(
+    "wheel",
+    (event) => {
+      if (!event.ctrlKey || !event.deltaY) return;
+      event.preventDefault();
+      window.__wincareEmit("zoomCommand", event.deltaY < 0 ? "in" : "out");
+    },
+    { passive: false, capture: true },
+  );
 
   window.wincare = new Proxy(IMPL, {
     get(target, prop) {

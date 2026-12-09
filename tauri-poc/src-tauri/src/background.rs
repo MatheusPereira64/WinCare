@@ -437,13 +437,16 @@ impl Readers<'_> {
             }
             "temperature" => {
                 // Janela aberta: a tela já lê; senão uma consulta ao WMI.
-                let cpu = match self.wmi.recent_cpu_temperature(RECENT_INFO_MS) {
+                let (cpu, gpu) = match self.wmi.recent_temperatures(RECENT_INFO_MS) {
                     Some(v) => v,
-                    None => self.cimv2.and_then(wmi_info::cpu_temperature),
+                    None => (
+                        self.cimv2.and_then(wmi_info::cpu_temperature),
+                        crate::gpu::read().temperature,
+                    ),
                 };
                 Reading::Temp(alerts::TempReading {
                     cpu: cpu.map(f64::from),
-                    gpu: None,
+                    gpu: gpu.map(f64::from),
                 })
             }
             "defender" => Reading::Defender(alerts::DefenderReading {

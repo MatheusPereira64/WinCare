@@ -4185,6 +4185,7 @@ dependencies = [
  "tauri-build",
  "tauri-winrt-notification",
  "ureq",
+ "webview2-com",
  "windows",
  "winreg",
  "wmi",

@@ -13,16 +13,22 @@
 
 mod alerts;
 mod background;
+mod bluetooth;
+mod boot;
 mod cleaner;
 mod disk;
+mod export;
 mod forgotten;
+mod gpu;
 mod history;
 mod i18n;
 mod network;
+mod panel;
 mod processes;
 mod programs;
 mod repair;
 mod scheduler;
+mod shortcuts;
 mod slow;
 mod snapshots;
 mod startup;
@@ -43,7 +49,7 @@ use tauri::{AppHandle, Manager, State, WebviewUrl, WebviewWindowBuilder};
 
 use background::Background;
 
-const BRIDGE: &str = include_str!("bridge.js");
+pub(crate) const BRIDGE: &str = include_str!("bridge.js");
 const GB: f64 = 1024.0 * 1024.0 * 1024.0;
 
 /** Uma só leitura do sistema: a CPU precisa de duas amostras para dar %. */
@@ -256,12 +262,15 @@ fn system_info(metrics: State<Metrics>, wmi: State<Arc<wmi_info::WmiCache>>) -> 
         memory_temperature: None,
         gpu_name: extra.gpu_name,
         gpu_usage: extra.gpu_usage,
-        // Temperatura e memória total da GPU vêm do nvidia-smi / ADL da AMD no
-        // Electron: fora desta etapa.
-        gpu_temperature: None,
+        gpu_temperature: extra.gpu_temperature,
         gpu_memory_used_mb: extra.gpu_memory_used_mb,
-        gpu_memory_total_mb: None,
-        gpu_memory_usage: None,
+        gpu_memory_total_mb: extra.gpu_memory_total_mb,
+        gpu_memory_usage: match (extra.gpu_memory_used_mb, extra.gpu_memory_total_mb) {
+            (Some(used), Some(total)) if total > 0 => {
+                Some(((used as f64 / total as f64) * 100.0).round() as u32)
+            }
+            _ => None,
+        },
     }
 }
 
@@ -783,13 +792,96 @@ async fn clear_disk_folder(id: String) -> serde_json::Value {
     .await
 }
 
+// Etapa 12: detalhes (src/export.rs, src/shortcuts.rs, src/boot.rs,
+// src/bluetooth.rs, src/panel.rs, src/gpu.rs).
+#[tauri::command]
+async fn export_table(
+    app: AppHandle,
+    window: tauri::Window,
+    payload: serde_json::Value,
+) -> serde_json::Value {
+    let owner = window.hwnd().ok().map(|h| h.0 as isize);
+    export::export_table(&app, payload, owner).await
+}
+
+#[tauri::command]
+async fn save_text_file(
+    window: tauri::Window,
+    content: String,
+    default_name: String,
+    title: String,
+) -> serde_json::Value {
+    let owner = window.hwnd().ok().map(|h| h.0 as isize);
+    blocking(move || export::save_text_file(&content, &default_name, &title, owner)).await
+}
+
+#[tauri::command]
+async fn shortcuts_state() -> serde_json::Value {
+    blocking(shortcuts::state).await
+}
+
+#[tauri::command]
+async fn set_shortcuts(patch: serde_json::Value) -> serde_json::Value {
+    blocking(move || shortcuts::set(&patch)).await
+}
+
+#[tauri::command]
+async fn boot_times() -> serde_json::Value {
+    blocking(|| boot::read(forgotten::now_ms(), &history::read().events)).await
+}
+
+#[tauri::command]
+async fn bluetooth() -> serde_json::Value {
+    blocking(bluetooth::status).await
+}
+
+#[tauri::command]
+fn panel_expand(app: AppHandle, expanded: bool) -> serde_json::Value {
+    panel::set_expanded(&app, expanded)
+}
+
+#[tauri::command]
+fn panel_close(app: AppHandle) -> serde_json::Value {
+    panel::hide(&app);
+    serde_json::json!({ "ok": true })
+}
+
+#[tauri::command]
+fn panel_escape(app: AppHandle) {
+    panel::escape(&app);
+}
+
+#[tauri::command]
+fn panel_open_app(app: AppHandle, bg: State<Arc<Background>>, to: String) -> serde_json::Value {
+    panel::hide(&app);
+    bg.open_app(Some(&to), None);
+    serde_json::json!({ "ok": true })
+}
+
+/** Zoom da interface (a tela guarda o nível nas Configurações e manda aplicar). */
+#[tauri::command]
+fn set_zoom(window: tauri::WebviewWindow, factor: f64) {
+    if factor.is_finite() {
+        let _ = window.set_zoom(factor.clamp(0.8, 2.0));
+    }
+}
+
 // Etapa 11: tela Inteligência, "PC lento" e encerrar processos
 // (src/slow.rs, src/processes.rs, perfis de energia em src/system.rs).
 #[tauri::command]
 async fn slow_check(wmi: State<'_, Arc<wmi_info::WmiCache>>) -> Result<serde_json::Value, ()> {
     // Temperatura do processador: a leitura do monitor dos últimos 2 minutos.
-    let temp = wmi.recent_cpu_temperature(120_000).flatten().map(f64::from);
-    Ok(blocking(move || slow::run(temp)).await)
+    // A da placa de vídeo, se não houver leitura recente, vem do driver na hora.
+    let recent = wmi.recent_temperatures(120_000);
+    Ok(blocking(move || {
+        let cpu = recent.and_then(|t| t.0).map(f64::from);
+        let gpu = match recent {
+            Some((_, gpu)) => gpu,
+            None => gpu::read().temperature,
+        };
+        slow::run(cpu, gpu.map(f64::from))
+    })
+    .await)
 }
 
 #[tauri::command]
@@ -1024,8 +1116,31 @@ fn main() {
             slow_check_end_app,
             end_process,
             power_plan,
+            export_table,
+            save_text_file,
+            shortcuts_state,
+            set_shortcuts,
+            boot_times,
+            bluetooth,
+            panel_expand,
+            panel_close,
+            panel_escape,
+            panel_open_app,
+            set_zoom,
         ])
         .setup(move |app| {
+            shortcuts::set_process_app_id();
+            panel::start_release(app.handle());
+            // WINCARE_TEST_OPEN_PANEL: só para o teste automático (vem do ambiente
+            // de quem abriu o exe), no lugar de clicar no ícone da bandeja.
+            if std::env::var_os("WINCARE_TEST_OPEN_PANEL").is_some() {
+                let handle = app.handle().clone();
+                std::thread::spawn(move || {
+                    std::thread::sleep(std::time::Duration::from_secs(3));
+                    let inner = handle.clone();
+                    let _ = handle.run_on_main_thread(move || panel::toggle(&inner, None));
+                });
+            }
             let dir = data_dir(app.handle());
             i18n::init(&dir);
             // Histórico: a tela atualiza sozinha quando algo é registrado.
@@ -1046,15 +1161,23 @@ fn main() {
                         bg.handle_menu(event.id.as_ref());
                     }
                 })
-                .on_tray_icon_event(|tray, event| {
-                    if let TrayIconEvent::Click {
+                // Clique: mini painel; duplo clique: o app; mouse em cima: prepara o painel.
+                .on_tray_icon_event(|tray, event| match event {
+                    TrayIconEvent::Click {
                         button: MouseButton::Left,
                         button_state: MouseButtonState::Up,
+                        position,
                         ..
-                    } = event
-                    {
+                    } => panel::toggle(tray.app_handle(), Some((position.x, position.y))),
+                    TrayIconEvent::DoubleClick {
+                        button: MouseButton::Left,
+                        ..
+                    } => {
+                        panel::hide(tray.app_handle());
                         show_main(tray.app_handle());
                     }
+                    TrayIconEvent::Enter { .. } => panel::prepare(tray.app_handle()),
+                    _ => {}
                 })
                 .build(app)?;
             // Atualizações de programas: a fila continua ao trocar de tela.

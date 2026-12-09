@@ -720,8 +720,75 @@ mesma do Electron.
 Não testado de verdade: trocar de perfil de energia (o teste não muda o plano
 ativo) e encerrar um programa que roda como administrador.
 
+## Etapa 12 da migração: detalhes
+
+O resto das funções da ponte, em Rust:
+
+| Parte                                           | Electron                                               | Tauri                                                              |
+| ----------------------------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------ |
+| Exportar tabela                                 | CSV, Excel, PDF, HTML e texto; "Salvar como"           | Igual; o PDF é impresso por um WebView2 escondido                  |
+| Salvar texto (relatório, histórico em CSV/JSON) | "Salvar como" e grava                                  | Igual                                                              |
+| Atalhos (Menu Iniciar, Área de Trabalho)        | `shell.writeShortcutLink`                              | API do Windows (IShellLink), com o AppUserModelID do app           |
+| Tempo de inicialização                          | PowerShell (`Get-WinEvent`)                            | API do log de eventos; mesmas regras de boot, login e programas    |
+| Bluetooth (mini painel)                         | PowerShell (`Get-PnpDevice`)                           | API de dispositivos do Windows (SetupAPI), mesmas regras           |
+| Temperatura da placa de vídeo                   | `nvidia-smi` ou ADL da AMD por um script do PowerShell | `nvidia-smi` ou a ADL chamada direto                               |
+| Mini painel da bandeja                          | Janela sem moldura com a rota `#/painel`               | Igual: clique abre, duplo clique abre o app, some ao perder o foco |
+| Zoom e Alt+número                               | Processo principal (teclas antes da página)            | A ponte, com as mesmas regras de teclas                            |
+| Limpar histórico local                          | Apaga o armazenamento da página                        | Igual                                                              |
+
+- **Atalhos:** o da PoC se chama "WinCare (Tauri).lnk", para não sobrescrever
+  o "WinCare.lnk" do WinCare em Electron. A PoC não cria atalho sozinha ao
+  abrir; só quando o usuário liga em Configurações. Só apaga atalho com o
+  identificador do próprio app.
+- **Memória da placa de vídeo:** o total vem do registro do driver. O Electron
+  não mostrava o total em placas AMD; aqui mostra (12 GB neste PC).
+- A temperatura da placa de vídeo também entra nos alertas e no "PC lento",
+  como no Electron.
+- O Excel é um ZIP sem compressão: o Office abre igual e não precisa de mais
+  uma biblioteca. O conteúdo (XML) é o mesmo do Electron.
+- O mini painel sai da memória depois de 10 min escondido, como no Electron.
+- Ficam sem função, porque a interface não usa: `getLogPath`, `storageIntel` e
+  `onShowShortcuts` (vem do menu do Electron; F1 e "?" já abrem a ajuda).
+- Exe de 13,3 MB (13.257.728 bytes, era 13.102.592).
+
+**Teste de ponta a ponta** (`test-etapa12.cjs`). Compara com o código do
+próprio Electron (`exporter.cjs`, `boot-times.cjs`) e com o PowerShell.
+Arquivos e atalhos vão para pastas temporárias do teste, apagadas no fim. O
+painel abre sozinho (`WINCARE_TEST_OPEN_PANEL`), sem clicar na bandeja.
+
+```powershell
+node tauri-poc/test-etapa12.cjs --exe tauri-poc/src-tauri/target/release/wincare-tauri-poc.exe
+```
+
+| Cenário                      | O que confere                                                     | Resultado |
+| ---------------------------- | ----------------------------------------------------------------- | --------- |
+| Exportar CSV                 | igual ao do Electron, byte a byte                                 | passou    |
+| Exportar Excel               | as 6 partes com o mesmo XML do Electron                           | passou    |
+| Exportar texto, HTML e PDF   | título, data, células escapadas; PDF de 34 KB                     | passou    |
+| Salvar texto                 | grava o conteúdo pedido                                           | passou    |
+| Atalhos                      | criados apontando para o exe; removidos; o de outro programa fica | passou    |
+| Tempo de inicialização       | 20 boots iguais aos do Electron com os mesmos eventos             | passou    |
+| Bluetooth                    | PC sem Bluetooth, como o `Get-PnpDevice`                          | passou    |
+| Placa de vídeo               | 36 °C (Electron: 36 °C); 1,8 de 12 GB em uso                      | passou    |
+| Ctrl +, −, 0 e roda do mouse | viram comandos de zoom; Ctrl+Alt (AltGr) não                      | passou    |
+| Zoom da janela               | 100% → 125% e volta                                               | passou    |
+| Alt+2                        | abre o Monitoramento                                              | passou    |
+| Limpar histórico local       | apaga o armazenamento da página                                   | passou    |
+| Mini painel                  | 392 px; com o detalhe aberto, 798 px; Esc esconde                 | passou    |
+| Abrir o app pelo painel      | o app abre na tela pedida (Disco)                                 | passou    |
+
+Os testes do Rust (82) cobrem também: pareamento dos boots e a comparação
+antes/depois, aparelhos Bluetooth repetidos, saída do `nvidia-smi`, CRC e ZIP
+do Excel, nomes de arquivo e criar/ler/apagar atalho.
+
+**Achado:** o teste "Limpar histórico local" apaga de verdade o armazenamento
+da página, que fica no perfil do WebView2 do app (o mesmo fora do teste).
+Agora o teste guarda tudo antes e devolve depois.
+
+Não testado de verdade: clicar no ícone da bandeja (o teste abre o painel por
+variável de ambiente), Bluetooth com aparelhos, placa NVIDIA, e a janela "Salvar
+como" (o teste usa uma pasta fixa).
+
 ## O que ficou de fora
 
-Instalador, exportar tabela (e o histórico em CSV/JSON),
-temperatura/memória total da GPU, Bluetooth do mini painel e o exe do Tauri no
-workflow de release.
+Instalador e o exe do Tauri no workflow de release.

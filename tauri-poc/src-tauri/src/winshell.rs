@@ -337,6 +337,73 @@ pub fn pick_folder(title: &str, owner: Option<isize>) -> Option<PathBuf> {
 }
 
 /**
+ * Janela "Salvar como" do Windows: o destino sempre vem daqui, nunca da tela.
+ * `filters`: (nome, extensão sem ponto); a primeira é a padrão.
+ */
+pub fn pick_save_file(
+    title: &str,
+    default_name: &str,
+    filters: &[(String, String)],
+    owner: Option<isize>,
+) -> Option<PathBuf> {
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::System::Com::CoTaskMemFree;
+    use windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
+    use windows::Win32::UI::Shell::{
+        FileSaveDialog, IFileSaveDialog, FOS_FORCEFILESYSTEM, FOS_OVERWRITEPROMPT,
+        SIGDN_FILESYSPATH,
+    };
+    com_init();
+    // SAFETY: diálogo COM nesta thread; os textos ficam vivos até o Show terminar.
+    unsafe {
+        let dialog: IFileSaveDialog =
+            CoCreateInstance(&FileSaveDialog, None, CLSCTX_INPROC_SERVER).ok()?;
+        let options = dialog.GetOptions().ok()?;
+        dialog
+            .SetOptions(options | FOS_FORCEFILESYSTEM | FOS_OVERWRITEPROMPT)
+            .ok()?;
+        let texts: Vec<(Vec<u16>, Vec<u16>)> = filters
+            .iter()
+            .map(|(name, ext)| {
+                let spec = if ext == "*" {
+                    "*.*".to_string()
+                } else {
+                    format!("*.{ext}")
+                };
+                (wide(name), wide(&spec))
+            })
+            .collect();
+        let specs: Vec<COMDLG_FILTERSPEC> = texts
+            .iter()
+            .map(|(name, spec)| COMDLG_FILTERSPEC {
+                pszName: PCWSTR(name.as_ptr()),
+                pszSpec: PCWSTR(spec.as_ptr()),
+            })
+            .collect();
+        if !specs.is_empty() {
+            dialog.SetFileTypes(&specs).ok()?;
+        }
+        // Sem extensão digitada, o Windows completa com a do filtro escolhido.
+        if let Some((_, ext)) = filters.first().filter(|f| f.1 != "*") {
+            let wext = wide(ext);
+            let _ = dialog.SetDefaultExtension(PCWSTR(wext.as_ptr()));
+        }
+        let wtitle = wide(title);
+        let _ = dialog.SetTitle(PCWSTR(wtitle.as_ptr()));
+        let wname = wide(default_name);
+        let _ = dialog.SetFileName(PCWSTR(wname.as_ptr()));
+        dialog
+            .Show(owner.map(|h| HWND(h as *mut core::ffi::c_void)))
+            .ok()?;
+        let item = dialog.GetResult().ok()?;
+        let name = item.GetDisplayName(SIGDN_FILESYSPATH).ok()?;
+        let path = name.to_string().ok();
+        CoTaskMemFree(Some(name.0 as *const core::ffi::c_void));
+        path.map(PathBuf::from)
+    }
+}
+
+/**
  * Miniatura do Windows (a mesma do Explorer) em RGBA, cabendo em `size`×`size`,
  * como o `nativeImage.createThumbnailFromPath` do Electron. Precisa de COM.
  */

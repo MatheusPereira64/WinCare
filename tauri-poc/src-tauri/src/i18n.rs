@@ -310,6 +310,43 @@ pub fn local_parts(ms: u64) -> Option<LocalTime> {
     })
 }
 
+/** Idioma no formato do Intl ("pt-BR", "en-US", "es-ES"), como o intlLocale do Electron. */
+pub fn intl_locale() -> &'static str {
+    match current() {
+        Locale::Pt => "pt-BR",
+        Locale::En => "en-US",
+        Locale::Es => "es-ES",
+    }
+}
+
+/** "09/12/2026, 14:03:22" / "12/9/2026, 2:03:22 PM" / "9/12/2026, 14:03:22" (toLocaleString). */
+pub fn date_time(ms: u64) -> String {
+    let Some(st) = local_time(ms) else {
+        return String::new();
+    };
+    match current() {
+        Locale::Pt => format!(
+            "{:02}/{:02}/{}, {:02}:{:02}:{:02}",
+            st.day, st.month, st.year, st.hour, st.minute, st.second
+        ),
+        Locale::Es => format!(
+            "{}/{}/{}, {:02}:{:02}:{:02}",
+            st.day, st.month, st.year, st.hour, st.minute, st.second
+        ),
+        Locale::En => {
+            let h12 = match st.hour % 12 {
+                0 => 12,
+                h => h,
+            };
+            let ampm = if st.hour < 12 { "AM" } else { "PM" };
+            format!(
+                "{}/{}/{}, {}:{:02}:{:02} {ampm}",
+                st.month, st.day, st.year, h12, st.minute, st.second
+            )
+        }
+    }
+}
+
 /** Dia local "2026-11-03": a média diária segue o calendário do usuário. */
 pub fn local_day(ms: u64) -> String {
     local_parts(ms)

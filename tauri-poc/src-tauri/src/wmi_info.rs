@@ -29,6 +29,8 @@ pub struct Extra {
     pub gpu_name: Option<String>,
     pub gpu_usage: Option<u32>,
     pub gpu_memory_used_mb: Option<u64>,
+    pub gpu_temperature: Option<u32>,
+    pub gpu_memory_total_mb: Option<u64>,
 }
 
 #[derive(Default)]
@@ -54,13 +56,15 @@ impl WmiCache {
     }
 
     /**
-     * Temperatura da CPU lida há pouco para a tela (janela aberta), sem pedir
-     * leitura nova: os alertas aproveitam em vez de ler de novo.
+     * Temperaturas (processador, placa de vídeo) lidas há pouco para a tela,
+     * sem pedir leitura nova: os alertas e o "PC lento" aproveitam.
      */
-    pub fn recent_cpu_temperature(&self, max_age_ms: u64) -> Option<Option<u32>> {
+    pub fn recent_temperatures(&self, max_age_ms: u64) -> Option<(Option<u32>, Option<u32>)> {
         let at = self.fast_at.load(Ordering::Relaxed);
-        (at > 0 && now_ms().saturating_sub(at) < max_age_ms)
-            .then(|| self.data.lock().unwrap().cpu_temperature)
+        (at > 0 && now_ms().saturating_sub(at) < max_age_ms).then(|| {
+            let data = self.data.lock().unwrap();
+            (data.cpu_temperature, data.gpu_temperature)
+        })
     }
 }
 
@@ -147,6 +151,7 @@ fn read_slow(cimv2: &WMIConnection, out: &mut Extra) {
         .iter()
         .filter_map(|r| text(r.get("Name")))
         .find(|n| !n.contains("Microsoft Basic") && !n.contains("Remote Desktop"));
+    out.gpu_memory_total_mb = crate::gpu::memory_total_mb();
 }
 
 /** Proteção em tempo real do Defender (None = não deu para ler). */
@@ -207,6 +212,18 @@ fn read_fast(cimv2: &WMIConnection, out: &mut Extra) {
     .fold(None, |acc: Option<f64>, v| Some(acc.map_or(v, |a| a.max(v))))
     .filter(|v| *v > 0.0)
     .map(|v| (v / (1024.0 * 1024.0)).round() as u64);
+    // Driver da NVIDIA/AMD: temperatura e o uso que o fabricante informa.
+    let vendor = crate::gpu::read();
+    out.gpu_temperature = vendor.temperature;
+    if vendor.usage.is_some() {
+        out.gpu_usage = vendor.usage;
+    }
+    if vendor.memory_used_mb.is_some() {
+        out.gpu_memory_used_mb = vendor.memory_used_mb;
+    }
+    if let Some(total) = vendor.memory_total_mb {
+        out.gpu_memory_total_mb = Some(total);
+    }
 }
 
 pub fn start() -> Arc<WmiCache> {
