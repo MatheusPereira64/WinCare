@@ -2,6 +2,7 @@
   "name": "wincare",
   "productName": "WinCare",
   "version": "1.3.0",
+  "license": "MIT",
   "private": true,
   "sideEffects": false,
   "type": "module",

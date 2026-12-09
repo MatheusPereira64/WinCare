@@ -3,7 +3,7 @@
  *
  *   tauri-release/WinCare-Windows-x64.exe  o app (um exe só); o atualizador
  *                                          do próprio WinCare baixa este
- *   tauri-release/WinCare-Windows-x64.zip  o mesmo WinCare.exe dentro de um
+ *   tauri-release/WinCare-Windows-x64.zip  o mesmo WinCare.exe (e a LICENSE) dentro de um
  *                                          ZIP: é o que o atualizador do WinCare
  *                                          em Electron baixa, então quem ainda
  *                                          usa o Electron passa para o Tauri
@@ -77,6 +77,8 @@ function main(env = process.env) {
 
   const target = path.join(outDir, ASSET_NAME);
   fs.copyFileSync(appExe, target);
+  // A licença (MIT) vai junto no ZIP; a troca do exe ignora outros arquivos.
+  fs.copyFileSync(path.join(root, "LICENSE"), path.join(appDir, "LICENSE.txt"));
   const zipPath = path.join(outDir, ZIP_NAME);
   zipFolder(appDir, zipPath);
   fs.rmSync(appDir, { recursive: true, force: true });

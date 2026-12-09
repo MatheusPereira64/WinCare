@@ -3,7 +3,7 @@
 Central de manutenção do Windows com interface moderna. O WinCare reúne diagnóstico, reparo, limpeza e monitoramento em um único app — sem precisar abrir CMD ou PowerShell manualmente.
 
 [![Baixar última versão](https://img.shields.io/github/v/release/MatheusPereira64/WinCare?label=Baixar&color=2ea44f)](https://github.com/MatheusPereira64/WinCare/releases/latest)
-[![Licença](https://img.shields.io/github/license/MatheusPereira64/WinCare)](https://github.com/MatheusPereira64/WinCare)
+[![Licença](https://img.shields.io/github/license/MatheusPereira64/WinCare)](LICENSE)
 
 ![Dashboard do WinCare](docs/screenshots/dashboard.png)
 
@@ -305,4 +305,6 @@ Detalhes técnicos do Electron: [electron/README.md](electron/README.md). Testes
 
 ## Licença e origem
 
-Projeto iniciado com [Lovable](https://lovable.dev). O código é seu; alterações no repositório podem ser sincronizadas de volta ao editor Lovable conforme o fluxo do time.
+O WinCare é distribuído sob a [licença MIT](LICENSE): pode ser usado, modificado e distribuído livremente, desde que o aviso de copyright e a licença acompanhem as cópias. O software é fornecido "no estado em que se encontra", sem garantias.
+
+Projeto iniciado com [Lovable](https://lovable.dev). Alterações no repositório podem ser sincronizadas de volta ao editor Lovable conforme o fluxo do time.
