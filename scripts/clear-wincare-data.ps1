@@ -1,5 +1,6 @@
-# Limpa os dados locais do WinCare (histórico, preferências salvas no Electron).
+# Limpa os dados locais da interface do WinCare (preferências salvas pela página).
 $paths = @(
+  "$env:LOCALAPPDATA\com.wincare.desktop\EBWebView\Default\Local Storage",
   "$env:APPDATA\WinCare\Local Storage",
   "$env:APPDATA\tanstack_start_ts\Local Storage"
 )

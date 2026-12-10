@@ -1,8 +1,8 @@
 name: Tauri
 
-# WinCare em Tauri (PoC): formatação, clippy, testes do Rust e o build do exe,
-# no Windows (o app só roda nele). Roda quando algo do Tauri muda, ou o
-# package.json (a versão dele tem de ser a do Cargo.toml).
+# WinCare (Tauri + Rust): formatação, clippy, testes do Rust e o build do exe,
+# no Windows (o app só roda nele). Roda quando algo do app muda, as traduções
+# (embutidas no exe) ou o package.json (a versão dele tem de ser a do Cargo.toml).
 
 on:
   pull_request:
@@ -10,7 +10,9 @@ on:
       - main
       - development
     paths:
-      - "tauri-poc/src-tauri/**"
+      - "src-tauri/**"
+      - "locales/**"
+      - "tests/node/package-tauri.test.cjs"
       - "scripts/package-tauri.cjs"
       - "scripts/sign-windows.cjs"
       - "package.json"
@@ -19,9 +21,10 @@ on:
     branches:
       - main
       - development
-      - poc/tauri
     paths:
-      - "tauri-poc/src-tauri/**"
+      - "src-tauri/**"
+      - "locales/**"
+      - "tests/node/package-tauri.test.cjs"
       - "scripts/package-tauri.cjs"
       - "scripts/sign-windows.cjs"
       - "package.json"
@@ -41,7 +44,7 @@ jobs:
     runs-on: windows-latest
     defaults:
       run:
-        working-directory: tauri-poc/src-tauri
+        working-directory: src-tauri
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -78,8 +81,8 @@ jobs:
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
             ~/.cargo/git/db
-            tauri-poc/src-tauri/target
-          key: cargo-ci-${{ runner.os }}-${{ hashFiles('tauri-poc/src-tauri/Cargo.lock') }}
+            src-tauri/target
+          key: cargo-ci-${{ runner.os }}-${{ hashFiles('src-tauri/Cargo.lock') }}
           restore-keys: cargo-ci-${{ runner.os }}-
 
       - name: Formatação (cargo fmt)
@@ -97,5 +100,5 @@ jobs:
       - name: Pacote (versões e nome do arquivo)
         working-directory: .
         run: |
-          node --test electron/tests/package-tauri.test.cjs
+          node --test tests/node/package-tauri.test.cjs
           node scripts/package-tauri.cjs

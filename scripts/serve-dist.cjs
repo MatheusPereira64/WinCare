@@ -1,7 +1,7 @@
 /**
  * Servidor estático do build do renderer (dist/) para os testes E2E.
  *
- * Sem o preload do Electron o app entra no modo demonstração (dados
+ * Sem a ponte do app desktop (window.wincare) o app entra no modo demonstração (dados
  * simulados), então nada deste computador aparece nos testes. Sem
  * dependências nativas de propósito: roda igual no Windows e no contêiner
  * Linux do Playwright (testes visuais). Uso: node scripts/serve-dist.cjs [porta]

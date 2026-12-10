@@ -1,5 +1,5 @@
 /**
- * Aba Gamer: ponte com o monitor de jogos (tauri-poc/src-tauri/src/gamer.rs).
+ * Aba Gamer: ponte com o monitor de jogos (src-tauri/src/gamer.rs).
  * No navegador (demonstração) simula um jogo aberto, sessões e a checagem.
  */
 import { getNative } from "./bridge";

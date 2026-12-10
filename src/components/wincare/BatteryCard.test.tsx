@@ -11,7 +11,7 @@ vi.mock("sonner", () => ({
   toast: { info: vi.fn(), success: vi.fn(), error: vi.fn() },
 }));
 
-/** Simula o preload do Electron só com o que o card usa. */
+/** Simula a ponte do app desktop (window.wincare) só com o que o card usa. */
 function installNative(overrides: Record<string, unknown>) {
   const native = {
     run: vi.fn(async () => ({ code: 0, result: "" })),

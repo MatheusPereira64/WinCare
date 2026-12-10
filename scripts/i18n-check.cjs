@@ -1,8 +1,8 @@
 /**
  * Confere as traduções (npm run i18n:check).
  *
- *  1. Toda frase em t()/tn() — na interface (src/) e no processo principal
- *     (electron/) — precisa existir em electron/locales/en.json e es.json, com
+ *  1. Toda frase em t()/tn() — na interface (src/) e no app em Rust
+ *     (src-tauri/src) — precisa existir em locales/en.json e es.json, com
  *     as mesmas variáveis ({n}, {drive}…). Falta = erro (sai com 1).
  *  2. Traduções que ninguém usa mais = aviso (limpe com --prune).
  *  3. Texto em português fora de t() (esqueceu de envolver) = erro. Trecho
@@ -22,7 +22,7 @@ const path = require("path");
 const ts = require("typescript");
 
 const ROOT = path.resolve(__dirname, "..");
-const LOCALES_DIR = path.join(ROOT, "electron", "locales");
+const LOCALES_DIR = path.join(ROOT, "locales");
 const LANGS = ["en", "es"];
 
 function listFiles() {
@@ -42,10 +42,7 @@ function listFiles() {
     }
   };
   walk(path.join(ROOT, "src"));
-  walk(path.join(ROOT, "electron"));
-  return out.filter(
-    (f) => !f.endsWith(`${path.sep}lib${path.sep}i18n.ts`) && !f.endsWith(`${path.sep}i18n.cjs`),
-  );
+  return out.filter((f) => !f.endsWith(`${path.sep}lib${path.sep}i18n.ts`));
 }
 
 /** Textos que parecem português escrito para gente (heurística dos avisos). */
@@ -162,7 +159,7 @@ function scanFile(file) {
 
 /** Frases de t()/tf() nos arquivos .rs do app Tauri (fora dos testes). */
 function scanRust() {
-  const dir = path.join(ROOT, "tauri-poc", "src-tauri", "src");
+  const dir = path.join(ROOT, "src-tauri", "src");
   if (!fs.existsSync(dir)) return [];
   const out = [];
   const walk = (d) => {

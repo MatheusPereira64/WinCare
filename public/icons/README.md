@@ -4,12 +4,12 @@ Pacotes Android / iOS + assets usados pelo app.
 
 ## No projeto
 
-| Arquivo | Uso |
-|---|---|
-| `../wincare-icon.png` | Logo da sidebar e favicon PNG |
-| `../favicon.ico` | Favicon web / SPA Electron |
-| `../../electron/icon.ico` | Ícone do `.exe`, janela e `wincare:package` |
-| `android/playstore-icon.png` | Fonte canônica 512×512 |
+| Arquivo                          | Uso                           |
+| -------------------------------- | ----------------------------- |
+| `../wincare-icon.png`            | Logo da sidebar e favicon PNG |
+| `../favicon.ico`                 | Favicon web e do app desktop  |
+| `../../src-tauri/icons/icon.ico` | Ícone do `.exe` e da janela   |
+| `android/playstore-icon.png`     | Fonte canônica 512×512        |
 
 ## Regenerar
 

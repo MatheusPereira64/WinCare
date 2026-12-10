@@ -10,5 +10,5 @@ coverage
 test-results
 playwright-report
 e2e/visual/__screenshots__
-tauri-poc/src-tauri/target
-tauri-poc/src-tauri/gen
+src-tauri/target
+src-tauri/gen

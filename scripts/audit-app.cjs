@@ -5,9 +5,8 @@
  *   npm run audit:app -- audit.json   # usa um `npm audit --json` salvo
  *
  * O que vai para o usuário é pouco e dá para medir:
- *   - o WinCare.exe é o Electron (a versão do pacote "electron");
- *   - o app.asar leva electron/*.cjs (só módulos do Node e do Electron) e a
- *     interface compilada em dist/. O empacotamento ignora node_modules.
+ *   - o WinCare.exe é o app em Rust (src-tauri; as dependências dele são do
+ *     Cargo, fora do npm) com a interface compilada em dist/ dentro dele;
  *   - então, de node_modules, só chega ao usuário o que o Vite põe no bundle da
  *     interface. Este script compila a interface em memória e lista exatamente
  *     quais pastas de node_modules entraram.
@@ -42,13 +41,13 @@ function packageDirOf(id) {
   return parts.length ? parts.join("/") : null;
 }
 
-/** Pastas de node_modules que entram no bundle da interface (build do Electron). */
+/** Pastas de node_modules que entram no bundle da interface (build do app desktop). */
 async function bundledPackageDirs() {
   const { build } = await import("vite");
   const dirs = new Set();
   await build({
-    root: path.join(ROOT, "electron", "renderer"),
-    configFile: path.join(ROOT, "vite.electron.config.ts"),
+    root: path.join(ROOT, "desktop"),
+    configFile: path.join(ROOT, "vite.desktop.config.ts"),
     logLevel: "silent",
     build: { write: false },
     plugins: [
@@ -89,7 +88,7 @@ function readAudit(file) {
 
 /**
  * Caminho mais curto da raiz do projeto até cada pacote do lockfile
- * (["@lovable.dev/vite-tanstack-config", "nitro", "h3"]).
+ * (["@tanstack/react-start", "h3"]).
  */
 function dependencyChains(lock, pkgJson) {
   const packages = lock.packages || {};
@@ -146,8 +145,7 @@ function classify(audit, { bundled, chains, lock }) {
       const viaNames = (v.via || []).filter((x) => typeof x === "string");
       const malware = advisories.some((a) => /malware|malicious|compromised/i.test(a.title || ""));
       let where;
-      if (v.name === "electron") where = "runtime";
-      else if (nodes.some((n) => bundled.has(n))) where = "app";
+      if (nodes.some((n) => bundled.has(n))) where = "app";
       else where = "dev";
       const chain = nodes
         .map((n) => chains.get(n))
@@ -181,12 +179,11 @@ function classify(audit, { bundled, chains, lock }) {
 
 function report(rows, bundledCount) {
   const label = {
-    runtime: "VAI NO APP (é o WinCare.exe)",
     app: "VAI NO APP (bundle da interface)",
     dev: "só desenvolvimento/CI",
   };
   console.log(
-    `Bundle da interface: ${bundledCount} pacotes de node_modules. Executável: Electron. O resto do lockfile não vai para o usuário.\n`,
+    `Bundle da interface: ${bundledCount} pacotes de node_modules. Executável: Rust (Cargo, fora do npm). O resto do lockfile não vai para o usuário.\n`,
   );
   if (!rows.length) {
     console.log("O npm audit não encontrou vulnerabilidades.");

@@ -110,7 +110,7 @@ Cada etapa com testes (Rust, vitest, e2e no modo demonstração), traduções e 
 
 ## O que foi feito (fases 1 e 2)
 
-**Rust (`tauri-poc/src-tauri/src/`)**
+**Rust (`src-tauri/src/`)**
 
 - `fps.rs`: sessão ETW em tempo real ("WinCare-FPS") com os eventos `Present_Start` do DXGI (id 42) e do D3D9 (id 1). FPS pela média dos intervalos entre quadros (não pela contagem por segundo, que oscila com a entrega em blocos do ETW); 1% low = 1000 / p99 do tempo de quadro. Por processo, vale a janela (swapchain) que mais desenha.
 - `gamer.rs`: monitor que roda a cada 1 s. Reconhece o jogo (pasta da biblioteca, tela cheia ou marcado pelo usuário; navegadores, players e launchers ficam de fora), guarda a partida em `gamer/sessions.json` (mín. 1 min e 100 quadros, até 300 partidas), avisa no fim da partida, detecta o gargalo (GPU ≥ 95%, CPU com GPU < 85% e um núcleo ≥ 90%, ou FPS no limite do monitor), conta engasgos (> 33,4 ms e > 2,5× a média) e faz o Modo Jogo (plano de alto desempenho + otimizar memória; o plano anterior volta ao desligar, ao fechar o jogo se ligou sozinho, ao sair do WinCare, ou no próximo início se o app foi derrubado). O ETW só roda com "Registrar as partidas sozinho", com o FPS sobre o jogo ligado ou com a aba aberta. A sessão ETW é fechada ao sair do app (ela sobreviveria ao processo). Custo medido no exe: abaixo de 1% de um núcleo com o ETW ligado (o leitor sozinho, 0%).

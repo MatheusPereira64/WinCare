@@ -1,18 +1,21 @@
 # Testes do WinCare
 
-Quatro camadas, do mais rápido ao mais completo. As duas primeiras rodam em `npm test`
-(alguns segundos); E2E e visual têm scripts próprios. Todas rodam no CI
-(`.github/workflows/test.yml`) em cada push e pull request para `main` e `development`.
+Quatro camadas de interface, do mais rápido ao mais completo, mais os testes do app
+desktop em Rust. As duas primeiras rodam em `npm test` (alguns segundos); E2E e visual têm
+scripts próprios. Rodam no CI em cada push e pull request para `main` e `development`
+(`.github/workflows/test.yml`; o Rust em `.github/workflows/tauri.yml`).
 
-| Camada                           | Ferramenta                       | Onde ficam                  | Comando               |
-| -------------------------------- | -------------------------------- | --------------------------- | --------------------- |
-| Processo principal               | `node --test`                    | `electron/tests/*.test.cjs` | `npm run test:main`   |
-| Lógica do renderer e componentes | Vitest + Testing Library (jsdom) | `src/**/*.test.ts(x)`       | `npm run test:unit`   |
-| Fluxos principais (E2E)          | Playwright (Chromium)            | `e2e/flows/*.spec.ts`       | `npm run test:e2e`    |
-| Regressão visual                 | Playwright `toHaveScreenshot`    | `e2e/visual/`               | `npm run test:visual` |
+| Camada                           | Ferramenta                       | Onde ficam                     | Comando                                                |
+| -------------------------------- | -------------------------------- | ------------------------------ | ------------------------------------------------------ |
+| Scripts (traduções, pacote)      | `node --test`                    | `tests/node/*.test.cjs`        | `npm run test:node`                                    |
+| Lógica do renderer e componentes | Vitest + Testing Library (jsdom) | `src/**/*.test.ts(x)`          | `npm run test:unit`                                    |
+| Fluxos principais (E2E)          | Playwright (Chromium)            | `e2e/flows/*.spec.ts`          | `npm run test:e2e`                                     |
+| Regressão visual                 | Playwright `toHaveScreenshot`    | `e2e/visual/`                  | `npm run test:visual`                                  |
+| App desktop (Rust)               | `cargo test`                     | `src-tauri/src/*.rs` (`tests`) | `cargo test` em `src-tauri/`                           |
+| App desktop de verdade (Windows) | Playwright pelo WebView2         | `tests/tauri/test-*.cjs`       | `node tests/tauri/test-<nome>.cjs --exe <wincare.exe>` |
 
 ```bash
-npm test                 # processo principal + Vitest (rápido; rode antes de cada commit)
+npm test                 # scripts + Vitest (rápido; rode antes de cada commit)
 npm run test:unit:watch  # Vitest em modo observação, enquanto você edita
 npm run test:coverage    # Vitest com cobertura (relatório em coverage/index.html)
 npm run test:e2e         # compila o renderer e roda os fluxos no Chromium
@@ -24,33 +27,27 @@ Antes de rodar Playwright pela primeira vez: `npx playwright install chromium`.
 
 ---
 
-## 1. Processo principal — `electron/tests/`
+## 1. Scripts — `tests/node/` — e o app desktop em Rust
 
-Testes com `node:test`, sem Electron: cada módulo do processo principal expõe as funções
-puras que importam e os testes as chamam diretamente.
+`tests/node/` (`node:test`):
 
-| Arquivo                        | O que garante                                                                                                                                                                                                                                                                                                                                                       |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `safety.test.cjs`              | Proteções contra exclusão indevida (pastas do sistema, caminhos fora da lista, chaves de registro protegidas)                                                                                                                                                                                                                                                       |
-| `battery.test.cjs`             | Leitura do `powercfg /batteryreport /xml`: amostras em `fixtures/` (notebook saudável, desgastado com troca de bateria, desktop), histórico mês a mês, uso na tomada, e **nenhum arquivo temporário fica para trás** — nem quando o `powercfg` ou a leitura falham                                                                                                  |
-| `maintenance-history.test.cjs` | Limites, saúde diária e classificação de comandos do histórico                                                                                                                                                                                                                                                                                                      |
-| `alerts.test.cjs`              | Regras dos alertas da bandeja (histerese, lembretes, silenciar) com dias simulados                                                                                                                                                                                                                                                                                  |
-| `slow-check.test.cjs`          | "Por que meu PC está lento?": a medição sai da conta, a 1ª amostra zerada do Windows é descartada, PID reaproveitado não conta, causas na ordem do impacto, PC tranquilo sem causa inventada                                                                                                                                                                        |
-| `background-budget.test.cjs`   | Orçamento de processos por hora do monitor na bandeja (sem GPU, NVIDIA, AMD) e os alertas de temperatura e Windows Update lidos do PowerShell compartilhado                                                                                                                                                                                                         |
-| `tray-panel.test.cjs`          | Painel da bandeja: não é pré-carregado, nasce com o mouse no ícone, espera desenhar para aparecer e sai da memória 10 min depois de esconder; tamanho escolhido limitado do mínimo ao padrão, guardado e aplicado à janela                                                                                                                                          |
-| `idle-release.test.cjs`        | Liberar janela escondida: tempo, cancelamento ao mostrar e espera enquanto algo roda                                                                                                                                                                                                                                                                                |
-| `program-updates.test.cjs`     | Fila de atualizações: só ids da última lista (texto com argumentos é recusado), argumentos fixos do `winget`, um por vez, cancelar os que faltam sem parar o instalador, resumo com o motivo de cada falha. Tabela do `winget` com nomes em chinês/japonês/emoji (largura na tela), linhas cortadas com "…" fora da lista, ignorar versão/todas, salvo e restaurado |
-| `window-ui.test.cjs`           | Tamanho inicial da janela, atalhos de zoom e de página                                                                                                                                                                                                                                                                                                              |
-| `i18n.test.cjs`                | Idiomas: roda o `npm run i18n:check` (toda frase traduzida em inglês e espanhol, mesmas variáveis, nada em português fora de `t()`), detecção pelo idioma do Windows na primeira vez, escolha salva vale mais, plural e números no formato do idioma                                                                                                                |
+| Arquivo                  | O que garante                                                                                                                                                                            |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `i18n.test.cjs`          | Roda o `npm run i18n:check` (toda frase traduzida em inglês e espanhol, mesmas variáveis, nada em português fora de `t()`), também as frases do Rust                                     |
+| `package-tauri.test.cjs` | Versões iguais no `Cargo.toml` e no `package.json`, o nome do arquivo que o atualizador procura no release e o ZIP que o WinCare antigo, em Electron, baixa para passar para esta versão |
 
-As amostras de bateria (`electron/tests/fixtures/battery-*.xml`) seguem o formato real do
-Windows 11 (CRLF, namespace, atributos do `HistoryEntry`) sem dados pessoais. Para
-acrescentar uma amostra real: `powercfg /batteryreport /xml /output bateria.xml`, troque
-`ComputerName`, `SerialNumber` e `SystemProductName`, e salve em `fixtures/`.
+A lógica do app desktop (segurança contra exclusão indevida, bateria, histórico, alertas,
+"PC lento", bandeja, fila do winget, atualizador, agendamento…) é testada no próprio Rust:
+`cargo test --release --locked` em `src-tauri/` (cada módulo tem seu `mod tests`).
+
+Os testes de ponta a ponta do app de verdade ficam em `tests/tauri/` e rodam só no
+Windows: abrem o `wincare.exe` com uma pasta de dados própria (`WINCARE_DATA_DIR`), falam
+com a interface pelo WebView2 e só apagam o que eles mesmos criam. Detalhes de cada um em
+[src-tauri/README.md](../src-tauri/README.md).
 
 ## 2. Renderer — Vitest + Testing Library
 
-Config: `vitest.config.ts` (separada do `vite.config.ts` do Lovable, que traz TanStack
+Config: `vitest.config.ts` (separada do `vite.config.ts` da prévia web, que traz TanStack
 Start/nitro). Ambiente comum em `src/test/setup.ts`: matchers do jest-dom, limpeza do DOM,
 `localStorage`, `window.wincare` e do cache de leituras (`systemData`) entre testes.
 
@@ -79,14 +76,14 @@ usa o modo demonstração.
 
 ## 3. E2E — Playwright (`e2e/flows/`)
 
-Rodam no **build do renderer** (`dist/`, o mesmo que o Electron carrega), servido por
-`scripts/serve-dist.cjs`, em **modo demonstração**: sem o preload do Electron o app usa
-dados simulados.
+Rodam no **build do renderer** (`dist/`, o mesmo que vai dentro do exe), servido por
+`scripts/serve-dist.cjs`, em **modo demonstração**: sem a ponte do app desktop
+(`window.wincare`) o app usa dados simulados.
 
-**Por que não contra o Electron:** o processo principal só funciona de verdade no Windows
-(PowerShell, `powercfg`, registro, UAC, Agendador). No CI Linux ele não teria o que
-executar, e no Windows os testes mexeriam no sistema de quem roda. O que cada ação
-nativa faz já é coberto em `electron/tests/` e os componentes testam a ponte com um
+**Por que não contra o app desktop:** o lado em Rust só funciona de verdade no Windows
+(WMI, `powercfg`, registro, UAC, Agendador). No CI Linux ele não teria o que executar, e
+no Windows os testes mexeriam no sistema de quem roda. O que cada ação nativa faz já é
+coberto pelo `cargo test` e por `tests/tauri/`, e os componentes testam a ponte com um
 `window.wincare` falso; o E2E cobre a interface inteira, a navegação e os fluxos ponta a
 ponta com os mesmos dados da demonstração.
 
@@ -151,59 +148,24 @@ Ao atualizar `@playwright/test`, troque a tag da imagem em `.github/workflows/te
 
 ## Só no Windows (manuais)
 
-- `npm run test:update` — depois de `npm run wincare:package`. Três cenários com o app
-  empacotado: versão nova abre, versão nova quebrada volta sozinha e atualização pequena
-  (só o `app.asar`). **Feche o WinCare antes** (inclusive na bandeja): a versão nova que o
-  teste abre usa o perfil padrão e, com outro WinCare aberto, fecharia sozinha pela trava
-  de instância única — o teste recusa começar nesse caso. Entre cenários ele espera os
-  processos do anterior fecharem de verdade; em falha, mostra os processos abertos e os
-  logs do app no período.
-- `npm run test:winget-codes` — roda `winget error` para cada código de
-  `electron/program-updates.cjs` e avisa se algum nome não bate com o do winget.
-
-## Consumo na bandeja
-
-Com a janela fechada, o WinCare deve gastar pouco. Duas medições:
-
-**Processos que o monitor abre por hora** (`electron/tests/background-budget.test.cjs`,
-roda em `npm test`): executa o `background.cjs` de verdade com Electron e `child_process`
-falsos e um relógio simulado, e falha se o monitor passar do orçamento.
-
-| PC                               | Antes | Depois |
-| -------------------------------- | ----- | ------ |
-| Sem sensor de temperatura na GPU | 88/h  | 28/h   |
-| NVIDIA                           | 68/h  | 48/h   |
-| AMD                              | 88/h  | 28/h   |
-
-Antes, cada leitura de 3 min abria um PowerShell para a temperatura da CPU, o `nvidia-smi`
-e, sem NVIDIA, outro PowerShell com o `collect-gpu.ps1` (que compila C# com `Add-Type` toda
-vez), mais um PowerShell listando todos os processos para achar o TiWorker. Agora é um
-PowerShell por leitura (mais o `nvidia-smi` só em PC com NVIDIA).
-
-**Memória e CPU de verdade, no Windows** (`npm run measure:tray`): abre o app empacotado num
-perfil limpo, manda para a bandeja e mede por N minutos a memória privada de cada processo
-do WinCare (principal, GPU, janelas), a CPU e os processos abertos, sem os 2 primeiros
-minutos:
+Os testes de `tests/tauri/` (com o exe compilado em `src-tauri/target/release/wincare.exe`):
 
 ```powershell
-npm run wincare:package
-npm run measure:tray -- --scenario closed --minutes 20 --out antes.json
-# muda o código, empacota de novo
-npm run measure:tray -- --scenario closed --minutes 20 --out depois.json
-npm run measure:tray -- --compare antes.json depois.json
+npm run wincare:build
+cargo build --release --locked --manifest-path src-tauri/Cargo.toml
+node tests/tauri/test-migracao.cjs --exe src-tauri/target/release/wincare.exe
 ```
 
-`--scenario hidden` mede o "Abrir com o Windows" (só o ícone); `--release-after 60` encurta
-os 10 minutos para liberar janelas escondidas. Memória das janelas escondidas medida no
-build da interface (Chromium, memória privada do processo da página): painel da bandeja
-~70 MB, janela principal ~100 MB depois de usar algumas telas.
+Os nomes e o que cada um cobre estão em [src-tauri/README.md](../src-tauri/README.md)
+(etapas da migração, atualizador, cópia única, mini painel e a troca do Electron pelo
+Tauri). A medição de memória e CPU na bandeja é `tests/tauri/measure-compare.cjs`.
 
 ## Segurança das dependências
 
 `npm run audit:app` roda o `npm audit` (ou lê um `npm audit --json` salvo:
 `npm run audit:app -- audit.json`) e diz, para cada pacote vulnerável, se ele **vai no
-app** ou é **só desenvolvimento/CI**. O empacotamento ignora `node_modules`; para o usuário
-chegam só o Electron (o `WinCare.exe`) e os pacotes que o Vite põe no bundle da interface —
+app** ou é **só desenvolvimento/CI**. O exe é Rust (dependências do Cargo, fora do npm);
+de `node_modules`, chegam ao usuário só os pacotes que o Vite põe no bundle da interface —
 o script compila a interface em memória e confere exatamente quais são. Sai com erro se
 algum vulnerável vai no app ou se o audit aponta malware (que roda na instalação, inclusive
 no CI que gera o release).
@@ -212,7 +174,7 @@ no CI que gera o release).
 
 `.github/workflows/test.yml`, três jobs em paralelo:
 
-1. **Lint, types, unit tests & build** — `test:main`, Vitest com cobertura (artifact
+1. **Lint, types, unit tests & build** — `test:node`, Vitest com cobertura (artifact
    `coverage`), ESLint, `tsc`, knip e os dois builds.
 2. **E2E (Playwright)** — Chromium no Ubuntu; em falha, relatório e traces no artifact
    `playwright-e2e-report`.

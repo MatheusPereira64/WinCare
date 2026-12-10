@@ -36,7 +36,7 @@ import { ErrorState, LoadingState } from "./States";
 import { StatusBadge } from "./StatusBadge";
 
 import { intlLocale, t, tn } from "@/lib/i18n";
-/** O que cada alerta vigia (limites iguais aos de electron/alerts.cjs). */
+/** O que cada alerta vigia (limites iguais aos de src-tauri/src/alerts.rs). */
 const ALERT_TEXT: Record<AlertType, { icon: typeof HardDrive; title: string; rule: string }> = {
   get diskHealth() {
     return {

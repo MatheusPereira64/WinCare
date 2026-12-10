@@ -1,7 +1,7 @@
 /**
- * Janela escondida (na bandeja) ou minimizada: o Electron marca a página como
+ * Janela escondida (na bandeja) ou minimizada: o WebView2 marca a página como
  * "hidden". Leituras periódicas pulam a vez — em segundo plano quem vigia é o
- * monitor leve do processo principal (electron/background.cjs).
+ * monitor leve do processo principal (src-tauri/src/background.rs).
  */
 export const pageHidden = () =>
   typeof document !== "undefined" && document.visibilityState === "hidden";

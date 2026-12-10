@@ -56,7 +56,7 @@ export interface ProgramUpdateSummary {
   failures: { id: string; name: string; message: string }[];
 }
 
-/** Fila do processo principal (electron/program-updates.cjs): continua ao trocar de tela. */
+/** Fila do processo principal (src-tauri/src/winget.rs): continua ao trocar de tela. */
 export interface ProgramUpdateQueueState {
   running: boolean;
   current: ProgramUpdateQueueItem | null;

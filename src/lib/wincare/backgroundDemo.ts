@@ -1,7 +1,7 @@
 /*
  * Bandeja e alertas no modo demonstração (navegador): sem processo principal,
  * as opções ficam só nesta sessão e as leituras vêm dos dados simulados.
- * Textos dos alertas iguais aos de electron/alerts.cjs.
+ * Textos dos alertas iguais aos de src-tauri/src/alerts.rs.
  */
 import type { ActiveAlert, AlertType, BackgroundSettingsPatch, BackgroundState } from "./types";
 

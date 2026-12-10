@@ -2,7 +2,7 @@
  * Idiomas do WinCare: português (original), inglês e espanhol.
  *
  * O texto em português É a chave: `t("Atualizar todos")`. Os catálogos em
- * electron/locales/{en,es}.json traduzem a frase inteira (o processo principal
+ * locales/{en,es}.json traduzem a frase inteira (o processo principal
  * usa os mesmos arquivos para a bandeja e as notificações). Frase sem
  * tradução aparece em português — `npm run i18n:check` lista o que falta.
  *
@@ -15,8 +15,8 @@
  */
 import { useSyncExternalStore } from "react";
 
-import en from "../../electron/locales/en.json";
-import es from "../../electron/locales/es.json";
+import en from "../../locales/en.json";
+import es from "../../locales/es.json";
 
 export type Locale = "pt-BR" | "en" | "es";
 

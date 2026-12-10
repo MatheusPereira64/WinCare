@@ -4,12 +4,12 @@ Inventário das telas e ferramentas do aplicativo. Para instalar e rodar o app, 
 
 **WinCare** é a central de manutenção do Windows: diagnóstico, reparo, limpeza, redes e monitoramento numa interface só — sem abrir CMD ou PowerShell na mão.
 
-|                   |                                                    |
-| ----------------- | -------------------------------------------------- |
-| Plataforma        | Windows 10 / 11 (64 bits)                          |
-| Modo nativo       | App desktop (Electron) — comandos e métricas reais |
-| Modo demonstração | Navegador (`npm run dev`) — saídas simuladas       |
-| Idioma            | Português                                          |
+|                   |                                                        |
+| ----------------- | ------------------------------------------------------ |
+| Plataforma        | Windows 10 / 11 (64 bits)                              |
+| Modo nativo       | App desktop (Tauri + Rust) — comandos e métricas reais |
+| Modo demonstração | Navegador (`npm run dev`) — saídas simuladas           |
+| Idioma            | Português                                              |
 
 ---
 
@@ -234,9 +234,9 @@ Lista os programas com versão nova pelo `winget upgrade` e atualiza em modo sil
 ### Idiomas
 
 - **Português (Brasil), inglês e espanhol.** Toda a interface, a bandeja, o menu do app, as notificações do Windows, o relatório de diagnóstico e as exportações seguem o idioma escolhido; datas e números também (`1.500` / `1,500`)
-- **Primeira abertura:** o app usa o idioma do Windows (`app.getPreferredSystemLanguages`); no modo demonstração, o do navegador. Português de qualquer país → português (Brasil); espanhol de qualquer país → espanhol; qualquer outro idioma → inglês
+- **Primeira abertura:** o app usa o idioma do Windows (lido pelo app desktop); no modo demonstração, o do navegador. Português de qualquer país → português (Brasil); espanhol de qualquer país → espanhol; qualquer outro idioma → inglês
 - **Trocar:** Configurações → Idioma ou o primeiro passo da introdução. Vale na hora (a tela é redesenhada, sem reiniciar) e fica salvo em `%APPDATA%\WinCare\locale.json` — a escolha vale mais que o idioma do Windows dali em diante
-- **Como funciona:** o texto em português é a chave (`t("Atualizar todos")`, `tn(n, "{n} programa", "{n} programas")`); as traduções ficam em `electron/locales/en.json` e `es.json`, usados pela interface e pelo processo principal. Frase sem tradução aparece em português
+- **Como funciona:** o texto em português é a chave (`t("Atualizar todos")`, `tn(n, "{n} programa", "{n} programas")`); as traduções ficam em `locales/en.json` e `es.json`, usados pela interface e pelo app em Rust (embutidos no exe). Frase sem tradução aparece em português
 - **`npm run i18n:check`** (também no `npm test`): falha se faltar tradução, se a tradução tiver variáveis diferentes da frase original, se houver comando/código dentro de `t()` ou texto em português fora de `t()`. `--export-missing` grava `i18n-missing.json` com o que falta; `--prune` apaga traduções sem uso
 - **Ficam em português:** a saída simulada do console no modo demonstração (é a saída do Windows em português), nomes de pasta e de dispositivo do modo demonstração, registros do Histórico e dos Logs gravados antes da troca (o texto é guardado no idioma da hora) a descrição da tarefa no Agendador do Windows e o aviso de tempo esgotado do preload ("Tempo limite de N s atingido"), que roda antes de carregar as traduções
 
@@ -275,26 +275,24 @@ Avisa sobre problemas importantes mesmo com a janela fechada, sem incomodar.
 - **Disco com problema** também vira recomendação no Dashboard (uma por disco: crítica em Risco de falha), então com a janela em foco o aviso aparece ali. Os contadores SMART de "Ver detalhes" (temperatura, desgaste, erros) continuam só na tela Disco: pedem administrador e o monitor nunca pede
 - Com a janela escondida ou minimizada, o app para as leituras da interface (Dashboard, processos, jogos); em segundo plano só o monitor leve do processo principal roda
 - **Tamanho do painel da bandeja:** dá para diminuir o painel arrastando a borda de cima (altura), a da esquerda (largura) ou o canto; pelo botão "Painel compacto" do rodapé (volta com "Tamanho padrão"); ou com as setas do teclado no canto (Shift anda mais, Home volta ao padrão). Vai de 300 × 320 até o tamanho padrão (392 × 720) e fica guardado. Baixo, o painel esconde os gráficos e a recomendação; estreito, os cartões ficam mais enxutos.
-- **Memória na bandeja:** a janela fechada para a bandeja sai da memória depois de 10 minutos escondida, se nada estiver rodando (abrir de novo volta na mesma tela); o painel da bandeja só é carregado quando o mouse passa sobre o ícone e também sai depois de 10 minutos escondido. As verificações de temperatura e de Windows Update pesando dividem um único PowerShell a cada 3 minutos, e a fonte da temperatura da GPU é descoberta uma vez (de novo a cada 6 h). Medição e números em [testes.md](testes.md#consumo-na-bandeja)
+- **Memória na bandeja:** a janela fechada para a bandeja sai da memória depois de 10 minutos escondida, se nada estiver rodando (abrir de novo volta na mesma tela); o painel da bandeja só é carregado quando o mouse passa sobre o ícone e também sai depois de 10 minutos escondido.
 
 ### Atualizações (desktop)
 
 1. Ao abrir o app (se “Verificar ao iniciar” estiver ligado), consulta as tags de release no GitHub
 2. Se a versão remota for maior, mostra popup: _Seu aplicativo está na versão X. Deseja baixar a versão Y mais atual?_
-3. **Baixar agora** baixa o `WinCare-Windows-x64.zip`, substitui os arquivos e reabre o app (somente no pacote instalado)
+3. **Baixar agora** baixa o `WinCare-Windows-x64.exe`, confere o arquivo, troca o exe e reabre o app; se a versão nova não abrir, volta sozinho para a anterior (somente no exe da release)
 4. Em desenvolvimento, o popup abre a página de releases
 
-### Electron (cliques mortos)
+### Cliques mortos (herdado do Electron)
 
-No app desktop a janela trava ao abrir uma aba por dois motivos:
+No WinCare em Electron a janela travava ao abrir uma aba por dois motivos (as regras continuam):
 
 1. `<input>` / `<select>` nativos e Dialog Radix (foco / overlay). Use botões/presets e `ConfirmModal`.
 2. Na Inteligência: `listStartup` (ícones), `diskUsage` e `topProcesses` no mount — IPC no processo principal. A aba não dispara isso ao entrar.
 
-Detalhes: [electron/README.md](../electron/README.md#ui-no-electron--o-que-trava-a-janela).
-
 - Várias ferramentas (SFC, DISM, Prefetch, Winsock…) pedem administrador
-- UAC por comando, ou o app inteiro elevado (botão, `npm run wincare:admin` ou `WinCare-Admin.cmd`)
+- UAC por comando, ou o app inteiro elevado (botão **Executar como admin** ou botão direito no exe → Executar como administrador)
 - Itens de inicialização do sistema (HKLM) só mudam com o app elevado
 
 ### Dados locais

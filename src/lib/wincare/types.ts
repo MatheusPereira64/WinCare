@@ -103,7 +103,7 @@ export interface DiskDrive {
   temperature?: number;
 }
 
-/** Avaliação de um disco físico (electron/disk-health.cjs): Saudável, Atenção, Risco de falha. */
+/** Avaliação de um disco físico (src-tauri/src/disk.rs): Saudável, Atenção, Risco de falha. */
 export type DiskHealthLevel = "good" | "warn" | "bad" | "unknown";
 
 export interface PhysicalDiskHealth {
@@ -315,7 +315,7 @@ export interface ScheduleOverview {
   history: ScheduleHistoryEntry[];
 }
 
-/* Histórico de manutenção (gravado pelo processo principal, ver electron/maintenance-history.cjs). */
+/* Histórico de manutenção (gravado pelo processo principal, ver src-tauri/src/history.rs). */
 
 export type MaintenanceKind = "cleanup" | "uninstall" | "repair" | "check" | "optimize" | "safety";
 
@@ -356,7 +356,7 @@ export interface MaintenanceHistory {
   limits?: { maxEvents: number; maxHealthDays: number };
 }
 
-/* Segundo plano: bandeja e alertas (electron/background.cjs + alerts.cjs). */
+/* Segundo plano: bandeja e alertas (src-tauri/src/background.rs + alerts.rs). */
 
 export type AlertType =
   | "diskHealth"

@@ -13,7 +13,7 @@ Leia antes de começar qualquer task. Elas valem mesmo quando a task não as rep
 **Git**
 
 - Uma branch por task, criada a partir de `development`: `feat/t01-responsividade`, `feat/t02-...` etc.
-- Commits pequenos e descritivos. Nada de `push --force`, rebase ou amend em commit já enviado: o repositório é sincronizado com o Lovable (ver `AGENTS.md`).
+- Commits pequenos e descritivos. Nada de `push --force`, rebase ou amend em commit já enviado.
 - Não faça push nem merge sem aprovação. A review acontece antes.
 
 **Qualidade (o CI roda tudo isso; a task só está pronta se passar)**

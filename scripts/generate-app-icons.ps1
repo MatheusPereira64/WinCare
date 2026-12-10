@@ -1,4 +1,4 @@
-# Regenera favicon.ico / electron/icon.ico a partir do logo canônico 512×512.
+# Regenera favicon.ico / src-tauri/icons/icon.ico a partir do logo canônico 512×512.
 # Uso (na raiz do repo):
 #   powershell -NoProfile -ExecutionPolicy Bypass -File scripts/generate-app-icons.ps1
 
@@ -59,18 +59,16 @@ function Write-Ico([string]$srcPng, [string]$destIco, [int[]]$sizes) {
 
 $dests = @{
   logo = Join-Path $root "public\wincare-icon.png"
-  electronPng = Join-Path $root "electron\icon.png"
-  electronIco = Join-Path $root "electron\icon.ico"
+  appIco = Join-Path $root "src-tauri\icons\icon.ico"
   favicon = Join-Path $root "public\favicon.ico"
   buildIco = Join-Path $root "build\icons\icon.ico"
 }
 
 New-Item -ItemType Directory -Force -Path (Join-Path $root "build\icons") | Out-Null
 Copy-Item $srcPng $dests.logo -Force
-Copy-Item $srcPng $dests.electronPng -Force
-Write-Ico $srcPng $dests.electronIco @(16, 24, 32, 48, 64, 128, 256)
-Copy-Item $dests.electronIco $dests.favicon -Force
-Copy-Item $dests.electronIco $dests.buildIco -Force
+Write-Ico $srcPng $dests.appIco @(16, 24, 32, 48, 64, 128, 256)
+Copy-Item $dests.appIco $dests.favicon -Force
+Copy-Item $dests.appIco $dests.buildIco -Force
 
 Write-Host "Ícones atualizados a partir de $srcPng"
 Get-Item $dests.Values | Format-Table Name, Length, Directory -AutoSize

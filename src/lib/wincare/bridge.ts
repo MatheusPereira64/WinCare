@@ -43,8 +43,8 @@ import { intlLocale, t } from "@/lib/i18n";
 /**
  * Bridge to the native layer.
  *
- * When WinCare runs inside its Windows desktop shell (Electron), the preload
- * script exposes `window.wincare`. Commands that require admin trigger UAC
+ * When WinCare runs inside its Windows desktop app (Tauri), the Rust side
+ * injects `window.wincare` (src-tauri/src/bridge.js). Commands that require admin trigger UAC
  * automatically when the app is not already elevated.
  */
 export interface RunOptions {

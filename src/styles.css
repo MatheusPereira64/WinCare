@@ -338,7 +338,7 @@
     outline-offset: 2px;
   }
 
-  /* Chromium / Electron: barra fina, trilho invisível, thumb no tema. */
+  /* Chromium / WebView2: barra fina, trilho invisível, thumb no tema. */
   *::-webkit-scrollbar {
     width: 10px;
     height: 10px;

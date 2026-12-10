@@ -9,8 +9,6 @@ lerna-debug.log*
 
 node_modules
 dist
-.electron-dev
-electron-release
 build
 *.zip
 dist-ssr
@@ -43,5 +41,11 @@ blob-report
 .update-test
 i18n-missing.json
 
-# Pacote do WinCare em Tauri (scripts/package-tauri.cjs)
+# Saídas antigas do WinCare em Electron (não são mais geradas)
+.electron-dev
+electron-release
+
+# Build do Rust e pacote do WinCare (scripts/package-tauri.cjs)
+src-tauri/target/
+src-tauri/gen/
 tauri-release

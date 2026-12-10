@@ -262,7 +262,7 @@ Glossário:
 | captura                                           | snapshot                                            |
 | administrador · permissão de administrador        | admin · elevação · privilégios elevados             |
 | sobreposição (overlay)                            | overlay sozinho                                     |
-| app desktop                                       | Electron · nativo                                   |
+| app desktop                                       | Electron · Tauri · nativo                           |
 | Dashboard, Inteligência, Limpeza…                 | nomes diferentes dos da barra lateral               |
 
 ---

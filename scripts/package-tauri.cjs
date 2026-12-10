@@ -10,14 +10,14 @@
  *                                          (mesma pasta, mesmos dados)
  *
  * Antes rode `npm run wincare:build` (a interface vai dentro do exe) e
- * `cargo build --release --locked` em tauri-poc/src-tauri.
+ * `cargo build --release --locked` em src-tauri.
  *
  * O atualizador do Tauri compara a versão do exe com a tag do release: se o
  * Cargo.toml ficar para trás, o app ofereceria a mesma atualização para sempre.
  * Por isso a versão do Cargo.toml tem de ser a do package.json e, no release,
  * a da tag (WINCARE_EXPECT_VERSION).
  *
- * Assina com os mesmos secrets do Electron (sign-windows.cjs), se existirem.
+ * Assina com os secrets WINCARE_SIGN_* (sign-windows.cjs), se existirem.
  */
 const { spawnSync } = require("child_process");
 const crypto = require("crypto");
@@ -27,11 +27,11 @@ const { signPackage } = require("./sign-windows.cjs");
 
 const root = path.join(__dirname, "..");
 const ASSET_NAME = "WinCare-Windows-x64.exe";
-/** Nome que o atualizador do Electron procura no release (electron/updater.cjs). */
+/** Nome que o atualizador do WinCare antigo, em Electron, procura no release. */
 const ZIP_NAME = "WinCare-Windows-x64.zip";
 /** Nome do exe dentro do ZIP (o Electron abre este para trocar o app). */
 const EXE_NAME = "WinCare.exe";
-const crateDir = path.join(root, "tauri-poc", "src-tauri");
+const crateDir = path.join(root, "src-tauri");
 const builtExe = path.join(crateDir, "target", "release", "wincare.exe");
 const outDir = path.join(root, "tauri-release");
 

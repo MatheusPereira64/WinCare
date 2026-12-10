@@ -100,16 +100,16 @@ Adicionar:
 
 Abrir rapidamente:
 
-| Ferramenta | Comando |
-| --- | --- |
-| Gerenciador de Dispositivos | `devmgmt.msc` |
-| Gerenciamento de Disco | `diskmgmt.msc` |
-| Serviços | `services.msc` |
-| Editor de Registro | `regedit` |
-| Visualizador de Eventos | `eventvwr` |
-| Gerenciador de Tarefas | `taskmgr` |
-| Painel de Controle | `control` |
-| Configurações | `ms-settings:` |
+| Ferramenta                  | Comando        |
+| --------------------------- | -------------- |
+| Gerenciador de Dispositivos | `devmgmt.msc`  |
+| Gerenciamento de Disco      | `diskmgmt.msc` |
+| Serviços                    | `services.msc` |
+| Editor de Registro          | `regedit`      |
+| Visualizador de Eventos     | `eventvwr`     |
+| Gerenciador de Tarefas      | `taskmgr`      |
+| Painel de Controle          | `control`      |
+| Configurações               | `ms-settings:` |
 
 ## Ferramentas de Limpeza
 
@@ -202,6 +202,4 @@ Exibindo uma barra de progresso única.
 
 ## Notas de implementação atual
 
-A versão em desenvolvimento utiliza **React + TypeScript + TanStack Router + Electron** (não Tauri). Detalhes técnicos do shell desktop estão em [electron/README.md](../electron/README.md).
-
-Este projeto foi iniciado com [Lovable](https://lovable.dev).
+O app usa **React + TypeScript + TanStack Router** na interface e **Tauri (Rust)** no app desktop. O Electron foi usado até a versão 1.3 e saiu do projeto. Detalhes técnicos do app desktop estão em [src-tauri/README.md](../src-tauri/README.md).

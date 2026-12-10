@@ -11,6 +11,10 @@ Central de manutenção do Windows com interface moderna. O WinCare reúne diagn
 
 > Imagens geradas no modo demonstração, com dados simulados.
 
+| Aba Gamer                                                                                                          | Modo Jogo e PC pronto para jogar                                                                                                |
+| ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| ![FPS ao vivo, 1% low, tempo de quadro, GPU, processador e o que está limitando o FPS](docs/screenshots/gamer.png) | ![Modo Jogo com programas pesados para fechar e as configurações do Windows que tiram FPS](docs/screenshots/gamer-partidas.png) |
+
 | Painel da bandeja                                                                                                                                                                | Explorador de armazenamento                                                                                        |
 | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | ![Painel ao lado do relógio com saúde do PC, disco, memória, CPU, rede e Bluetooth, e o detalhe do processador com os maiores consumidores](docs/screenshots/painel-bandeja.png) | ![Mapa do disco em blocos: quanto maior o bloco, mais espaço a pasta ocupa](docs/screenshots/explorador-disco.png) |
@@ -51,7 +55,7 @@ Central de manutenção do Windows com interface moderna. O WinCare reúne diagn
 | ----------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
 | ![Preferências, zoom, segurança e atualizações](docs/screenshots/configuracoes.png) | ![Dashboard no tema claro](docs/screenshots/dashboard-claro.png) |
 
-Para regerar as imagens: `npm run wincare:screenshots`. A matriz responsiva (1024×640, 1366×768 e 1920×1080, incluindo os diálogos) fica em [`docs/screenshots/responsivo/`](docs/screenshots/responsivo/) e é gerada com `npm run wincare:screenshots:responsivo`.
+As imagens usam dados simulados (modo demonstração). A matriz responsiva (1024×640, 1366×768 e 1920×1080, incluindo os diálogos) fica em [`docs/screenshots/responsivo/`](docs/screenshots/responsivo/).
 
 ---
 
@@ -60,17 +64,16 @@ Para regerar as imagens: `npm run wincare:screenshots`. A matriz responsiva (102
 Não precisa instalar Node.js nem clonar o projeto.
 
 1. Abra a página de **[Releases](https://github.com/MatheusPereira64/WinCare/releases/latest)**
-2. Baixe o arquivo **`WinCare-Windows-x64.zip`**
-3. Extraia a pasta (botão direito → **Extrair tudo**)
-4. Abra **`WinCare.exe`** — na primeira vez, uma introdução de 4 passos explica o que o app faz (e o que nunca faz), ajusta as preferências e sugere agendar a limpeza semanal
+2. Baixe o arquivo **`WinCare-Windows-x64.exe`** (é o app inteiro: não precisa instalar nem extrair)
+3. Abra o arquivo — na primeira vez, uma introdução de 4 passos explica o que o app faz (e o que nunca faz), ajusta as preferências e sugere agendar a limpeza semanal
 
 ### Dicas rápidas
 
 | Situação                                         | O que fazer                                                                              |
 | ------------------------------------------------ | ---------------------------------------------------------------------------------------- |
 | SmartScreen: “Windows protegeu seu PC”           | **Mais informações** → **Executar assim mesmo** (o app ainda não tem assinatura digital) |
-| Ferramentas que pedem administrador (SFC, DISM…) | Botão direito em `WinCare.exe` → **Executar como administrador**                         |
-| Atualizar                                        | Baixe o ZIP da release mais nova e substitua a pasta antiga                              |
+| Ferramentas que pedem administrador (SFC, DISM…) | Botão direito no exe do WinCare → **Executar como administrador**                        |
+| Atualizar                                        | O WinCare avisa quando há versão nova e se atualiza sozinho                              |
 
 **Requisito:** Windows 10 ou 11 (64 bits).
 
@@ -85,7 +88,7 @@ git tag v1.0.0
 git push origin v1.0.0
 ```
 
-O GitHub Actions gera o ZIP automaticamente e publica em **Releases**.
+O GitHub Actions gera o exe (e um ZIP com ele) automaticamente e publica em **Releases**.
 
 Para testar o pacote localmente:
 
@@ -93,7 +96,7 @@ Para testar o pacote localmente:
 npm run wincare:package
 ```
 
-Saída: `electron-release/WinCare-Windows-x64.zip`.
+Saída: `tauri-release/WinCare-Windows-x64.exe` e `tauri-release/WinCare-Windows-x64.zip`.
 
 ---
 
@@ -105,6 +108,8 @@ Saída: `electron-release/WinCare-Windows-x64.zip`.
 
 - **Windows 10 ou 11**
 - **Node.js 22+** e npm
+- **Rust** (stable, via [rustup](https://rustup.rs)) para compilar o app desktop
+- **WebView2** (já vem no Windows 11 e nas versões atuais do Windows 10)
 - Conexão com internet (para alguns comandos, como DISM RestoreHealth)
 
 ### Dois modos
@@ -123,28 +128,42 @@ npm install
 npm run wincare:dev
 ```
 
+O `npm run wincare:dev` compila a interface (`dist/`), compila o app em Rust (`src-tauri/`) e abre o WinCare. A primeira vez demora alguns minutos (o Rust baixa e compila as dependências); depois só recompila o que mudou.
+
+### Rodar em desenvolvimento
+
+| Para…                                                  | Comando                                                                                          |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
+| Abrir o app desktop                                    | `npm run wincare:dev`                                                                            |
+| Abrir sem o mini painel sumir ao perder o foco         | `npm run wincare:dev:debug`                                                                      |
+| Inspecionar a interface (Chrome em `chrome://inspect`) | `$env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS="--remote-debugging-port=9223"; npm run wincare:dev` |
+| Abrir como administrador (SFC, DISM…)                  | Abra o terminal como administrador e rode `npm run wincare:dev`                                  |
+| Abrir de novo sem recompilar                           | `.\src-tauri\target\release\wincare.exe`                                                         |
+| Só a interface, no navegador (demonstração)            | `npm run dev`                                                                                    |
+| Testes do Rust                                         | `cargo test --manifest-path src-tauri/Cargo.toml`                                                |
+| Tudo que o CI confere na interface                     | `npm run quality` e `npm test`                                                                   |
+
+Se o WinCare instalado estiver aberto, feche-o antes (**Fechar o WinCare** no mini painel): só uma cópia roda por vez, e a nova apenas traz a antiga para a frente.
+
 ### Scripts npm
 
-| Comando                                  | Descrição                                                                                                               |
-| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `npm run wincare:dev`                    | Compila e abre o WinCare (desktop)                                                                                      |
-| `npm run wincare:admin`                  | Compila e abre o WinCare **como administrador**                                                                         |
-| `npm run wincare:dev:debug`              | Igual ao dev, com DevTools (F12)                                                                                        |
-| `npm run wincare:build`                  | Compila só a interface em `dist/`                                                                                       |
-| `npm run wincare:package`                | Gera o ZIP `WinCare-Windows-x64.zip` para distribuição                                                                  |
-| `npm run wincare:clear-data`             | Limpa histórico salvo localmente                                                                                        |
-| `npm run wincare:screenshots`            | Regera as prévias do README (dados simulados)                                                                           |
-| `npm run wincare:screenshots:responsivo` | Matriz 1024×640, 1366×768 e 1920×1080 em `docs/screenshots/responsivo/`                                                 |
-| `npm test`                               | Testes rápidos: processo principal + lógica e componentes (Vitest)                                                      |
-| `npm run test:e2e`                       | Fluxos principais no Chromium (Playwright, modo demonstração)                                                           |
-| `npm run test:visual`                    | Compara as telas com a linha de base (Playwright no Docker)                                                             |
-| `npm run dev`                            | Preview web (modo demonstração)                                                                                         |
-| `npm run build`                          | Build web para produção                                                                                                 |
-| `npm run lint`                           | Verifica o código com ESLint                                                                                            |
-| `npm run audit:app`                      | Roda o `npm audit` e separa o que vai no app (Electron e bundle da interface) do que é só ferramenta de desenvolvimento |
-| `npm run test:update`                    | Atualização de verdade com o app empacotado (Windows; feche o WinCare antes)                                            |
-| `npm run test:winget-codes`              | Confere a tabela de códigos de erro do winget com o `winget error` da máquina (Windows)                                 |
-| `npm run i18n:check`                     | Confere as traduções (inglês e espanhol): nada faltando, mesmas variáveis, nenhum texto em português fora de `t()`      |
+| Comando                      | Descrição                                                                                                          |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `npm run wincare:dev`        | Compila e abre o WinCare (desktop)                                                                                 |
+| `npm run wincare:dev:debug`  | Igual ao dev, mas o mini painel não some ao perder o foco (para inspecionar)                                       |
+| `npm run wincare:build`      | Compila só a interface em `dist/`                                                                                  |
+| `npm run wincare:package`    | Gera `WinCare-Windows-x64.exe` e o ZIP para distribuição (em `tauri-release/`)                                     |
+| `npm run wincare:clear-data` | Limpa histórico salvo localmente                                                                                   |
+| `npm test`                   | Testes rápidos: scripts (node --test) + lógica e componentes (Vitest)                                              |
+| `npm run test:e2e`           | Fluxos principais no Chromium (Playwright, modo demonstração)                                                      |
+| `npm run test:visual`        | Compara as telas com a linha de base (Playwright no Docker)                                                        |
+| `npm run dev`                | Preview web (modo demonstração)                                                                                    |
+| `npm run build`              | Build web para produção                                                                                            |
+| `npm run quality`            | Lint, checagem de tipos (`tsc`) e código sem uso (knip)                                                            |
+| `npm run test:all`           | `npm test`, e2e e testes visuais                                                                                   |
+| `npm run lint`               | Verifica o código com ESLint                                                                                       |
+| `npm run audit:app`          | Roda o `npm audit` e separa o que vai no app (bundle da interface) do que é só ferramenta de desenvolvimento       |
+| `npm run i18n:check`         | Confere as traduções (inglês e espanhol): nada faltando, mesmas variáveis, nenhum texto em português fora de `t()` |
 
 ---
 
@@ -233,15 +252,10 @@ Atalho global: **Ctrl + K** foca a busca de ferramentas na página atual.
 
 Várias ferramentas (SFC, DISM, limpeza do Windows Update etc.) exigem elevação.
 
-**No modo desenvolvimento**, use:
+Cada comando que precisa de administrador pede o UAC sozinho. Para o app inteiro elevado:
 
-1. **`npm run wincare:admin`** — recomendado
-2. **`WinCare-Admin.cmd`** na raiz do projeto (duplo clique)
-3. Botão **Executar como admin** dentro do app (barra superior)
-
-> **Não** execute diretamente `.electron-dev\WinCare.exe` como administrador — sem o caminho do projeto, o Electron abre a tela padrão vazia.
-
-Após baixar o ZIP da Release (ou `npm run wincare:package`), use o `WinCare.exe` — clique com o botão direito → **Executar como administrador**.
+1. Botão **Executar como admin** dentro do app (barra superior)
+2. Ou clique com o botão direito no exe (o da Release, ou `src-tauri\target\release\wincare.exe` no desenvolvimento) → **Executar como administrador**
 
 ---
 
@@ -250,7 +264,7 @@ Após baixar o ZIP da Release (ou `npm run wincare:package`), use o `WinCare.exe
 O pacote já está preparado para assinatura, mas **as releases continuam sem assinatura até existir um certificado**, e por isso o SmartScreen ainda avisa. Com um certificado de assinatura de código (OV/EV, ou um serviço como Azure Artifact Signing ou SignPath):
 
 1. Converta o `.pfx` para base64 e crie os secrets `WINCARE_SIGN_PFX_BASE64` e `WINCARE_SIGN_PASSWORD` no GitHub
-2. Crie a próxima tag: o workflow de Release assina `WinCare.exe` e as DLLs antes de gerar o ZIP
+2. Crie a próxima tag: o workflow de Release assina o `WinCare.exe` antes de publicar
 
 Localmente, `npm run wincare:package` usa as mesmas variáveis (ou `WINCARE_SIGN_PFX` com o caminho do arquivo) e exige o `signtool` do Windows SDK. Sem certificado, o passo é pulado com um aviso; com `WINCARE_SIGN_REQUIRED=1`, o build falha em vez de pular.
 
@@ -272,17 +286,14 @@ Localmente, `npm run wincare:package` usa as mesmas variáveis (ou `WINCARE_SIGN
 
 ## Solução de problemas
 
-| Problema                                     | O que fazer                                                                                              |
-| -------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| Tela padrão do Electron (“run a local app…”) | Você abriu `.electron-dev\WinCare.exe` sem argumentos. Use `npm run wincare:dev` ou `WinCare-Admin.cmd`  |
-| Processo aparece como "Electron"             | Feche todas as instâncias e rode `npm run wincare:dev` de novo                                           |
-| Erro de cache / ICU                          | Feche o app, apague `.electron-dev/` e execute `wincare:dev` novamente                                   |
-| Ferramenta presa em "Executando..."          | `npm run wincare:clear-data` e reinicie o app                                                            |
-| Comandos não rodam de verdade                | Use `wincare:dev`, não `npm run dev` (navegador)                                                         |
-| Duas janelas / app não abre                  | Só uma instância é permitida; foque a janela existente                                                   |
-| SmartScreen ao abrir o .exe da Release       | **Mais informações** → **Executar assim mesmo**                                                          |
-| Ponto de restauração falha                   | Ative a proteção em **Reparo → Proteção do Sistema**. O Windows também limita a um ponto a cada 24 horas |
-| Rotina agendada não roda após mover a pasta  | Abra **Agendamento** e clique em **Salvar** para apontar para o novo local                               |
+| Problema                                    | O que fazer                                                                                              |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Ferramenta presa em "Executando..."         | `npm run wincare:clear-data` e reinicie o app                                                            |
+| Comandos não rodam de verdade               | Use `wincare:dev`, não `npm run dev` (navegador)                                                         |
+| Duas janelas / app não abre                 | Só uma instância é permitida; foque a janela existente                                                   |
+| SmartScreen ao abrir o .exe da Release      | **Mais informações** → **Executar assim mesmo**                                                          |
+| Ponto de restauração falha                  | Ative a proteção em **Reparo → Proteção do Sistema**. O Windows também limita a um ponto a cada 24 horas |
+| Rotina agendada não roda após mover a pasta | Abra **Agendamento** e clique em **Salvar** para apontar para o novo local                               |
 
 ---
 
@@ -291,20 +302,21 @@ Localmente, `npm run wincare:package` usa as mesmas variáveis (ou `WINCARE_SIGN
 ```
 WinCare/
 ├── src/                 # Interface React (rotas, componentes, lógica)
-├── electron/            # Shell desktop (main, preload, renderer)
-├── scripts/             # Launcher, empacote ZIP, limpeza de dados, servidor dos testes
+├── src-tauri/           # App desktop em Rust (Tauri): janela, bandeja, comandos do Windows
+├── desktop/             # Página de entrada da interface no app desktop
+├── locales/             # Traduções (en, es), usadas pela interface e pelo Rust
+├── tests/               # Testes dos scripts (tests/node) e do app de verdade (tests/tauri)
+├── scripts/             # Empacote, traduções, limpeza de dados, servidor dos testes
 ├── e2e/                 # Playwright: fluxos (e2e/flows) e regressão visual (e2e/visual)
 ├── .github/workflows/   # Testes no CI e release automática no GitHub
 ├── docs/                # Documentação (especificação original)
 └── dist/                # Build da interface (gerado)
 ```
 
-Detalhes técnicos do Electron: [electron/README.md](electron/README.md). Testes: [docs/testes.md](docs/testes.md).
+Detalhes técnicos do app desktop: [src-tauri/README.md](src-tauri/README.md). Testes: [docs/testes.md](docs/testes.md).
 
 ---
 
-## Licença e origem
+## Licença
 
 O WinCare é distribuído sob a [licença MIT](LICENSE): pode ser usado, modificado e distribuído livremente, desde que o aviso de copyright e a licença acompanhem as cópias. O software é fornecido "no estado em que se encontra", sem garantias.
-
-Projeto iniciado com [Lovable](https://lovable.dev). Alterações no repositório podem ser sincronizadas de volta ao editor Lovable conforme o fluxo do time.

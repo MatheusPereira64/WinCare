@@ -64,7 +64,7 @@ function initialDisks(): DiskDrive[] {
 }
 
 /**
- * No app desktop (Electron): só dados reais — sem DESKTOP-WINCARE / simulação.
+ * No app desktop: só dados reais — sem DESKTOP-WINCARE / simulação.
  * No navegador: mantém demo com SIMULATED_SYSTEM.
  */
 export function useSystemInfo(pollMs = 3000) {
@@ -190,7 +190,7 @@ export function isSystemInfoLoading(info: SystemInfo) {
   return !info.simulated && info.hostname === "…" && !nativeInfoCache;
 }
 
-/** True no Electron até a primeira chamada de systemInfo terminar (sucesso ou erro). */
+/** True no app desktop até a primeira chamada de systemInfo terminar (sucesso ou erro). */
 export function useAwaitingFirstSystemSample() {
   return useSyncExternalStore(
     (onStoreChange) => {

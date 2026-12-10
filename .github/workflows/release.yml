@@ -70,12 +70,12 @@ jobs:
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
             ~/.cargo/git/db
-            tauri-poc/src-tauri/target
-          key: cargo-${{ runner.os }}-${{ hashFiles('tauri-poc/src-tauri/Cargo.lock') }}
+            src-tauri/target
+          key: cargo-${{ runner.os }}-${{ hashFiles('src-tauri/Cargo.lock') }}
           restore-keys: cargo-${{ runner.os }}-
 
       - name: Build WinCare
-        working-directory: tauri-poc/src-tauri
+        working-directory: src-tauri
         run: |
           rustup default stable
           cargo build --release --locked

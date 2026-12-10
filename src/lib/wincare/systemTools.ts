@@ -34,7 +34,7 @@ export interface SecurityStatus {
   smartScreen: string | null;
 }
 
-/** Dispositivo com erro no Gerenciador de Dispositivos (electron/devices.cjs). */
+/** Dispositivo com erro no Gerenciador de Dispositivos (src-tauri/src/system.rs). */
 export interface ProblemDevice {
   id: string;
   name: string;
@@ -191,7 +191,7 @@ export async function endProcess(pid: number) {
 
 /* ------------------------------ Dispositivos ------------------------------ */
 
-/** Demonstração: textos iguais aos de electron/devices.cjs para os mesmos códigos. */
+/** Demonstração: textos iguais aos de src-tauri/src/system.rs para os mesmos códigos. */
 const DEMO_DEVICES: ProblemDevice[] = [
   {
     id: "USB\\VID_0BDA&PID_8771\\00E04C239987",

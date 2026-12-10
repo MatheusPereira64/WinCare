@@ -23,8 +23,8 @@ interface ShortcutBridge {
 const bridge = () => getNative() as (ReturnType<typeof getNative> & ShortcutBridge) | null;
 
 /**
- * Atalhos do WinCare no Menu Iniciar e na Área de Trabalho. Só no app baixado
- * da release (em desenvolvimento o .exe é uma cópia do Electron).
+ * Atalhos do WinCare no Menu Iniciar e na Área de Trabalho. O exe de
+ * desenvolvimento (em target) usa o atalho "WinCare (Dev).lnk".
  */
 export function ShortcutSettings() {
   const [state, setState] = useState<ShortcutState | null>(null);

@@ -13,7 +13,6 @@ import { Loader2, Moon, SearchX, Shield, ShieldCheck, Sun } from "lucide-react";
 import { toast } from "sonner";
 
 import appCss from "../styles.css?url";
-import { reportLovableError } from "../lib/lovable-error-reporting";
 import { AppSidebar } from "@/components/wincare/AppSidebar";
 import { SidebarProvider, SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
@@ -64,9 +63,6 @@ function NotFoundComponent() {
 function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
   console.error(error);
   const router = useRouter();
-  useEffect(() => {
-    reportLovableError(error, { boundary: "tanstack_root_error_component" });
-  }, [error]);
 
   return (
     <div className="flex min-h-[60svh] items-center justify-center px-4">
@@ -124,7 +120,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 /**
  * Web (TanStack Start): o shell é o documento inteiro e o React hidrata o `document`.
  *
- * App desktop: o React monta em `#root` (electron/renderer/main.tsx). Lá o shell
+ * App desktop: o React monta em `#root` (desktop/main.tsx). Lá o shell
  * NÃO pode renderizar <html>/<body>: o React 19 adotaria o <body> real como nó
  * da própria árvore — que está dentro do <body> — e eventos tratados no
  * document/body (o `selectionchange` ao focar um campo de texto, portais no

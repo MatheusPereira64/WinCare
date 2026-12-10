@@ -36,14 +36,37 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Package WinCare (ZIP)
-        run: npm run wincare:package
+      # A interface (dist/) vai dentro do exe do WinCare (Tauri + Rust).
+      - name: Build interface
+        run: npm run wincare:build
+
+      - name: Cache Rust
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            src-tauri/target
+          key: cargo-${{ runner.os }}-${{ hashFiles('src-tauri/Cargo.lock') }}
+          restore-keys: cargo-${{ runner.os }}-
+
+      - name: Build WinCare
+        working-directory: src-tauri
+        run: |
+          rustup default stable
+          cargo build --release --locked
+
+      - name: Package WinCare
+        run: node scripts/package-tauri.cjs
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: WinCare-Windows-x64
-          path: electron-release/WinCare-Windows-x64.zip
+          path: |
+            tauri-release/WinCare-Windows-x64.exe
+            tauri-release/WinCare-Windows-x64.zip
           if-no-files-found: error
 
       - name: Update continuous GitHub Release
@@ -54,15 +77,18 @@ jobs:
           draft: false
           prerelease: true
           make_latest: false
-          files: electron-release/WinCare-Windows-x64.zip
+          files: |
+            tauri-release/WinCare-Windows-x64.exe
+            tauri-release/WinCare-Windows-x64.zip
           body: |
             ## Build contínuo (branch `main`)
 
-            ZIP gerado automaticamente no último push da `main`.
+            Gerado automaticamente no último push da `main`.
 
-            1. Baixe **`WinCare-Windows-x64.zip`** abaixo
-            2. Extraia a pasta
-            3. Abra **`WinCare.exe`**
+            1. Baixe **`WinCare-Windows-x64.exe`** abaixo
+            2. Abra o arquivo (é o app inteiro, não precisa instalar nem extrair)
+
+            O `WinCare-Windows-x64.zip` traz o mesmo `WinCare.exe` (e a licença) dentro de um ZIP.
 
             > Para versões estáveis, use as releases com tag `v*` (workflow Release).
         env:

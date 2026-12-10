@@ -32,7 +32,7 @@ const bridge = () => getNative() as (ReturnType<typeof getNative> & BootBridge) 
 
 const DAY = 24 * 60 * 60 * 1000;
 
-/** Dados de exemplo para o navegador (sem Electron). */
+/** Dados de exemplo para o navegador (sem o app desktop). */
 function demoBootTimes(now = Date.now()): BootTimes {
   const ready = [38, 41, 36, 44, 40, 71, 78, 69, 82, 75];
   const boots = ready.map((s, i) => ({

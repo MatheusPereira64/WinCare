@@ -9,7 +9,6 @@
 *.ps1 text eol=crlf
 
 # Amostras do `powercfg /batteryreport /xml` ficam byte a byte como o Windows grava (CRLF).
-electron/tests/fixtures/*.xml -text
 
 # Binários.
 *.png binary
@@ -18,3 +17,4 @@ electron/tests/fixtures/*.xml -text
 *.icns binary
 *.zip binary
 *.woff2 binary
+tests/tauri/fixtures/* -text

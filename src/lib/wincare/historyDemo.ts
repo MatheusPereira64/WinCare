@@ -1,5 +1,5 @@
 /*
- * Histórico de demonstração (navegador, sem o processo principal do Electron).
+ * Histórico de demonstração (navegador, sem o app desktop).
  * Gerado no cliente na primeira leitura — nunca na renderização do servidor,
  * para a página não mudar entre o HTML do servidor e a hidratação.
  * Ações simuladas nesta sessão (limpeza, desinstalação, reparos) entram aqui.

@@ -1,5 +1,5 @@
 /**
- * "Por que meu PC está lento agora?" (electron/slow-check.cjs): o processo
+ * "Por que meu PC está lento agora?" (src-tauri/src/slow.rs): o processo
  * principal mede ~15 s e devolve as causas já em ordem de impacto. No
  * navegador (demonstração) devolve um resultado simulado com o mesmo formato.
  */
@@ -69,7 +69,7 @@ interface SlowCheckBridge {
 const native = () => getNative() as (ReturnType<typeof getNative> & SlowCheckBridge) | null;
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/** Demonstração: textos iguais aos que electron/slow-check.cjs gera. */
+/** Demonstração: textos iguais aos que src-tauri/src/slow.rs gera. */
 const DEMO_RESULT: SlowCheckResult = {
   ok: true,
   causes: [
