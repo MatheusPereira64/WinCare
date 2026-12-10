@@ -160,6 +160,35 @@ function scanFile(file) {
   return { keys, leftovers };
 }
 
+/** Frases de t()/tf() nos arquivos .rs do app Tauri (fora dos testes). */
+function scanRust() {
+  const dir = path.join(ROOT, "tauri-poc", "src-tauri", "src");
+  if (!fs.existsSync(dir)) return [];
+  const out = [];
+  const walk = (d) => {
+    for (const entry of fs.readdirSync(d, { withFileTypes: true })) {
+      const full = path.join(d, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (entry.name.endsWith(".rs")) {
+        // Os testes (mod tests) não aparecem para o usuário.
+        const src = fs.readFileSync(full, "utf8").split(/#\[cfg\(test\)\]/)[0];
+        const re = /\b(?:i18n::)?tf?\(\s*"((?:[^"\\]|\\.)*)"/g;
+        let m;
+        while ((m = re.exec(src))) {
+          const key = m[1]
+            .replace(/\\\r?\n\s*/g, "")
+            .replace(/\\n/g, "\n")
+            .replace(/\\(["\\])/g, "$1");
+          const line = src.slice(0, m.index).split("\n").length;
+          out.push({ key, where: `${path.relative(ROOT, full)}:${line}` });
+        }
+      }
+    }
+  };
+  walk(dir);
+  return out;
+}
+
 const placeholders = (s) =>
   [...String(s).matchAll(/\{(\w+)\}/g)]
     .map((m) => m[1])
@@ -175,6 +204,8 @@ function check() {
     for (const k of r.keys) if (!keys.has(k.key)) keys.set(k.key, k.where);
     leftovers.push(...r.leftovers);
   }
+  // Processo principal em Rust (bandeja, notificações, aba Gamer): t("…") e tf("…", …).
+  for (const k of scanRust()) if (!keys.has(k.key)) keys.set(k.key, k.where);
   const catalogs = Object.fromEntries(
     LANGS.map((lang) => [
       lang,
