@@ -244,6 +244,7 @@
       );
     },
     panelOpenApp: (to) => invoke("panel_open_app", { to: String(to || "/") }),
+    quitApp: () => invoke("app_quit"),
     onPanelVisibility: (handler) =>
       on("panelVisibility")((visible) => typeof handler === "function" && handler(!!visible)),
     onZoomCommand: on("zoomCommand"),
@@ -262,7 +263,12 @@
   window.addEventListener(
     "keydown",
     (event) => {
-      if (window.__WINCARE_PANEL__ && event.key === "Escape") {
+      // Com uma confirmação aberta, o Esc fecha só ela (a própria janela trata).
+      if (
+        window.__WINCARE_PANEL__ &&
+        event.key === "Escape" &&
+        !document.querySelector('[aria-modal="true"]')
+      ) {
         event.preventDefault();
         event.stopPropagation();
         invoke("panel_escape").catch(() => {});

@@ -23,6 +23,7 @@ import {
   Minimize2,
   Network,
   PlugZap,
+  Power,
   Settings,
   ShieldCheck,
   ShieldAlert,
@@ -38,6 +39,7 @@ import { formatDecimal, formatRate } from "@/lib/wincare/format";
 import { formatBytes } from "@/lib/wincare/report";
 import {
   bluetoothState,
+  canQuitApp,
   canResizePanel,
   cpuBreakdown,
   networkStatus,
@@ -48,6 +50,7 @@ import {
   panelExpand,
   panelOpenApp,
   panelResize,
+  quitApp,
   speedTest,
   type PanelSize,
   type BluetoothState,
@@ -60,6 +63,7 @@ import { useHistory, usePolling } from "@/lib/wincare/useLive";
 import { useDiskList, useSystemInfo } from "@/lib/wincare/useSystem";
 import { uptimeText } from "@/lib/wincare/systemText";
 import { AreaChart } from "./AreaChart";
+import { ConfirmModal } from "./ConfirmModal";
 import { ProcessList } from "./ProcessList";
 
 import { t, tn } from "@/lib/i18n";
@@ -365,6 +369,8 @@ export function TrayPanel() {
   const short = size.height < SHORT_HEIGHT;
   const narrow = size.width < NARROW_WIDTH;
   const resizable = canResizePanel();
+  const canQuit = canQuitApp();
+  const [confirmQuit, setConfirmQuit] = useState(false);
   // O tamanho padrão pode ser menor numa tela baixa.
   const fullHeight =
     typeof window === "undefined"
@@ -817,7 +823,35 @@ export function TrayPanel() {
           >
             <Settings />
           </Button>
+          {canQuit && (
+            <Button
+              size="icon"
+              variant="ghost"
+              className="rounded-xl text-muted-foreground hover:text-destructive"
+              aria-label={t("Fechar o WinCare")}
+              title={t("Fechar o WinCare")}
+              onClick={() => setConfirmQuit(true)}
+            >
+              <Power />
+            </Button>
+          )}
         </footer>
+        <ConfirmModal
+          open={confirmQuit}
+          title={t("Fechar o WinCare?")}
+          confirmLabel={t("Fechar")}
+          onConfirm={() => {
+            setConfirmQuit(false);
+            void quitApp();
+          }}
+          onCancel={() => setConfirmQuit(false)}
+        >
+          <p className="text-sm text-muted-foreground">
+            {t(
+              "O WinCare sai da bandeja: o monitoramento e os alertas param até você abrir o app de novo.",
+            )}
+          </p>
+        </ConfirmModal>
       </section>
     </div>
   );

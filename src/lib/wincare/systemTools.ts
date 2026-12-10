@@ -128,6 +128,8 @@ interface SystemToolsBridge {
   panelClose?: () => Promise<{ ok: boolean }>;
   panelResize?: (size: PanelSize | null) => Promise<{ ok: boolean } & PanelSize>;
   panelOpenApp?: (to?: string) => Promise<{ ok: boolean }>;
+  /** Fecha o WinCare de vez (sai da bandeja). Só no app Tauri. */
+  quitApp?: () => Promise<void>;
   onPanelVisibility?: (handler: (visible: boolean) => void) => () => void;
 }
 
@@ -449,6 +451,12 @@ export function panelOpenApp(to?: string) {
   window.location.hash = to || "/";
   return Promise.resolve({ ok: true });
 }
+
+/** O app desktop sabe fechar a si mesmo (no navegador não há o que fechar). */
+export const canQuitApp = () => typeof native()?.quitApp === "function";
+
+/** Fecha o WinCare inteiro: janela, painel, bandeja e monitoramento. */
+export const quitApp = () => native()?.quitApp?.();
 
 export const onPanelVisibility = (handler: (visible: boolean) => void) =>
   native()?.onPanelVisibility?.(handler) ?? (() => undefined);

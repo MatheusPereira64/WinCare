@@ -183,6 +183,15 @@ fn show(app: &AppHandle, anchor: Option<(f64, f64)>) {
     }
 }
 
+/**
+ * Janela principal minimizada: o WinCare vira o mini painel no canto da tela
+ * do mouse (onde estava o botão de minimizar). Como pelo ícone, some ao perder
+ * o foco e volta pelo ícone da bandeja; "Abrir WinCare" restaura a janela.
+ */
+pub fn open_from_minimize(app: &AppHandle) {
+    show(app, None);
+}
+
 /** Clique no ícone: abre ou fecha (o clique que tirou o foco já escondeu). */
 pub fn toggle(app: &AppHandle, anchor: Option<(f64, f64)>) {
     let visible = app

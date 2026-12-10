@@ -428,7 +428,7 @@ fn show_main(app: &AppHandle) {
         serde_json::json!(i18n::current().id()),
         electron_data::take_script()
     );
-    let _ = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
+    let built = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
         .title("WinCare")
         .inner_size(1280.0, 800.0)
         .min_inner_size(900.0, 600.0)
@@ -439,6 +439,31 @@ fn show_main(app: &AppHandle) {
             }
         })
         .build();
+    let Ok(window) = built else {
+        return;
+    };
+    // Minimizar: a janela sai da barra de tarefas e o mini painel abre no canto.
+    let (app, main) = (app.clone(), window.clone());
+    window.on_window_event(move |event| {
+        if let tauri::WindowEvent::Resized(_) = event {
+            if main.is_minimized().unwrap_or(false) && main.is_visible().unwrap_or(false) {
+                minimize_to_panel(&app, &main);
+            }
+        }
+    });
+}
+
+fn minimize_to_panel(app: &AppHandle, main: &tauri::WebviewWindow) {
+    let _ = main.hide();
+    log::info("app", "Janela minimizada: mini painel aberto");
+    // Espera o Windows ativar a próxima janela; senão ela tira o foco do
+    // painel na hora e ele se esconde.
+    let app = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(250));
+        let inner = app.clone();
+        let _ = app.run_on_main_thread(move || panel::open_from_minimize(&inner));
+    });
 }
 
 fn data_dir(_app: &AppHandle) -> std::path::PathBuf {
@@ -869,6 +894,13 @@ fn panel_close(app: AppHandle) -> serde_json::Value {
     serde_json::json!({ "ok": true })
 }
 
+/** "Fechar o WinCare" do mini painel (com confirmação na tela): sai de vez. */
+#[tauri::command]
+fn app_quit(app: AppHandle) {
+    log::info("app", "Fechado pelo mini painel");
+    app.exit(0);
+}
+
 #[tauri::command]
 fn panel_escape(app: AppHandle) {
     panel::escape(&app);
@@ -1151,6 +1183,7 @@ fn main() {
             panel_resize,
             panel_escape,
             panel_open_app,
+            app_quit,
             set_zoom,
         ])
         .setup(move |app| {
