@@ -23,7 +23,11 @@ const FIX_LABEL: Record<NonNullable<ReadinessItem["fix"]>, () => string> = {
   power: () => t("Usar Alto desempenho"),
   "open-graphics": () => t("Abrir configurações"),
   "open-cleanup": () => t("Abrir a Limpeza"),
+  "driver-update": () => t("Atualizar o driver"),
 };
+
+/** Só abrem uma tela ou programa: sem "Pronto." depois. */
+const OPENS: ReadonlyArray<ReadinessItem["fix"]> = ["open-graphics", "driver-update"];
 
 /** "PC pronto para jogar": o que tira FPS sem o usuário saber, com "Corrigir". */
 export function GameReadiness() {
@@ -90,10 +94,10 @@ export function GameReadiness() {
         timer.current = window.setInterval(() => {
           setKeep((n) => (n === null ? null : Math.max(0, n - 1)));
         }, 1000);
-      } else if (item.fix !== "open-graphics") {
+      } else if (!OPENS.includes(item.fix)) {
         toast.success(t("Pronto."));
       }
-      await load();
+      if (!OPENS.includes(item.fix)) await load();
     } finally {
       setBusy(null);
     }

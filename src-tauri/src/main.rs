@@ -17,6 +17,7 @@ mod bluetooth;
 mod boot;
 mod cleaner;
 mod disk;
+mod driver_update;
 mod electron_data;
 mod export;
 mod forgotten;

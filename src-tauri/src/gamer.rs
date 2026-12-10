@@ -517,6 +517,34 @@ pub struct Monitor {
     tracker: Arc<Mutex<Tracker>>,
     inner: Mutex<Inner>,
     library: Mutex<Option<(Instant, Arc<Vec<Game>>)>>,
+    /** Ícone de cada jogo (nome do exe → PNG data URL), guardado em icons.json. */
+    icons: Mutex<Option<serde_json::Map<String, Value>>>,
+}
+
+/** Quantos ícones de jogo ficam guardados (os mais antigos saem). */
+const MAX_ICONS: usize = 300;
+
+/** Exe com esse nome dentro da pasta do jogo (até 3 níveis), para achar o ícone. */
+fn find_exe(dir: &Path, file: &str, depth: u32) -> Option<PathBuf> {
+    let entries = std::fs::read_dir(dir).ok()?;
+    let mut subdirs = Vec::new();
+    for e in entries.flatten() {
+        let path = e.path();
+        let Ok(kind) = e.file_type() else { continue };
+        if kind.is_file() && e.file_name().to_string_lossy().to_lowercase() == file {
+            return Some(path);
+        }
+        if kind.is_dir() && !kind.is_symlink() {
+            subdirs.push(path);
+        }
+    }
+    if depth == 0 {
+        return None;
+    }
+    subdirs
+        .iter()
+        .take(64)
+        .find_map(|d| find_exe(d, file, depth - 1))
 }
 
 static MONITOR: OnceLock<Arc<Monitor>> = OnceLock::new();
@@ -582,6 +610,55 @@ impl Monitor {
                 "bySession": gm.by_session,
             }}),
         );
+    }
+
+    fn with_icons<R>(&self, f: impl FnOnce(&mut serde_json::Map<String, Value>) -> R) -> R {
+        let mut icons = self.icons.lock().unwrap();
+        let map = icons.get_or_insert_with(|| {
+            read_json(&self.dir.join("icons.json"))
+                .as_object()
+                .cloned()
+                .unwrap_or_default()
+        });
+        f(map)
+    }
+
+    fn icon_for(&self, exe_file: &str) -> Option<String> {
+        self.with_icons(|m| m.get(exe_file).and_then(Value::as_str).map(str::to_string))
+    }
+
+    /** Guarda o ícone do exe do jogo (uma vez por nome de exe). */
+    fn remember_icon(&self, exe_path: &Path) -> Option<String> {
+        let key = exe_name(&exe_path.to_string_lossy());
+        if let Some(hit) = self.icon_for(&key) {
+            return Some(hit);
+        }
+        crate::winshell::com_init();
+        let icon = crate::winshell::file_icon(exe_path)?;
+        let saved = self.with_icons(|m| {
+            if m.len() >= MAX_ICONS {
+                if let Some(first) = m.keys().next().cloned() {
+                    m.remove(&first);
+                }
+            }
+            m.insert(key, json!(icon));
+            Value::Object(m.clone())
+        });
+        write_json(&self.dir.join("icons.json"), &saved);
+        Some(icon)
+    }
+
+    /** Ícone de uma partida: guardado, ou achado na pasta do jogo da biblioteca. */
+    fn session_icon(&self, item: &Value) -> Option<String> {
+        let file = item["exe"].as_str()?;
+        if let Some(hit) = self.icon_for(file) {
+            return Some(hit);
+        }
+        let id = item["gameId"].as_str()?;
+        let library = self.library();
+        let game = library.iter().find(|g| g.id == id)?;
+        let exe = find_exe(Path::new(&game.install_dir), file, 3)?;
+        self.remember_icon(&exe)
     }
 
     fn library(&self) -> Arc<Vec<Game>> {
@@ -697,6 +774,7 @@ impl Monitor {
                         "isGame": game_like,
                     }));
                     if game_like && inner.session.is_none() {
+                        self.remember_icon(Path::new(&exe));
                         let session = self.start_session(&mut inner, fg, exe, game);
                         inner.session = Some(session);
                     }
@@ -953,6 +1031,7 @@ impl Monitor {
                 "name": s.name,
                 "store": s.store,
                 "exe": exe_name(&s.exe),
+                "icon": self.icon_for(&exe_name(&s.exe)),
                 "startedAt": s.started_ms,
                 "seconds": s.started.elapsed().as_secs(),
                 "fps": stats.map(|x| x.fps.round()),
@@ -1118,6 +1197,7 @@ pub fn init(app: AppHandle, data_dir: &Path) {
             overlay_open: false,
         }),
         library: Mutex::new(None),
+        icons: Mutex::new(None),
     });
     // O app fechou com o Modo Jogo ligado: devolve o plano de energia.
     let saved = read_json(&dir.join("state.json"));
@@ -1201,6 +1281,20 @@ pub fn sessions() -> Value {
     let list = read_json(&m.dir.join("sessions.json"));
     let mut items: Vec<Value> = list.as_array().cloned().unwrap_or_default();
     items.reverse();
+    // Ícone de cada jogo (procurado uma vez por jogo, não por partida).
+    let mut seen: HashMap<String, Option<String>> = HashMap::new();
+    for item in &mut items {
+        let key = item["exe"].as_str().unwrap_or("").to_string();
+        let icon = match seen.get(&key) {
+            Some(icon) => icon.clone(),
+            None => {
+                let icon = m.session_icon(item);
+                seen.insert(key, icon.clone());
+                icon
+            }
+        };
+        item["icon"] = json!(icon);
+    }
     json!({ "ok": true, "items": items })
 }
 
@@ -1347,6 +1441,43 @@ pub fn ping() -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Jogos instalados de verdade: `cargo test -- --ignored icone_de_verdade --nocapture`.
+    #[test]
+    #[ignore]
+    fn icone_de_verdade() {
+        crate::winshell::com_init();
+        for g in games_library::scan().iter().take(5) {
+            let exe = std::fs::read_dir(&g.install_dir).ok().and_then(|it| {
+                it.flatten()
+                    .map(|e| e.file_name().to_string_lossy().to_lowercase())
+                    .find(|n| n.ends_with(".exe") && !n.starts_with("unins"))
+            });
+            let found = exe
+                .as_deref()
+                .and_then(|f| find_exe(Path::new(&g.install_dir), f, 3));
+            let icon = found.as_deref().and_then(crate::winshell::file_icon);
+            println!(
+                "{} | {:?} | ícone: {} bytes",
+                g.name,
+                exe,
+                icon.map_or(0, |i| i.len())
+            );
+        }
+    }
+
+    #[test]
+    fn acha_o_exe_do_jogo_na_pasta() {
+        let dir = std::env::temp_dir().join(format!("wincare-find-exe-{}", std::process::id()));
+        let deep = dir.join("Binaries").join("Win64");
+        std::fs::create_dir_all(&deep).unwrap();
+        std::fs::write(deep.join("Jogo.exe"), b"x").unwrap();
+        std::fs::write(dir.join("unins000.exe"), b"x").unwrap();
+        assert_eq!(find_exe(&dir, "jogo.exe", 3), Some(deep.join("Jogo.exe")));
+        assert_eq!(find_exe(&dir, "jogo.exe", 1), None, "fundo demais");
+        assert_eq!(find_exe(&dir, "outro.exe", 3), None);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 
     #[test]
     fn quem_e_jogo() {

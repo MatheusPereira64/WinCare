@@ -45,6 +45,7 @@ Panel.displayName = "Panel";
  */
 export function PanelHeader({
   icon,
+  media,
   tone = "primary",
   title,
   titleAs: Title = "h2",
@@ -56,6 +57,8 @@ export function PanelHeader({
   className,
 }: {
   icon?: ComponentType<{ className?: string }>;
+  /** No lugar do ícone (ex.: a imagem do jogo). */
+  media?: ReactNode;
   tone?: Tone;
   title: ReactNode;
   titleAs?: "h2" | "h3";
@@ -71,7 +74,7 @@ export function PanelHeader({
     <div className={cn("flex flex-wrap items-start justify-between gap-3", className)}>
       {/* basis-64: com pouco espaço as ações descem para a linha de baixo em vez de espremer o texto. */}
       <div className="flex min-w-0 flex-1 basis-64 items-start gap-3">
-        {icon && <IconChip icon={icon} tone={tone} size={size === "sm" ? "sm" : "md"} />}
+        {media ?? (icon && <IconChip icon={icon} tone={tone} size={size === "sm" ? "sm" : "md"} />)}
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <Title

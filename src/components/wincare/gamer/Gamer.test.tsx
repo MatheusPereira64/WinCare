@@ -77,6 +77,16 @@ describe("LiveGamePanel", () => {
     expect(screen.getByText("Limitado pela placa de vídeo")).toBeInTheDocument();
   });
 
+  it("mostra o ícone do jogo; sem ícone, um controle no lugar", () => {
+    const icon = "data:image/png;base64,iVBORw0KGgo=";
+    const { container, rerender } = render(
+      <LiveGamePanel state={{ ...BASE, game: { ...GAME, icon } }} onState={() => {}} />,
+    );
+    expect(container.querySelector("[data-wincare-gamer-live] img")).toHaveAttribute("src", icon);
+    rerender(<LiveGamePanel state={{ ...BASE, game: GAME }} onState={() => {}} />);
+    expect(container.querySelector("[data-wincare-gamer-live] img")).toBeNull();
+  });
+
   it("sem permissão do Windows: explica o grupo", () => {
     render(<LiveGamePanel state={{ ...BASE, permission: "denied" }} onState={() => {}} />);
     expect(screen.getByText("O Windows não deixou medir o FPS")).toBeInTheDocument();
@@ -147,6 +157,27 @@ describe("GameReadiness", () => {
     expect(await screen.findByText("3 pontos para ajustar")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Abrir a Limpeza" }));
     expect(navigate).toHaveBeenCalledWith({ to: "/limpeza" });
+  });
+
+  it("driver novo: o botão abre o programa do fabricante, sem recarregar a lista", async () => {
+    const gamerFix = vi.fn(async () => ({ ok: true }));
+    const gamerChecks = vi.fn(async () => ({
+      ok: true,
+      items: [
+        {
+          id: "driver",
+          status: "warn" as const,
+          title: "Driver novo da NVIDIA: 621.47",
+          detail: "…",
+          fix: "driver-update" as const,
+        },
+      ],
+    }));
+    (window as unknown as { wincare: unknown }).wincare = { gamerChecks, gamerFix };
+    render(<GameReadiness />);
+    await userEvent.click(await screen.findByRole("button", { name: "Atualizar o driver" }));
+    expect(gamerFix).toHaveBeenCalledWith("driver-update");
+    expect(gamerChecks).toHaveBeenCalledTimes(1);
   });
 
   it("taxa do monitor: confirma antes, muda o monitor certo e o usuário pode voltar", async () => {

@@ -19,6 +19,7 @@ import { ConfirmModal } from "../ConfirmModal";
 import { Panel, PanelHeader } from "../Panel";
 import { EmptyState, ErrorState, LoadingState } from "../States";
 import { StatusBadge } from "../StatusBadge";
+import { GameIcon } from "./GameIcon";
 
 const minutesText = (m: number) =>
   m >= 60
@@ -101,6 +102,7 @@ export function GameSessions({ refreshKey }: { refreshKey?: string | null }) {
             {games.map((g) => (
               <li key={g.key} className="rounded-xl border border-border/60 bg-card/60 p-4">
                 <div className="flex flex-wrap items-center gap-2">
+                  <GameIcon src={g.icon} size="md" />
                   <h3 className="font-semibold">{g.name}</h3>
                   {storeLabel(g.store) && <StatusBadge>{storeLabel(g.store)}</StatusBadge>}
                 </div>
@@ -167,7 +169,8 @@ export function GameSessions({ refreshKey }: { refreshKey?: string | null }) {
                 return (
                   <li key={s.id} className="py-3 first:pt-1">
                     <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                      <p className="text-sm">
+                      <p className="flex flex-wrap items-center gap-x-1.5 text-sm">
+                        <GameIcon src={s.icon} size="sm" />
                         <span className="font-medium">{s.name}</span>{" "}
                         <span className="text-muted-foreground">
                           {when(s.startedAt)} · {minutesText(s.minutes)}

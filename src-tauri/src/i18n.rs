@@ -363,6 +363,18 @@ pub fn date_time(ms: u64) -> String {
     }
 }
 
+/** "2026-11-16" → "16/11/2026" / "11/16/2026" / "16/11/2026". */
+pub fn short_date(iso: &str) -> String {
+    let mut it = iso.split('-');
+    let (Some(y), Some(m), Some(d)) = (it.next(), it.next(), it.next()) else {
+        return iso.to_string();
+    };
+    match current() {
+        Locale::En => format!("{m}/{d}/{y}"),
+        _ => format!("{d}/{m}/{y}"),
+    }
+}
+
 /** Dia local "2026-11-03": a média diária segue o calendário do usuário. */
 pub fn local_day(ms: u64) -> String {
     local_parts(ms)

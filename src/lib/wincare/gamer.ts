@@ -5,7 +5,7 @@
 import { getNative } from "./bridge";
 import type { ProcessInfo } from "./systemTools";
 
-import { t } from "@/lib/i18n";
+import { intlLocale, t } from "@/lib/i18n";
 
 export type Bottleneck = "cap" | "gpu" | "cpu";
 export type GamerPermission = "ok" | "denied" | "off" | "error";
@@ -15,6 +15,8 @@ export interface LiveGame {
   name: string;
   store: string | null;
   exe: string;
+  /** Ícone do exe (PNG data URL), quando o app desktop conseguiu ler. */
+  icon?: string | null;
   startedAt: number;
   seconds: number;
   fps: number | null;
@@ -69,6 +71,8 @@ export interface GameSession {
   name: string;
   store: string | null;
   exe: string;
+  /** Ícone do exe (PNG data URL), quando o app desktop conseguiu ler. */
+  icon?: string | null;
   startedAt: number;
   endedAt: number;
   minutes: number;
@@ -96,6 +100,7 @@ export interface ReadinessItem {
     | "power"
     | "open-graphics"
     | "open-cleanup"
+    | "driver-update"
     | null;
 }
 
@@ -313,12 +318,17 @@ function demoChecks(): ReadinessItem[] {
     {
       id: "driver",
       status: "warn",
-      title: t("Driver de vídeo com {n} meses", { n: 14 }),
+      title: t("Driver novo da {maker}: {version}", { maker: "NVIDIA", version: "621.47" }),
       detail: t(
-        "{name}: drivers novos trazem correções e mais FPS em jogos recentes. Atualize pelo app ou site do fabricante.",
-        { name: "NVIDIA GeForce RTX 3060 Ti" },
+        "{name}: você está com o {installed}; a {maker} lançou um mais novo em {date}. Drivers novos trazem correções e mais FPS.",
+        {
+          name: "NVIDIA GeForce RTX 3060 Ti",
+          installed: "591.74",
+          maker: "NVIDIA",
+          date: new Date(2026, 11, 1).toLocaleDateString(intlLocale()),
+        },
       ),
-      fix: null,
+      fix: "driver-update",
     },
     {
       id: "disk",
@@ -532,6 +542,7 @@ export interface GameSummary {
   key: string;
   name: string;
   store: string | null;
+  icon: string | null;
   sessions: number;
   minutes: number;
   avgFps: number;
@@ -573,6 +584,7 @@ export function summarizeGames(sessions: GameSession[]): GameSummary[] {
       key,
       name: last.name,
       store: last.store,
+      icon: sorted.find((s) => s.icon)?.icon ?? null,
       sessions: list.length,
       minutes: list.reduce((a, s) => a + s.minutes, 0),
       avgFps: Math.round(weightedFps(list)),

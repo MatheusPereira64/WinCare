@@ -2793,5 +2793,12 @@
   "▸ INICIALIZAÇÃO ({length} ativos / {length2} total)": "▸ STARTUP ({length} enabled / {length2} total)",
   "▸ OBSERVAÇÕES": "▸ NOTES",
   "▸ RECOMENDAÇÕES (desativar na inicialização)": "▸ RECOMMENDATIONS (disable at startup)",
-  "▸ SISTEMA": "▸ SYSTEM"
+  "▸ SISTEMA": "▸ SYSTEM",
+  "Driver novo da {maker}: {version}": "New {maker} driver: {version}",
+  "Driver novo da {maker}": "New {maker} driver",
+  "{name}: você está com o {installed}; a {maker} lançou um mais novo em {date}. Drivers novos trazem correções e mais FPS.": "{name}: you have {installed}; {maker} released a newer one on {date}. New drivers bring fixes and more FPS.",
+  "{name}: você está com o {installed}; a {maker} já lançou um mais novo. Drivers novos trazem correções e mais FPS.": "{name}: you have {installed}; {maker} has already released a newer one. New drivers bring fixes and more FPS.",
+  "Driver de vídeo em dia": "Graphics driver up to date",
+  "{name}: {installed}, o mais novo da {maker}.": "{name}: {installed}, the newest from {maker}.",
+  "Atualizar o driver": "Update driver"
 }

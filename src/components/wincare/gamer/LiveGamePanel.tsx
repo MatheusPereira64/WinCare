@@ -12,6 +12,7 @@ import { Sparkline } from "../Sparkline";
 import { Panel, PanelHeader } from "../Panel";
 import { EmptyState, LoadingState } from "../States";
 import { StatusBadge } from "../StatusBadge";
+import { GameIcon } from "./GameIcon";
 import { FrameTimeChart } from "./FrameTimeChart";
 
 const duration = (seconds: number) => {
@@ -143,6 +144,7 @@ export function LiveGamePanel({
     <Panel padding="lg" variant="hero" data-wincare-gamer-live aria-live="off">
       <PanelHeader
         icon={Gamepad2}
+        media={<GameIcon src={game.icon} size="lg" />}
         title={game.name}
         badges={
           <>

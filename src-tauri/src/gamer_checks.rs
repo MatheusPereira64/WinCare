@@ -5,7 +5,8 @@
 // - gravação em segundo plano da Xbox Game Bar ligada;
 // - agendamento de GPU acelerado por hardware desligado (só abre a tela do Windows);
 // - plano "Economia de energia";
-// - driver de vídeo muito antigo ou ausente;
+// - driver de vídeo sem o do fabricante, com versão nova da AMD/NVIDIA
+//   (src/driver_update.rs) ou, sem essa consulta, muito antigo;
 // - pouco espaço no disco dos jogos.
 //
 // A tela manda só o id do item; o que muda vem daqui.
@@ -206,22 +207,118 @@ fn today_days() -> i64 {
         / 86_400) as i64
 }
 
-/** (nome, dias desde o driver, é o adaptador básico da Microsoft). */
-fn video_drivers() -> Vec<(String, Option<i64>, bool)> {
+/** Placa de vídeo pelo WMI. */
+#[derive(Clone, Debug)]
+pub struct VideoDriver {
+    pub name: String,
+    /** Versão do Windows ("32.0.21045.29003"). */
+    pub version: String,
+    /** Dias desde a data do driver. */
+    pub days: Option<i64>,
+    /** Adaptador básico da Microsoft (sem driver do fabricante). */
+    pub basic: bool,
+}
+
+pub fn video_drivers() -> Vec<VideoDriver> {
     let Ok(con) = wmi::WMIConnection::new() else {
         return vec![];
     };
-    crate::wmi_info::query(&con, "SELECT Name, DriverDate FROM Win32_VideoController")
-        .iter()
-        .filter_map(|r| {
-            let name = crate::wmi_info::text(r.get("Name"))?;
-            let days = crate::wmi_info::text(r.get("DriverDate"))
-                .and_then(|d| wmi_date_days(&d))
-                .map(|d| today_days() - d);
-            let basic = name.contains("Microsoft Basic Display");
-            Some((name, days, basic))
+    crate::wmi_info::query(
+        &con,
+        "SELECT Name, DriverDate, DriverVersion FROM Win32_VideoController",
+    )
+    .iter()
+    .filter_map(|r| {
+        let name = crate::wmi_info::text(r.get("Name"))?;
+        let days = crate::wmi_info::text(r.get("DriverDate"))
+            .and_then(|d| wmi_date_days(&d))
+            .map(|d| today_days() - d);
+        Some(VideoDriver {
+            basic: name.contains("Microsoft Basic Display"),
+            version: crate::wmi_info::text(r.get("DriverVersion")).unwrap_or_default(),
+            name,
+            days,
         })
-        .collect()
+    })
+    .collect()
+}
+
+/** Item do driver: versão nova do fabricante, em dia, ou (sem consulta) a idade. */
+pub fn driver_item(
+    d: &VideoDriver,
+    latest: Option<&crate::driver_update::Latest>,
+) -> Option<Value> {
+    use crate::driver_update::Vendor;
+    if d.basic {
+        return Some(item(
+            "driver",
+            "warn",
+            t("Placa de vídeo sem driver do fabricante"),
+            t("O Windows está usando o driver básico: os jogos ficam lentos ou nem abrem. Instale o driver pelo site da NVIDIA, AMD ou Intel."),
+            None,
+        ));
+    }
+    if let Some(l) = latest {
+        let maker = match l.vendor {
+            Vendor::Amd => "AMD",
+            Vendor::Nvidia => "NVIDIA",
+        };
+        let when = l.latest_date.as_deref().map(crate::i18n::short_date);
+        if l.update {
+            let title = match &l.latest {
+                Some(v) => tf(
+                    "Driver novo da {maker}: {version}",
+                    &[("maker", maker.into()), ("version", v.clone())],
+                ),
+                None => tf("Driver novo da {maker}", &[("maker", maker.into())]),
+            };
+            let detail = match when {
+                Some(when) => tf(
+                    "{name}: você está com o {installed}; a {maker} lançou um mais novo em {date}. Drivers novos trazem correções e mais FPS.",
+                    &[("name", d.name.clone()), ("installed", l.installed.clone()), ("maker", maker.into()), ("date", when)],
+                ),
+                None => tf(
+                    "{name}: você está com o {installed}; a {maker} já lançou um mais novo. Drivers novos trazem correções e mais FPS.",
+                    &[("name", d.name.clone()), ("installed", l.installed.clone()), ("maker", maker.into())],
+                ),
+            };
+            return Some(item("driver", "warn", title, detail, Some("driver-update")));
+        }
+        return Some(item(
+            "driver",
+            "ok",
+            t("Driver de vídeo em dia"),
+            tf(
+                "{name}: {installed}, o mais novo da {maker}.",
+                &[
+                    ("name", d.name.clone()),
+                    ("installed", l.installed.clone()),
+                    ("maker", maker.into()),
+                ],
+            ),
+            None,
+        ));
+    }
+    match d.days {
+        Some(days) if days > 365 => Some(item(
+            "driver",
+            "warn",
+            tf("Driver de vídeo com {n} meses", &[("n", (days / 30).to_string())]),
+            tf(
+                "{name}: drivers novos trazem correções e mais FPS em jogos recentes. Atualize pelo app ou site do fabricante.",
+                &[("name", d.name.clone())],
+            ),
+            crate::driver_update::vendor_of(&d.name).map(|_| "driver-update"),
+        )),
+        Some(_) => Some(item(
+            "driver",
+            "ok",
+            t("Driver de vídeo atualizado"),
+            tf("{name}: driver do último ano.", &[("name", d.name.clone())]),
+            None,
+        )),
+        None => None,
+    }
 }
 
 /* ------------------------------ Itens ------------------------------ */
@@ -275,6 +372,22 @@ pub fn refresh_item(d: &Display, many: bool) -> Value {
 
 pub fn checks(game_dirs: &[String]) -> Value {
     let mut items = Vec::new();
+
+    // A consulta ao fabricante (internet) corre junto com o resto.
+    let drivers = video_drivers();
+    let lookup = {
+        let drivers = drivers.clone();
+        std::thread::spawn(move || {
+            drivers
+                .iter()
+                .map(|d| {
+                    (!d.basic)
+                        .then(|| crate::driver_update::latest(&d.name, &d.version))
+                        .flatten()
+                })
+                .collect::<Vec<_>>()
+        })
+    };
 
     let list = displays();
     for d in &list {
@@ -364,34 +477,10 @@ pub fn checks(game_dirs: &[String]) -> Value {
         });
     }
 
-    for (name, days, basic) in video_drivers() {
-        if basic {
-            items.push(item(
-                "driver",
-                "warn",
-                t("Placa de vídeo sem driver do fabricante"),
-                t("O Windows está usando o driver básico: os jogos ficam lentos ou nem abrem. Instale o driver pelo site da NVIDIA, AMD ou Intel."),
-                None,
-            ));
-        } else if let Some(days) = days.filter(|d| *d > 365) {
-            items.push(item(
-                "driver",
-                "warn",
-                tf("Driver de vídeo com {n} meses", &[("n", (days / 30).to_string())]),
-                tf(
-                    "{name}: drivers novos trazem correções e mais FPS em jogos recentes. Atualize pelo app ou site do fabricante.",
-                    &[("name", name)],
-                ),
-                None,
-            ));
-        } else if days.is_some() {
-            items.push(item(
-                "driver",
-                "ok",
-                t("Driver de vídeo atualizado"),
-                tf("{name}: driver do último ano.", &[("name", name)]),
-                None,
-            ));
+    let latest = lookup.join().unwrap_or_default();
+    for (i, d) in drivers.iter().enumerate() {
+        if let Some(it) = driver_item(d, latest.get(i).and_then(Option::as_ref)) {
+            items.push(it);
         }
     }
 
@@ -481,6 +570,10 @@ pub fn fix(id: &str) -> Value {
         }
         "power" => crate::system::power_plan("set", "gaming")["ok"] == true,
         "open-graphics" => crate::winshell::shell_open("ms-settings:display-advancedgraphics"),
+        "driver-update" => {
+            let names: Vec<String> = video_drivers().into_iter().map(|d| d.name).collect();
+            crate::driver_update::open_update(&names)
+        }
         _ => return json!({ "ok": false, "reason": t("Ajuste desconhecido.") }),
     };
     if ok {
