@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, History } from "lucide-react";
+import { ArrowRight, History, Loader2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -34,6 +34,9 @@ export function HistoryHighlights() {
         titleId="history-highlights-title"
         description={
           <>
+            {resource.status === "loading" && (
+              <Loader2 aria-hidden className="mr-1.5 inline size-3.5 animate-spin align-[-2px]" />
+            )}
             {description}
             {health?.delta != null && health.start != null && (
               <>

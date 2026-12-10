@@ -85,7 +85,7 @@ export function BootTimesPanel() {
   const better = delta < 0;
 
   return (
-    <Panel data-wincare-boot-times>
+    <Panel data-wincare-boot-times className="animate-content-in">
       <PanelHeader
         icon={Timer}
         size="sm"

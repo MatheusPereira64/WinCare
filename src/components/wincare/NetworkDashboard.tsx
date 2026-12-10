@@ -2,7 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, Cable, Gauge, Loader2, Network, Wifi, WifiOff } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+import { useRevealOnArrival } from "@/lib/wincare/useRevealOnArrival";
 import { formatAge, formatRate } from "@/lib/wincare/format";
 import { formatBytes } from "@/lib/wincare/report";
 import {
@@ -11,9 +13,10 @@ import {
   type NetworkStatus,
   type SpeedTestResult,
 } from "@/lib/wincare/systemTools";
-import { useHistory, usePolling } from "@/lib/wincare/useLive";
+import { useHistory, usePollingStatus } from "@/lib/wincare/useLive";
 import { AreaChart } from "./AreaChart";
 import { Panel } from "./Panel";
+import { ChartSkeleton } from "./States";
 
 import { t, intlLocale } from "@/lib/i18n";
 const HISTORY_KEY = "wincare:speed-tests";
@@ -55,7 +58,10 @@ const ringFraction = (mbps: number) =>
  * últimos testes.
  */
 export function NetworkDashboard() {
-  const net = usePolling<NetworkStatus>(networkStatus, 2000);
+  const { data: net, settled } = usePollingStatus<NetworkStatus>(networkStatus, 2000);
+  // Até a 1ª leitura: esqueleto no cartão da conexão e no tráfego.
+  const loading = !net && !settled;
+  const reveal = useRevealOnArrival(loading);
   const down = useHistory(net?.downBps ?? null, 40);
   const up = useHistory(net?.upBps ?? null, 40);
   const [running, setRunning] = useState(false);
@@ -106,41 +112,71 @@ export function NetworkDashboard() {
 
       <div className="grid gap-5 @5xl/main:grid-cols-2">
         <div className="space-y-4">
-          <div className="overflow-hidden rounded-2xl border border-border/60 bg-card/70 shadow-sm">
-            <div className="flex items-center gap-3 border-b border-border/50 px-4 py-3">
-              <ConnIcon aria-hidden className="size-6 shrink-0 text-muted-foreground" />
-              <div className="min-w-0">
-                <p className="text-sm font-semibold">{adapter?.name || t("Rede")}</p>
-                <p className="truncate text-xs text-muted-foreground">
-                  {!adapter
-                    ? t("Lendo a conexão…")
-                    : !adapter.connected
-                      ? t("Sem conexão")
-                      : adapter.kind === "wifi"
-                        ? t("Wi-Fi{v}", { v: adapter.ssid ? ` · ${adapter.ssid}` : "" })
-                        : t("Conexão cabeada")}
+          {loading ? (
+            <div
+              role="status"
+              aria-live="polite"
+              className="overflow-hidden rounded-2xl border border-border/60 bg-card/70 shadow-sm"
+            >
+              <span className="sr-only">{t("Lendo a conexão…")}</span>
+              <div
+                aria-hidden
+                className="flex items-center gap-3 border-b border-border/50 px-4 py-3"
+              >
+                <Skeleton className="size-6 shrink-0 rounded-md" />
+                <div className="flex-1 space-y-1.5">
+                  <Skeleton className="h-3.5 w-32 rounded-full" />
+                  <Skeleton delay={90} className="h-2.5 w-24 rounded-full" />
+                </div>
+              </div>
+              <div aria-hidden className="space-y-2.5 px-4 py-3">
+                <Skeleton delay={180} className="h-3 w-11/12 rounded-full" />
+                <Skeleton delay={270} className="h-2.5 w-3/5 rounded-full" />
+              </div>
+            </div>
+          ) : (
+            <div
+              className={cn(
+                "overflow-hidden rounded-2xl border border-border/60 bg-card/70 shadow-sm",
+                reveal && "animate-content-in",
+              )}
+            >
+              <div className="flex items-center gap-3 border-b border-border/50 px-4 py-3">
+                <ConnIcon aria-hidden className="size-6 shrink-0 text-muted-foreground" />
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold">{adapter?.name || t("Rede")}</p>
+                  <p className="truncate text-xs text-muted-foreground">
+                    {!adapter
+                      ? t("Lendo a conexão…")
+                      : !adapter.connected
+                        ? t("Sem conexão")
+                        : adapter.kind === "wifi"
+                          ? t("Wi-Fi{v}", { v: adapter.ssid ? ` · ${adapter.ssid}` : "" })
+                          : t("Conexão cabeada")}
+                  </p>
+                </div>
+              </div>
+              <div className="space-y-2 px-4 py-3 text-sm text-muted-foreground">
+                <p>
+                  {adapter?.kind === "ethernet"
+                    ? t("Conectado por cabo: o tráfego até o roteador não passa pelo ar.")
+                    : adapter?.kind === "wifi"
+                      ? t("Conectado sem fio: paredes e distância do roteador afetam a velocidade.")
+                      : t("Nenhum adaptador de rede ativo.")}
+                </p>
+                <p className="text-xs">
+                  {[
+                    adapter?.ip && `IP ${adapter.ip}`,
+                    adapter?.linkSpeed &&
+                      t("link de {linkSpeed}", { linkSpeed: adapter.linkSpeed }),
+                    adapter?.description,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
                 </p>
               </div>
             </div>
-            <div className="space-y-2 px-4 py-3 text-sm text-muted-foreground">
-              <p>
-                {adapter?.kind === "ethernet"
-                  ? t("Conectado por cabo: o tráfego até o roteador não passa pelo ar.")
-                  : adapter?.kind === "wifi"
-                    ? t("Conectado sem fio: paredes e distância do roteador afetam a velocidade.")
-                    : t("Nenhum adaptador de rede ativo.")}
-              </p>
-              <p className="text-xs">
-                {[
-                  adapter?.ip && `IP ${adapter.ip}`,
-                  adapter?.linkSpeed && t("link de {linkSpeed}", { linkSpeed: adapter.linkSpeed }),
-                  adapter?.description,
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </p>
-            </div>
-          </div>
+          )}
 
           <div className="grid gap-3 @md/main:grid-cols-2">
             <TrafficCard
@@ -151,6 +187,8 @@ export function NetworkDashboard() {
               values={down}
               peak={peak}
               tone="text-success"
+              loading={loading}
+              reveal={reveal}
             />
             <TrafficCard
               label={t("Upload")}
@@ -160,6 +198,8 @@ export function NetworkDashboard() {
               values={up}
               peak={peak}
               tone="text-chart-3"
+              loading={loading}
+              reveal={reveal}
             />
           </div>
           <p className="text-xs text-muted-foreground">
@@ -246,6 +286,8 @@ function TrafficCard({
   values,
   peak,
   tone,
+  loading,
+  reveal,
 }: {
   label: string;
   icon: typeof ArrowDown;
@@ -254,22 +296,37 @@ function TrafficCard({
   values: number[];
   peak: number;
   tone: string;
+  loading?: boolean;
+  /** Entra suave (chegou depois do esqueleto). */
+  reveal?: boolean;
 }) {
   return (
     <div className="rounded-2xl border border-border/60 bg-card/70 p-4 shadow-sm">
       <p className="flex items-center gap-1.5 text-sm font-semibold">
         <Icon aria-hidden className={cn("size-4", tone)} /> {label}
       </p>
-      <p className="mt-0.5 flex justify-between text-xs text-muted-foreground tabular-nums">
-        <span>{total === null ? "—" : formatBytes(total)}</span>
-        <span className="font-semibold text-foreground">{formatRate(rate)}</span>
-      </p>
-      <AreaChart
-        series={[{ values, className: tone }]}
-        max={peak}
-        grid={false}
-        className="mt-3 h-20"
-      />
+      {loading ? (
+        <>
+          <div aria-hidden className="mt-0.5 flex h-4 items-center justify-between">
+            <Skeleton className="h-2.5 w-14 rounded-full" />
+            <Skeleton className="h-2.5 w-12 rounded-full" />
+          </div>
+          <ChartSkeleton height={80} className="mt-3 px-0 pb-0" />
+        </>
+      ) : (
+        <div className={cn(reveal && "animate-content-in")}>
+          <p className="mt-0.5 flex justify-between text-xs text-muted-foreground tabular-nums">
+            <span>{total === null ? "—" : formatBytes(total)}</span>
+            <span className="font-semibold text-foreground">{formatRate(rate)}</span>
+          </p>
+          <AreaChart
+            series={[{ values, className: tone }]}
+            max={peak}
+            grid={false}
+            className="mt-3 h-20"
+          />
+        </div>
+      )}
     </div>
   );
 }

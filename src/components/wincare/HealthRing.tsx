@@ -1,3 +1,4 @@
+import { Skeleton } from "@/components/ui/skeleton";
 import { t } from "@/lib/i18n";
 export function HealthRing({
   value,
@@ -60,11 +61,23 @@ export function HealthRing({
           }}
         />
       </svg>
+      {loading && (
+        // Brilho no próprio anel enquanto a 1ª leitura não chega.
+        <Skeleton
+          aria-hidden
+          className="absolute inset-0 rounded-full"
+          style={{
+            mask: `radial-gradient(circle closest-side, transparent ${((r - stroke / 2) / (size / 2)) * 100}%, #000 ${((r - stroke / 2) / (size / 2)) * 100 + 0.5}%)`,
+          }}
+        />
+      )}
       <div className="absolute inset-0 flex flex-col items-center justify-center" aria-hidden>
         {loading ? (
-          <span className="text-4xl font-semibold text-muted-foreground">—</span>
+          <span className="flex h-10 items-center">
+            <Skeleton className="h-8 w-16 rounded-lg" />
+          </span>
         ) : (
-          <span className="text-4xl font-semibold tracking-tight tabular-nums">
+          <span className="animate-content-in text-4xl font-semibold tracking-tight tabular-nums">
             {Math.round(clamped)}
             <span className="text-xl text-muted-foreground">%</span>
           </span>

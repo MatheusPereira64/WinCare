@@ -12,6 +12,8 @@ import {
   type ForgottenItem,
   type ForgottenResult,
 } from "@/lib/wincare/explorer";
+import { cn } from "@/lib/utils";
+import { useRevealOnArrival } from "@/lib/wincare/useRevealOnArrival";
 import { formatAge } from "@/lib/wincare/format";
 import { formatBytes } from "@/lib/wincare/report";
 import { ChoiceChips } from "./ChoiceChips";
@@ -33,6 +35,7 @@ export function ForgottenFiles() {
   const [confirm, setConfirm] = useState(false);
   const [trashing, setTrashing] = useState(false);
   const [reload, setReload] = useState(0);
+  const reveal = useRevealOnArrival(!data);
 
   useEffect(() => {
     let alive = true;
@@ -123,7 +126,7 @@ export function ForgottenFiles() {
           )}
         />
       ) : (
-        <div className="space-y-4">
+        <div className={cn("space-y-4", reveal && "animate-content-in")}>
           <Section
             title={t("Instaladores já usados")}
             hint={t(

@@ -12,6 +12,8 @@ import { StatusBadge } from "@/components/wincare/StatusBadge";
 import { PageHeader } from "@/components/wincare/PageHeader";
 import { StorageExplorer } from "@/components/wincare/StorageExplorer";
 import { ToolSection } from "@/components/wincare/ToolSection";
+import { cn } from "@/lib/utils";
+import { useRevealOnArrival } from "@/lib/wincare/useRevealOnArrival";
 import { useDiskList } from "@/lib/wincare/useSystem";
 
 import { t } from "@/lib/i18n";
@@ -37,6 +39,7 @@ export const Route = createFileRoute("/disco")({
 
 function DiskPage() {
   const { disks, loading } = useDiskList();
+  const reveal = useRevealOnArrival(loading);
 
   return (
     <div className="space-y-8">
@@ -64,7 +67,7 @@ function DiskPage() {
             )}
           />
         ) : (
-          <div className="grid gap-4 @4xl/main:grid-cols-2">
+          <div className={cn("grid gap-4 @4xl/main:grid-cols-2", reveal && "animate-content-in")}>
             {disks.map((disk) => {
               const used = Math.round(((disk.totalGb - disk.freeGb) / disk.totalGb) * 100);
               return (

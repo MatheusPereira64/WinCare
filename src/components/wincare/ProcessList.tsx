@@ -1,16 +1,17 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Activity, Loader2, RefreshCw, XCircle } from "lucide-react";
+import { Activity, RefreshCw, XCircle } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { useRevealOnArrival } from "@/lib/wincare/useRevealOnArrival";
 import { formatDecimal } from "@/lib/wincare/format";
 import { pageHidden } from "@/lib/wincare/pageVisibility";
 import { processHint } from "@/lib/wincare/processHints";
 import { endProcess, listProcesses, type ProcessInfo } from "@/lib/wincare/systemTools";
 import { ChoiceChips } from "./ChoiceChips";
 import { ConfirmModal } from "./ConfirmModal";
-import { EmptyState } from "./States";
+import { EmptyState, LoadingState } from "./States";
 
 import { t, intlLocale } from "@/lib/i18n";
 type SortKey = "cpu" | "memory";
@@ -36,6 +37,7 @@ export function ProcessList({
   const [sort, setSort] = useState<SortKey>("cpu");
   const [target, setTarget] = useState<ProcessInfo | null>(null);
   const [ending, setEnding] = useState(false);
+  const reveal = useRevealOnArrival(loading);
 
   const refresh = useCallback(async () => {
     try {
@@ -114,17 +116,15 @@ export function ProcessList({
       </div>
 
       {loading && !items.length ? (
-        <p className="flex items-center gap-2 text-xs text-muted-foreground" role="status">
-          <Loader2 className="size-3.5 animate-spin" /> {t("Lendo processos…")}
-        </p>
+        <LoadingState label={t("Lendo processos…")} rows={compact ? 5 : 6} />
       ) : sorted.length === 0 ? (
         <EmptyState size="sm" icon={Activity} title={t("Nenhum processo listado")} />
       ) : (
         <ul
+          className={cn("space-y-1", reveal && "animate-content-in")}
           aria-label={
             sort === "cpu" ? t("Processos por uso de CPU") : t("Processos por uso de memória")
           }
-          className="space-y-1"
         >
           {sorted.map((p) => {
             const value = sort === "cpu" ? (p.cpuPct ?? 0) : p.memMb;

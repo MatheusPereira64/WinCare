@@ -153,7 +153,7 @@ export function DiskHealthPanel() {
   }, "good");
 
   return (
-    <Panel data-wincare-disk-health>
+    <Panel data-wincare-disk-health className="animate-content-in">
       <PanelHeader
         icon={HeartPulse}
         tone={LEVEL[worst].tone === "neutral" ? "primary" : LEVEL[worst].tone}

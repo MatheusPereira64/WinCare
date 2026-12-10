@@ -428,6 +428,50 @@
   animation: wincare-fade-in 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+/*
+ * Conteúdo que chega depois do carregamento (States.tsx → Reveal/ResourceView):
+ * esmaece e sobe 6px. Só opacity/transform (GPU). "backwards" para o transform
+ * não ficar no elemento depois (não vira bloco de contenção de position:fixed).
+ */
+@utility animate-content-in {
+  animation: wincare-content-in 320ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+/*
+ * LoadingState aparece depois de 120 ms: leitura rápida não pisca o esqueleto.
+ * O espaço já fica reservado (só a opacidade muda), então nada pula.
+ */
+@utility animate-loading-in {
+  animation: wincare-fade-only 220ms ease-out 120ms backwards;
+}
+
+/*
+ * Esqueleto com brilho (ui/skeleton.tsx): uma faixa clara passa por cima.
+ * Anima só o transform do ::after; --shimmer-delay escalona linhas (onda).
+ */
+@utility skeleton-shimmer {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      color-mix(in oklab, var(--foreground) 7%, transparent) 45%,
+      color-mix(in oklab, var(--foreground) 10%, transparent) 50%,
+      color-mix(in oklab, var(--foreground) 7%, transparent) 55%,
+      transparent 100%
+    );
+    animation: wincare-shimmer 1.6s ease-in-out infinite;
+    animation-delay: var(--shimmer-delay, 0ms);
+    pointer-events: none;
+  }
+}
+
 /* Barras de rolagem no tema do app (o padrão do Windows destoa no escuro). */
 * {
   scrollbar-color: color-mix(in oklab, var(--muted-foreground) 40%, transparent) transparent;
@@ -443,6 +487,85 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+  /* Esqueleto sem a faixa que atravessa: só pulsa (ver abaixo). */
+  .skeleton-shimmer::after {
+    display: none;
+  }
+  :is(:root, :root[data-motion]) .skeleton-shimmer {
+    animation: wincare-skeleton-pulse 1.8s ease-in-out infinite !important;
+    animation-delay: var(--shimmer-delay, 0ms) !important;
+  }
+  /* Conteúdo que chega: só esmaece (sem subir), para a troca não ser seca. */
+  :is(:root, :root[data-motion]) .animate-content-in {
+    animation: wincare-fade-only 200ms ease-out backwards !important;
+  }
+}
+
+/*
+ * Com animações desligadas (Windows ou Aparência → Animações), entradas,
+ * hover e transições param, mas os indicadores de carregamento continuam:
+ * são eles que mostram que o app não travou. Giram/pulsam só com transform e
+ * opacity (feito pela GPU, fora da thread principal). O :is() dá a estes
+ * seletores mais peso que os "*" que desligam tudo.
+ */
+:is(:root, :root[data-motion]) .animate-spin {
+  animation-duration: 1s !important;
+  animation-iteration-count: infinite !important;
+}
+:is(:root, :root[data-motion]) .animate-wincare-loader-spin {
+  animation-duration: 1.15s !important;
+  animation-iteration-count: infinite !important;
+}
+:is(:root, :root[data-motion]) .animate-wincare-loader-dot {
+  animation-duration: 1.05s !important;
+  animation-iteration-count: infinite !important;
+}
+:is(:root, :root[data-motion]) .animate-indeterminate {
+  animation-duration: 1.4s !important;
+  animation-iteration-count: infinite !important;
+}
+:root[data-motion="reduced"] .skeleton-shimmer::after {
+  display: none;
+}
+:root[data-motion="reduced"] .skeleton-shimmer {
+  animation: wincare-skeleton-pulse 1.8s ease-in-out infinite !important;
+  animation-delay: var(--shimmer-delay, 0ms) !important;
+}
+
+:root[data-motion="reduced"] .animate-content-in {
+  animation: wincare-fade-only 200ms ease-out backwards !important;
+}
+
+@keyframes wincare-skeleton-pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+@keyframes wincare-content-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes wincare-fade-only {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes wincare-shimmer {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
   }
 }
 

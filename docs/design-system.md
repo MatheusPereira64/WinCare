@@ -122,14 +122,16 @@ Exemplo de card:
 
 ### Regra de carregamento
 
-| Situação                             | O que mostrar                                                                                                                                   |
-| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| Abertura do app                      | Marca + “Lendo informações do sistema…” cobrindo o conteúdo, até a 1ª leitura (máx. 8 s). **Único carregamento de tela inteira.**               |
-| Conteúdo ainda sem dados             | `LoadingState`: frase do que está acontecendo (“Lendo os programas instalados…”) + esqueleto no formato do conteúdo (`list`, `cards`, `block`). |
-| Atualizar dados que já estão na tela | Os dados continuam visíveis; só o ícone do botão gira e o botão fica desabilitado. Sem esqueleto.                                               |
-| Ação (executar, limpar, desinstalar) | O botão vira “Fazendo…” com spinner e fica desabilitado. Resultado por toast.                                                                   |
-| Operação longa (> 10 s)              | Barra de progresso (`Progress`/`CommandFeed`) com a etapa atual.                                                                                |
-| Trocar de página                     | Nada. Não existe carregamento artificial.                                                                                                       |
+| Situação                             | O que mostrar                                                                                                                                            |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Abertura do app                      | Marca + “Lendo informações do sistema…” cobrindo o conteúdo, até a 1ª leitura (máx. 8 s). **Único carregamento de tela inteira.**                        |
+| Conteúdo ainda sem dados             | `LoadingState`: frase do que está acontecendo (“Lendo os programas instalados…”) + esqueleto no formato do conteúdo (`list`, `cards`, `block`, `chart`). |
+| Atualizar dados que já estão na tela | Os dados continuam visíveis; só o ícone do botão gira e o botão fica desabilitado. Sem esqueleto.                                                        |
+| Ação (executar, limpar, desinstalar) | O botão vira “Fazendo…” com spinner e fica desabilitado. Resultado por toast.                                                                            |
+| Operação longa (> 10 s)              | Barra de progresso (`Progress`/`CommandFeed`) com a etapa atual.                                                                                         |
+| Trocar de página                     | Nada. Não existe carregamento artificial.                                                                                                                |
+
+**Animação do carregamento.** O esqueleto (`Skeleton`) tem um brilho que passa (`skeleton-shimmer`, só `transform`); `LoadingState` aparece depois de 120 ms, então leitura rápida não pisca. Números e gráficos isolados usam `Skeleton`/`ChartSkeleton` com a **mesma altura** do conteúdo final (`StatCard loading`, `ChartSkeleton height={240}`) — nada pula. Quando os dados chegam, o conteúdo entra suave (`animate-content-in`: 320 ms, opacidade + 6 px): `ResourceView` já faz isso; fora dele, `useRevealOnArrival(carregando)` + `Reveal`. Só anima se a tela abriu carregando — com dados em cache, aparece direto. Com animações desligadas (“reduzir animações” do Windows ou Aparência → Animações: Desligadas), entradas, hover e transições param, mas **os indicadores de carregamento continuam** (spinner gira, esqueleto pulsa só na opacidade) — senão o app parece travado. O conteúdo que chega só esmaece (200 ms, sem deslocamento). As exceções ficam em `styles.css`, depois das regras que desligam tudo.
 
 ### Regra de erro
 

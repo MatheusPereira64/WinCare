@@ -4,7 +4,9 @@ import { Download, HardDrive, HeartPulse, Loader2, RefreshCw, Trash2 } from "luc
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+import { useRevealOnArrival } from "@/lib/wincare/useRevealOnArrival";
 import { getNative } from "@/lib/wincare/bridge";
 import { diskBreakdown, type DiskBreakdown, type DiskCategory } from "@/lib/wincare/explorer";
 import { formatAge, formatDecimal } from "@/lib/wincare/format";
@@ -91,13 +93,15 @@ const gbText = (bytes: number) => formatDecimal(bytes / GB, bytes >= 100 * GB ? 
  * atalhos para liberar.
  */
 export function DiskDashboard({ compact = false }: { compact?: boolean }) {
-  const { disks } = useDiskList();
+  const { disks, loading: disksLoading } = useDiskList();
   const letters = useMemo(
     () => disks.map((d) => d.letter.replace(/[:\\]/g, "").toUpperCase()),
     [disks],
   );
   const [drive, setDrive] = useState("C");
   const [data, setData] = useState<DiskBreakdown | null>(null);
+  // false até a 1ª resposta da medição: rosca e lista em esqueleto.
+  const [loaded, setLoaded] = useState(false);
   const [refresh, setRefresh] = useState(0);
   const [confirm, setConfirm] = useState(false);
   const [emptying, setEmptying] = useState(false);
@@ -112,7 +116,9 @@ export function DiskDashboard({ compact = false }: { compact?: boolean }) {
     let timer: number | undefined;
     const tick = async (force: boolean) => {
       const out = await diskBreakdown(drive, force).catch(() => null);
-      if (!alive || !out) return;
+      if (!alive) return;
+      setLoaded(true);
+      if (!out) return;
       setData(out.ok ? out : null);
       if (out.ok && out.state === "running")
         timer = window.setTimeout(() => void tick(false), 1500);
@@ -159,6 +165,9 @@ export function DiskDashboard({ compact = false }: { compact?: boolean }) {
   };
 
   const running = data?.state === "running";
+  // Sem nenhuma fatia ainda (1ª resposta ou medição em andamento): esqueleto.
+  const measuring = !loaded || (running && slices.length === 0);
+  const reveal = useRevealOnArrival(measuring);
   const recycleBytes = data?.sizes.recycle ?? 0;
   const smartKnown = !!disk?.smart;
   const smartOk = !disk || !disk.smart || /^ok$/i.test(disk.smart);
@@ -200,32 +209,53 @@ export function DiskDashboard({ compact = false }: { compact?: boolean }) {
           !compact && "@3xl/main:grid-cols-[auto_minmax(0,1fr)]",
         )}
       >
-        <Donut data={data} slices={slices} />
-        <ul
-          aria-label={t("O que ocupa a unidade")}
-          className={cn("grid gap-x-6 gap-y-3", !compact && "@xl/main:grid-cols-2")}
-        >
-          {slices.map((s) => (
-            <li key={s.id} className="flex items-start gap-2.5">
-              <span
-                aria-hidden
-                className="mt-1 size-3 shrink-0 rounded-full"
-                style={{ background: SLICES[s.id].color }}
-              />
-              <span className="min-w-0">
-                <span className="block text-sm text-muted-foreground">{SLICES[s.id].label}</span>
-                <span className="block text-base font-semibold tabular-nums">
-                  {formatBytes(s.bytes)}
+        <Donut data={data} slices={slices} loading={!loaded} shimmer={measuring} />
+        {measuring ? (
+          <div
+            aria-hidden
+            className={cn("grid gap-x-6 gap-y-3", !compact && "@xl/main:grid-cols-2")}
+          >
+            {Array.from({ length: 6 }, (_, i) => (
+              <div key={i} className="flex items-start gap-2.5">
+                <Skeleton delay={i * 90} className="mt-1 size-3 shrink-0 rounded-full" />
+                <span className="flex-1 space-y-2 py-0.5">
+                  <Skeleton delay={i * 90} className="h-3 w-24 rounded-full" />
+                  <Skeleton delay={i * 90} className="h-4 w-16 rounded-md" />
                 </span>
-              </span>
-            </li>
-          ))}
-          {!slices.length && (
-            <li className="text-sm text-muted-foreground">
-              {running ? t("Medindo o que ocupa a unidade…") : t("Sem dados ainda.")}
-            </li>
-          )}
-        </ul>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <ul
+            aria-label={t("O que ocupa a unidade")}
+            className={cn(
+              "grid gap-x-6 gap-y-3",
+              !compact && "@xl/main:grid-cols-2",
+              reveal && "animate-content-in",
+            )}
+          >
+            {slices.map((s) => (
+              <li key={s.id} className="flex items-start gap-2.5">
+                <span
+                  aria-hidden
+                  className="mt-1 size-3 shrink-0 rounded-full"
+                  style={{ background: SLICES[s.id].color }}
+                />
+                <span className="min-w-0">
+                  <span className="block text-sm text-muted-foreground">{SLICES[s.id].label}</span>
+                  <span className="block text-base font-semibold tabular-nums">
+                    {formatBytes(s.bytes)}
+                  </span>
+                </span>
+              </li>
+            ))}
+            {!slices.length && (
+              <li className="text-sm text-muted-foreground">
+                {running ? t("Medindo o que ocupa a unidade…") : t("Sem dados ainda.")}
+              </li>
+            )}
+          </ul>
+        )}
       </div>
       <p className="-mt-2 text-xs text-muted-foreground" aria-live="polite">
         {running
@@ -248,6 +278,7 @@ export function DiskDashboard({ compact = false }: { compact?: boolean }) {
         <StatusCard
           icon={HeartPulse}
           title={t("Saúde")}
+          loading={!disk && disksLoading}
           value={
             disk ? (!smartKnown ? t("Sem informação") : smartOk ? t("Boa") : t("Atenção")) : "—"
           }
@@ -268,6 +299,7 @@ export function DiskDashboard({ compact = false }: { compact?: boolean }) {
         <StatusCard
           icon={HardDrive}
           title={t("Tipo")}
+          loading={!disk && disksLoading}
           value={disk?.type ?? "—"}
           detail={
             disk
@@ -334,9 +366,15 @@ export function DiskDashboard({ compact = false }: { compact?: boolean }) {
 function Donut({
   data,
   slices,
+  loading,
+  shimmer,
 }: {
   data: DiskBreakdown | null;
   slices: { id: Slice; bytes: number }[];
+  /** Sem números ainda: o centro também vira esqueleto. */
+  loading?: boolean;
+  /** Anel com brilho no lugar da trilha (medindo, sem fatias). */
+  shimmer?: boolean;
 }) {
   const r = 70;
   const c = 2 * Math.PI * r;
@@ -368,7 +406,7 @@ function Donut({
           fill="none"
           stroke="var(--muted)"
           strokeWidth="26"
-          opacity="0.7"
+          opacity={shimmer ? 0 : 0.7}
         />
         {segments.map((s) => (
           <circle
@@ -385,17 +423,36 @@ function Donut({
           />
         ))}
       </svg>
-      <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-        <p className="text-3xl font-semibold tracking-tight tabular-nums">
-          {data ? gbText(data.freeBytes) : "—"}
-          <span className="ml-1 text-sm font-medium text-muted-foreground">GB</span>
-        </p>
-        <p className="text-xs text-muted-foreground">
-          {t("de {total} GB", { total: data ? gbText(data.totalBytes) : "—" })}
-          <br />
-          {t("disponíveis")}
-        </p>
-      </div>
+      {shimmer && (
+        // Mesmo anel da rosca (raio 70, traço 26 em 180), com brilho.
+        <Skeleton
+          aria-hidden
+          className="absolute inset-[3.9%] rounded-full"
+          style={{ mask: "radial-gradient(circle closest-side, transparent 68.5%, #000 69%)" }}
+        />
+      )}
+      {loading ? (
+        <div
+          aria-hidden
+          className="absolute inset-0 flex flex-col items-center justify-center gap-2"
+        >
+          <Skeleton className="h-7 w-20 rounded-md" />
+          <Skeleton delay={90} className="h-2.5 w-14 rounded-full" />
+          <Skeleton delay={180} className="h-2.5 w-16 rounded-full" />
+        </div>
+      ) : (
+        <div className="animate-content-in absolute inset-0 flex flex-col items-center justify-center text-center">
+          <p className="text-3xl font-semibold tracking-tight tabular-nums">
+            {data ? gbText(data.freeBytes) : "—"}
+            <span className="ml-1 text-sm font-medium text-muted-foreground">GB</span>
+          </p>
+          <p className="text-xs text-muted-foreground">
+            {t("de {total} GB", { total: data ? gbText(data.totalBytes) : "—" })}
+            <br />
+            {t("disponíveis")}
+          </p>
+        </div>
+      )}
     </div>
   );
 }
@@ -406,21 +463,35 @@ function StatusCard({
   value,
   tone,
   detail,
+  loading,
 }: {
   icon: typeof HardDrive;
   title: string;
   value: string;
   tone?: string;
   detail: string;
+  /** Unidade ainda não lida: valor e frase viram esqueleto. */
+  loading?: boolean;
 }) {
   return (
     <div className="overflow-hidden rounded-2xl border border-border/60 bg-card/70 shadow-sm">
       <div className="flex items-center gap-2.5 border-b border-border/50 px-4 py-3">
         <Icon aria-hidden className="size-4.5 text-muted-foreground" />
         <span className="flex-1 text-sm font-semibold">{title}</span>
-        <span className={cn("text-sm font-semibold", tone)}>{value}</span>
+        {loading ? (
+          <Skeleton aria-hidden className="h-4 w-12 rounded-md" />
+        ) : (
+          <span className={cn("text-sm font-semibold", tone)}>{value}</span>
+        )}
       </div>
-      <p className="px-4 py-3 text-sm text-muted-foreground">{detail}</p>
+      {loading ? (
+        <div className="flex h-11 items-center px-4" role="status">
+          <span className="sr-only">{detail}</span>
+          <Skeleton aria-hidden delay={90} className="h-2.5 w-3/4 rounded-full" />
+        </div>
+      ) : (
+        <p className="px-4 py-3 text-sm text-muted-foreground">{detail}</p>
+      )}
     </div>
   );
 }

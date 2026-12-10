@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { TONE_FILL, TONE_SOFT, usageTone, type Tone } from "@/lib/wincare/tone";
 import { Panel } from "./Panel";
@@ -14,10 +15,12 @@ interface Props {
   /** Tom do ícone e da barra; por padrão segue o nível de uso (usageTone). */
   tone?: Tone;
   className?: string;
+  /** Ainda sem a 1ª leitura: número e dica viram esqueleto (mesma altura). */
+  loading?: boolean;
 }
 
 /** Número de destaque com rótulo, ícone e barra opcional (Dashboard). */
-export function StatCard({ icon, label, value, hint, progress, tone, className }: Props) {
+export function StatCard({ icon, label, value, hint, progress, tone, className, loading }: Props) {
   const resolvedTone = tone ?? (typeof progress === "number" ? usageTone(progress) : "primary");
 
   return (
@@ -36,7 +39,15 @@ export function StatCard({ icon, label, value, hint, progress, tone, className }
           {icon}
         </span>
       </div>
-      <p className="text-2xl font-semibold tracking-tight tabular-nums">{value}</p>
+      {loading ? (
+        <div aria-hidden className="flex h-8 items-center">
+          <Skeleton className="h-6 w-20 rounded-lg" />
+        </div>
+      ) : (
+        <p className="animate-content-in text-2xl font-semibold tracking-tight tabular-nums">
+          {value}
+        </p>
+      )}
       {typeof progress === "number" && (
         <div
           role="progressbar"
@@ -55,10 +66,16 @@ export function StatCard({ icon, label, value, hint, progress, tone, className }
           />
         </div>
       )}
-      {hint && (
-        <p className="truncate text-xs text-muted-foreground" title={hint}>
-          {hint}
-        </p>
+      {loading ? (
+        <div aria-hidden className="flex h-4 items-center">
+          <Skeleton delay={90} className="h-2.5 w-3/5 rounded-full" />
+        </div>
+      ) : (
+        hint && (
+          <p className="truncate text-xs text-muted-foreground" title={hint}>
+            {hint}
+          </p>
+        )
       )}
     </Panel>
   );

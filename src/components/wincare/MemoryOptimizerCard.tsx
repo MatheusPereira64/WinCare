@@ -3,10 +3,12 @@ import { Loader2, MemoryStick, Shield, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { getNative, isNative, type MemoryOptimizeResult } from "@/lib/wincare/bridge";
 import { useAdmin } from "@/lib/wincare/useAdmin";
-import { useSystemInfo } from "@/lib/wincare/useSystem";
+import { isSystemInfoLoading, useSystemInfo } from "@/lib/wincare/useSystem";
 import { cn } from "@/lib/utils";
+import { useRevealOnArrival } from "@/lib/wincare/useRevealOnArrival";
 import { formatDecimal, formatGb } from "@/lib/wincare/format";
 import { TONE_TEXT, usageTone } from "@/lib/wincare/tone";
 import { Panel, PanelHeader } from "./Panel";
@@ -51,6 +53,8 @@ function simulateOptimize(usedPct: number, totalGb: number): Promise<MemoryOptim
 
 export function MemoryOptimizerCard({ compact = false }: { compact?: boolean }) {
   const info = useSystemInfo(2500);
+  const loading = isSystemInfoLoading(info);
+  const reveal = useRevealOnArrival(loading);
   const { elevated } = useAdmin();
   const native = isNative();
   const [busy, setBusy] = useState(false);
@@ -116,18 +120,25 @@ export function MemoryOptimizerCard({ compact = false }: { compact?: boolean }) 
       />
 
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className={cn("text-3xl font-semibold tracking-tight tabular-nums", tone)}>
-            {Math.round(usedPct)}
-            <span className="text-lg text-muted-foreground">%</span>
-          </p>
-          <p className="text-xs text-muted-foreground">
-            {t("{used} de {total} GB em uso", {
-              used: formatGb(usedGb),
-              total: info.memoryTotalGb || "—",
-            })}
-          </p>
-        </div>
+        {loading ? (
+          <div aria-hidden className="space-y-2 py-1">
+            <Skeleton className="h-7 w-16 rounded-md" />
+            <Skeleton delay={90} className="h-2.5 w-28 rounded-full" />
+          </div>
+        ) : (
+          <div className={cn(reveal && "animate-content-in")}>
+            <p className={cn("text-3xl font-semibold tracking-tight tabular-nums", tone)}>
+              {Math.round(usedPct)}
+              <span className="text-lg text-muted-foreground">%</span>
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {t("{used} de {total} GB em uso", {
+                used: formatGb(usedGb),
+                total: info.memoryTotalGb || "—",
+              })}
+            </p>
+          </div>
+        )}
         <Button
           type="button"
           className="rounded-full px-5"

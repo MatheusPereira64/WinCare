@@ -157,6 +157,7 @@ function Dashboard() {
         <StatCard
           icon={<CircuitBoard className="size-4" />}
           label="GPU"
+          loading={loading}
           value={typeof info.gpuUsage === "number" ? `${info.gpuUsage}%` : "—"}
           hint={
             [
@@ -171,6 +172,7 @@ function Dashboard() {
         <StatCard
           icon={<Clock className="size-4" />}
           label={t("Tempo ligado")}
+          loading={loading}
           value={uptimeText(info)}
           hint={t("Última atualização do Windows: {lastUpdate}", {
             lastUpdate: lastUpdateText(info),
@@ -179,6 +181,7 @@ function Dashboard() {
         <StatCard
           icon={<ShieldCheck className="size-4" />}
           label={t("Windows Defender")}
+          loading={loading}
           value={defenderText(info)}
           hint={
             info.simulated ? t("Dados simulados no modo demonstração") : t("Lido agora no Windows")

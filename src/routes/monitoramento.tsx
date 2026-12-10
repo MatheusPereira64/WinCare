@@ -11,12 +11,14 @@ import { PageHeader } from "@/components/wincare/PageHeader";
 import { ProcessList } from "@/components/wincare/ProcessList";
 import { MemoryOptimizerCard } from "@/components/wincare/MemoryOptimizerCard";
 import { Panel } from "@/components/wincare/Panel";
-import { EmptyState } from "@/components/wincare/States";
+import { Skeleton } from "@/components/ui/skeleton";
+import { ChartSkeleton, EmptyState, Reveal } from "@/components/wincare/States";
 import { StatCard } from "@/components/wincare/StatCard";
 import { formatGb } from "@/lib/wincare/format";
+import { useRevealOnArrival } from "@/lib/wincare/useRevealOnArrival";
 import { useStore } from "@/lib/wincare/store";
 import { useChartColors } from "@/lib/wincare/useChartColors";
-import { useDisks, useSystemInfo } from "@/lib/wincare/useSystem";
+import { isSystemInfoLoading, useDiskList, useSystemInfo } from "@/lib/wincare/useSystem";
 import { uptimeText } from "@/lib/wincare/systemText";
 
 import { intlLocale, t } from "@/lib/i18n";
@@ -114,10 +116,16 @@ function MonitorPage() {
   );
   const text = palette;
   const info = useSystemInfo(2000);
-  const disks = useDisks();
+  const loading = isSystemInfoLoading(info);
+  const { disks, loading: disksLoading } = useDiskList();
+  // Conteúdo que estava em esqueleto entra suave quando a 1ª leitura chega.
+  const revealInfo = useRevealOnArrival(loading);
+  const revealDisks = useRevealOnArrival(disksLoading);
   const [data, setData] = useState<Point[]>([]);
 
   useEffect(() => {
+    // O marcador "ainda lendo" tem 0% em tudo: não entra no histórico.
+    if (isSystemInfoLoading(info)) return;
     setData((prev) =>
       [
         ...prev,
@@ -273,24 +281,28 @@ function MonitorPage() {
           icon={<Cpu className="size-4" />}
           label="CPU"
           value={`${info.cpuUsage}%`}
+          loading={loading}
           hint={info.osName || t("Processador")}
         />
         <StatCard
           icon={<MemoryStick className="size-4" />}
           label={t("Memória")}
           value={`${info.memoryUsage}%`}
+          loading={loading}
           hint={t("{memoryTotalGb} GB no total", { memoryTotalGb: info.memoryTotalGb })}
         />
         <StatCard
           icon={<HardDrive className="size-4" />}
           label={t("Disco C:")}
           value={`${info.diskUsage}%`}
+          loading={loading}
           hint={t("{diskTotalGb} GB no total", { diskTotalGb: info.diskTotalGb })}
         />
         <StatCard
           icon={<Activity className="size-4" />}
           label={t("Saúde")}
           value={`${info.health}`}
+          loading={loading}
           hint={t("Ligado há {uptime}", { uptime: uptimeText(info) })}
         />
       </div>
@@ -305,12 +317,18 @@ function MonitorPage() {
           <div className="flex flex-col items-stretch gap-3 @md/overview:flex-row @md/overview:items-center">
             {/* Os mesmos números estão na legenda ao lado (lida pelo Narrador). */}
             <div className="min-w-0 flex-1" aria-hidden>
-              <Chart
-                type="radialBar"
-                height={230}
-                options={radialOptions}
-                series={[info.cpuUsage, info.memoryUsage, info.diskUsage]}
-              />
+              {loading ? (
+                <ChartSkeleton height={230} shape="ring" />
+              ) : (
+                <Reveal active={revealInfo}>
+                  <Chart
+                    type="radialBar"
+                    height={230}
+                    options={radialOptions}
+                    series={[info.cpuUsage, info.memoryUsage, info.diskUsage]}
+                  />
+                </Reveal>
+              )}
             </div>
             <ul
               aria-label={t("Uso atual")}
@@ -320,6 +338,7 @@ function MonitorPage() {
                 color={palette.series[0]}
                 label="CPU"
                 value={`${info.cpuUsage}%`}
+                loading={loading}
                 hint={
                   typeof info.cpuTemperature === "number"
                     ? t("{cpuTemperature} °C", { cpuTemperature: info.cpuTemperature })
@@ -330,6 +349,7 @@ function MonitorPage() {
                 color={palette.series[1]}
                 label={t("Memória")}
                 value={`${info.memoryUsage}%`}
+                loading={loading}
                 hint={
                   typeof info.memoryUsedGb === "number"
                     ? t("{memoryUsedGb} de {memoryTotalGb} GB", {
@@ -343,6 +363,7 @@ function MonitorPage() {
                 color={palette.series[2]}
                 label={t("Disco C:")}
                 value={`${info.diskUsage}%`}
+                loading={loading}
                 hint={`${info.diskTotalGb} GB`}
               />
             </ul>
@@ -354,14 +375,26 @@ function MonitorPage() {
             <h2 className="mb-2 text-sm font-medium">{t("CPU ao longo do tempo")}</h2>
             <p className="sr-only">{describeSeries("CPU", cpuSeries[0].data)}</p>
             <div aria-hidden>
-              <Chart type="area" height={240} options={areaCpuOptions} series={cpuSeries} />
+              {data.length === 0 ? (
+                <ChartSkeleton height={240} />
+              ) : (
+                <Reveal active={revealInfo}>
+                  <Chart type="area" height={240} options={areaCpuOptions} series={cpuSeries} />
+                </Reveal>
+              )}
             </div>
           </Panel>
           <Panel padding="sm" className="min-w-0 gap-0">
             <h2 className="mb-2 text-sm font-medium">{t("Memória ao longo do tempo")}</h2>
             <p className="sr-only">{describeSeries(t("Memória"), memSeries[0].data)}</p>
             <div aria-hidden>
-              <Chart type="area" height={240} options={areaMemOptions} series={memSeries} />
+              {data.length === 0 ? (
+                <ChartSkeleton height={240} />
+              ) : (
+                <Reveal active={revealInfo}>
+                  <Chart type="area" height={240} options={areaMemOptions} series={memSeries} />
+                </Reveal>
+              )}
             </div>
           </Panel>
         </div>
@@ -370,7 +403,12 @@ function MonitorPage() {
       <div className="grid gap-4 @4xl/main:grid-cols-2">
         <Panel padding="sm" className="min-w-0 gap-0">
           <h2 className="mb-2 text-sm font-medium">{t("Uso das unidades")}</h2>
-          {disks.length === 0 ? (
+          {disksLoading && disks.length === 0 ? (
+            <div role="status" aria-live="polite">
+              <span className="sr-only">{t("Lendo as unidades de disco…")}</span>
+              <ChartSkeleton height={260} />
+            </div>
+          ) : disks.length === 0 ? (
             <EmptyState
               size="sm"
               icon={HardDrive}
@@ -391,9 +429,11 @@ function MonitorPage() {
                   </li>
                 ))}
               </ul>
-              <div aria-hidden>
-                <Chart type="bar" height={260} options={diskBarOptions} series={diskBarSeries} />
-              </div>
+              <Reveal active={revealDisks}>
+                <div aria-hidden>
+                  <Chart type="bar" height={260} options={diskBarOptions} series={diskBarSeries} />
+                </div>
+              </Reveal>
             </>
           )}
         </Panel>
@@ -436,12 +476,30 @@ function OverviewLegend({
   label,
   value,
   hint,
+  loading,
 }: {
   color: string;
   label: string;
   value: string;
   hint: string;
+  loading?: boolean;
 }) {
+  if (loading) {
+    return (
+      <li className="surface-inset px-3 py-2" aria-hidden>
+        <div className="flex items-center gap-2">
+          <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: color }} />
+          <span className="text-xs font-medium text-muted-foreground">{label}</span>
+        </div>
+        <div className="mt-1 flex h-7 items-center">
+          <Skeleton className="h-5 w-12 rounded-md" />
+        </div>
+        <div className="flex h-4 items-center">
+          <Skeleton delay={90} className="h-2 w-16 rounded-full" />
+        </div>
+      </li>
+    );
+  }
   return (
     <li className="surface-inset px-3 py-2">
       <div className="flex items-center gap-2">

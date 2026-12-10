@@ -16,6 +16,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
+import { useRevealOnArrival } from "@/lib/wincare/useRevealOnArrival";
 import { isNative, openWindowsTarget } from "@/lib/wincare/bridge";
 
 import { CHECKUP_STEPS, runQuickCheckup, useQuickCheckup } from "@/lib/wincare/quickCheckup";
@@ -80,6 +81,7 @@ export function RecommendationsPanel({
   const { active, hidden, loading } = useRecommendations(info, {
     deferMs: variant === "full" ? 400 : 0,
   });
+  const reveal = useRevealOnArrival(loading);
   const autoCheck = useStore((s) => s.autoCheck);
   const onboardingDone = useStore((s) => s.onboardingDone);
   const lastCheckupAt = useStore((s) => s.lastCheckupAt);
@@ -231,7 +233,10 @@ export function RecommendationsPanel({
           )}
         />
       ) : (
-        <ul className="divide-y divide-border/60" aria-labelledby={headingId}>
+        <ul
+          className={cn("divide-y divide-border/60", reveal && "animate-content-in")}
+          aria-labelledby={headingId}
+        >
           {shown.map((rec) => (
             <RecommendationItem
               key={rec.id}
