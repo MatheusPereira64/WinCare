@@ -13,12 +13,14 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AgendamentoRouteImport } from './routes/agendamento'
 import { Route as ConfiguracoesRouteImport } from './routes/configuracoes'
 import { Route as DiscoRouteImport } from './routes/disco'
+import { Route as GamerRouteImport } from './routes/gamer'
 import { Route as HistoricoRouteImport } from './routes/historico'
 import { Route as InicializacaoRouteImport } from './routes/inicializacao'
 import { Route as InteligenciaRouteImport } from './routes/inteligencia'
 import { Route as LimpezaRouteImport } from './routes/limpeza'
 import { Route as LogsRouteImport } from './routes/logs'
 import { Route as MonitoramentoRouteImport } from './routes/monitoramento'
+import { Route as OverlayJogoRouteImport } from './routes/overlay-jogo'
 import { Route as PainelRouteImport } from './routes/painel'
 import { Route as ProgramasRouteImport } from './routes/programas'
 import { Route as RedesRouteImport } from './routes/redes'
@@ -44,6 +46,11 @@ const ConfiguracoesRoute = ConfiguracoesRouteImport.update({
 const DiscoRoute = DiscoRouteImport.update({
   id: '/disco',
   path: '/disco',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GamerRoute = GamerRouteImport.update({
+  id: '/gamer',
+  path: '/gamer',
   getParentRoute: () => rootRouteImport,
 } as any)
 const HistoricoRoute = HistoricoRouteImport.update({
@@ -74,6 +81,11 @@ const LogsRoute = LogsRouteImport.update({
 const MonitoramentoRoute = MonitoramentoRouteImport.update({
   id: '/monitoramento',
   path: '/monitoramento',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OverlayJogoRoute = OverlayJogoRouteImport.update({
+  id: '/overlay-jogo',
+  path: '/overlay-jogo',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PainelRoute = PainelRouteImport.update({
@@ -112,12 +124,14 @@ export interface FileRoutesByFullPath {
   '/agendamento': typeof AgendamentoRoute
   '/configuracoes': typeof ConfiguracoesRoute
   '/disco': typeof DiscoRoute
+  '/gamer': typeof GamerRoute
   '/historico': typeof HistoricoRoute
   '/inicializacao': typeof InicializacaoRoute
   '/inteligencia': typeof InteligenciaRoute
   '/limpeza': typeof LimpezaRoute
   '/logs': typeof LogsRoute
   '/monitoramento': typeof MonitoramentoRoute
+  '/overlay-jogo': typeof OverlayJogoRoute
   '/painel': typeof PainelRoute
   '/programas': typeof ProgramasRoute
   '/redes': typeof RedesRoute
@@ -130,12 +144,14 @@ export interface FileRoutesByTo {
   '/agendamento': typeof AgendamentoRoute
   '/configuracoes': typeof ConfiguracoesRoute
   '/disco': typeof DiscoRoute
+  '/gamer': typeof GamerRoute
   '/historico': typeof HistoricoRoute
   '/inicializacao': typeof InicializacaoRoute
   '/inteligencia': typeof InteligenciaRoute
   '/limpeza': typeof LimpezaRoute
   '/logs': typeof LogsRoute
   '/monitoramento': typeof MonitoramentoRoute
+  '/overlay-jogo': typeof OverlayJogoRoute
   '/painel': typeof PainelRoute
   '/programas': typeof ProgramasRoute
   '/redes': typeof RedesRoute
@@ -149,12 +165,14 @@ export interface FileRoutesById {
   '/agendamento': typeof AgendamentoRoute
   '/configuracoes': typeof ConfiguracoesRoute
   '/disco': typeof DiscoRoute
+  '/gamer': typeof GamerRoute
   '/historico': typeof HistoricoRoute
   '/inicializacao': typeof InicializacaoRoute
   '/inteligencia': typeof InteligenciaRoute
   '/limpeza': typeof LimpezaRoute
   '/logs': typeof LogsRoute
   '/monitoramento': typeof MonitoramentoRoute
+  '/overlay-jogo': typeof OverlayJogoRoute
   '/painel': typeof PainelRoute
   '/programas': typeof ProgramasRoute
   '/redes': typeof RedesRoute
@@ -169,12 +187,14 @@ export interface FileRouteTypes {
     | '/agendamento'
     | '/configuracoes'
     | '/disco'
+    | '/gamer'
     | '/historico'
     | '/inicializacao'
     | '/inteligencia'
     | '/limpeza'
     | '/logs'
     | '/monitoramento'
+    | '/overlay-jogo'
     | '/painel'
     | '/programas'
     | '/redes'
@@ -187,12 +207,14 @@ export interface FileRouteTypes {
     | '/agendamento'
     | '/configuracoes'
     | '/disco'
+    | '/gamer'
     | '/historico'
     | '/inicializacao'
     | '/inteligencia'
     | '/limpeza'
     | '/logs'
     | '/monitoramento'
+    | '/overlay-jogo'
     | '/painel'
     | '/programas'
     | '/redes'
@@ -205,12 +227,14 @@ export interface FileRouteTypes {
     | '/agendamento'
     | '/configuracoes'
     | '/disco'
+    | '/gamer'
     | '/historico'
     | '/inicializacao'
     | '/inteligencia'
     | '/limpeza'
     | '/logs'
     | '/monitoramento'
+    | '/overlay-jogo'
     | '/painel'
     | '/programas'
     | '/redes'
@@ -224,12 +248,14 @@ export interface RootRouteChildren {
   AgendamentoRoute: typeof AgendamentoRoute
   ConfiguracoesRoute: typeof ConfiguracoesRoute
   DiscoRoute: typeof DiscoRoute
+  GamerRoute: typeof GamerRoute
   HistoricoRoute: typeof HistoricoRoute
   InicializacaoRoute: typeof InicializacaoRoute
   InteligenciaRoute: typeof InteligenciaRoute
   LimpezaRoute: typeof LimpezaRoute
   LogsRoute: typeof LogsRoute
   MonitoramentoRoute: typeof MonitoramentoRoute
+  OverlayJogoRoute: typeof OverlayJogoRoute
   PainelRoute: typeof PainelRoute
   ProgramasRoute: typeof ProgramasRoute
   RedesRoute: typeof RedesRoute
@@ -266,6 +292,13 @@ declare module '@tanstack/react-router' {
       path: '/disco'
       fullPath: '/disco'
       preLoaderRoute: typeof DiscoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/gamer': {
+      id: '/gamer'
+      path: '/gamer'
+      fullPath: '/gamer'
+      preLoaderRoute: typeof GamerRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/historico': {
@@ -308,6 +341,13 @@ declare module '@tanstack/react-router' {
       path: '/monitoramento'
       fullPath: '/monitoramento'
       preLoaderRoute: typeof MonitoramentoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/overlay-jogo': {
+      id: '/overlay-jogo'
+      path: '/overlay-jogo'
+      fullPath: '/overlay-jogo'
+      preLoaderRoute: typeof OverlayJogoRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/painel': {
@@ -360,12 +400,14 @@ const rootRouteChildren: RootRouteChildren = {
   AgendamentoRoute: AgendamentoRoute,
   ConfiguracoesRoute: ConfiguracoesRoute,
   DiscoRoute: DiscoRoute,
+  GamerRoute: GamerRoute,
   HistoricoRoute: HistoricoRoute,
   InicializacaoRoute: InicializacaoRoute,
   InteligenciaRoute: InteligenciaRoute,
   LimpezaRoute: LimpezaRoute,
   LogsRoute: LogsRoute,
   MonitoramentoRoute: MonitoramentoRoute,
+  OverlayJogoRoute: OverlayJogoRoute,
   PainelRoute: PainelRoute,
   ProgramasRoute: ProgramasRoute,
   RedesRoute: RedesRoute,

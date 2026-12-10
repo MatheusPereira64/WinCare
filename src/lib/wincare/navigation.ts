@@ -3,6 +3,7 @@ import {
   Brain,
   Brush,
   CalendarClock,
+  Gamepad2,
   Gauge,
   HardDrive,
   History,
@@ -133,6 +134,13 @@ export const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
         },
         url: "/redes",
         icon: Network,
+      },
+      {
+        get title() {
+          return t("Gamer");
+        },
+        url: "/gamer",
+        icon: Gamepad2,
       },
     ],
   },

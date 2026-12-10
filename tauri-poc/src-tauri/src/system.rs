@@ -933,7 +933,7 @@ pub fn parse_power_plans(text: &str) -> Vec<(String, String, bool)> {
     out
 }
 
-fn powercfg(args: &[&str], timeout: Duration) -> String {
+pub(crate) fn powercfg(args: &[&str], timeout: Duration) -> String {
     let mut text = String::new();
     let mut collect = |l: &str| {
         text.push_str(l);

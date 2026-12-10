@@ -245,6 +245,19 @@
     },
     panelOpenApp: (to) => invoke("panel_open_app", { to: String(to || "/") }),
     quitApp: () => invoke("app_quit"),
+    // Aba Gamer (src/gamer.rs). A tela manda só ids e liga/desliga.
+    gamerState: () => invoke("gamer_state"),
+    gamerOverlayState: () => invoke("gamer_overlay_state"),
+    gamerSessions: () => invoke("gamer_sessions"),
+    gamerClearSessions: () => invoke("gamer_clear_sessions"),
+    gamerSetGameMode: (enabled) => invoke("gamer_set_game_mode", { enabled: !!enabled }),
+    gamerSetSettings: (patch) => invoke("gamer_set_settings", { patch: patch || {} }),
+    gamerMarkGame: (mark, exe) =>
+      invoke("gamer_mark_game", { mark: !!mark, exe: typeof exe === "string" ? exe : null }),
+    gamerLibrary: () => invoke("gamer_library"),
+    gamerChecks: () => invoke("gamer_checks"),
+    gamerFix: (id) => invoke("gamer_fix", { id: String(id || "") }),
+    gamerPing: () => invoke("gamer_ping"),
     onPanelVisibility: (handler) =>
       on("panelVisibility")((visible) => typeof handler === "function" && handler(!!visible)),
     onZoomCommand: on("zoomCommand"),

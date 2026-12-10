@@ -749,6 +749,10 @@ impl Background {
 
     /** Roda as verificações que estão na hora (ou todas, com `force`). */
     fn run_checks(&self, readers: &mut Readers, force: bool) {
+        // Modo Jogo: nada de alerta no meio da partida (o pedido da tela ainda roda).
+        if !force && crate::gamer::game_mode_active() {
+            return;
+        }
         let now = now_ms();
         let due: Vec<&'static str> = {
             let inner = self.inner.lock().unwrap();

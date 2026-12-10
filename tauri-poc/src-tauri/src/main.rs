@@ -20,6 +20,10 @@ mod disk;
 mod electron_data;
 mod export;
 mod forgotten;
+mod fps;
+mod gamer;
+mod gamer_checks;
+mod games_library;
 mod gpu;
 mod history;
 mod i18n;
@@ -954,6 +958,62 @@ async fn power_plan(action: String, profile: String) -> serde_json::Value {
     blocking(move || system::power_plan(&action, &profile)).await
 }
 
+// Aba Gamer (src/gamer.rs, src/fps.rs, src/gamer_checks.rs, src/games_library.rs).
+#[tauri::command]
+async fn gamer_state() -> serde_json::Value {
+    blocking(gamer::state).await
+}
+
+#[tauri::command]
+async fn gamer_overlay_state() -> serde_json::Value {
+    blocking(gamer::overlay_state).await
+}
+
+#[tauri::command]
+async fn gamer_sessions() -> serde_json::Value {
+    blocking(gamer::sessions).await
+}
+
+#[tauri::command]
+async fn gamer_clear_sessions() -> serde_json::Value {
+    blocking(gamer::clear_sessions).await
+}
+
+#[tauri::command]
+async fn gamer_set_game_mode(enabled: bool) -> serde_json::Value {
+    blocking(move || gamer::set_game_mode(enabled)).await
+}
+
+#[tauri::command]
+async fn gamer_set_settings(patch: serde_json::Value) -> serde_json::Value {
+    blocking(move || gamer::set_settings(&patch)).await
+}
+
+#[tauri::command]
+async fn gamer_mark_game(mark: bool, exe: Option<String>) -> serde_json::Value {
+    blocking(move || gamer::mark_game(mark, exe.as_deref())).await
+}
+
+#[tauri::command]
+async fn gamer_library() -> serde_json::Value {
+    blocking(gamer::library).await
+}
+
+#[tauri::command]
+async fn gamer_checks() -> serde_json::Value {
+    blocking(gamer::checks).await
+}
+
+#[tauri::command]
+async fn gamer_fix(id: String) -> serde_json::Value {
+    blocking(move || gamer_checks::fix(&id)).await
+}
+
+#[tauri::command]
+async fn gamer_ping() -> serde_json::Value {
+    blocking(gamer::ping).await
+}
+
 // Etapa 10: telas Sistema e Redes (src/system.rs, src/network.rs).
 #[tauri::command]
 async fn security_status() -> serde_json::Value {
@@ -1184,6 +1244,17 @@ fn main() {
             panel_escape,
             panel_open_app,
             app_quit,
+            gamer_state,
+            gamer_overlay_state,
+            gamer_sessions,
+            gamer_clear_sessions,
+            gamer_set_game_mode,
+            gamer_set_settings,
+            gamer_mark_game,
+            gamer_library,
+            gamer_checks,
+            gamer_fix,
+            gamer_ping,
             set_zoom,
         ])
         .setup(move |app| {
@@ -1317,6 +1388,7 @@ fn main() {
                     }),
                 },
             );
+            gamer::init(app.handle().clone(), &dir);
             let bg = Background::start(app.handle().clone(), dir, hidden, wmi.clone());
             app.manage(bg.clone());
             bg.refresh_tray();
@@ -1333,6 +1405,7 @@ fn main() {
             // o Windows) ou sai, como o Electron. Na bandeja o WebView2 já saiu
             // da memória; o ícone abre uma janela nova.
             if let tauri::RunEvent::Exit = event {
+                gamer::shutdown();
                 history::flush();
             }
             if let tauri::RunEvent::ExitRequested { api, code, .. } = event {

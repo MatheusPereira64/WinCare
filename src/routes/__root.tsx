@@ -417,6 +417,8 @@ function RootComponent() {
   // Trocar o idioma redesenha tudo (textos calculados fora do JSX também).
   const locale = useLocale();
   // Painel da bandeja: janela própria, sem barra lateral, avisos nem assistente.
+  // FPS sobre o jogo: só a faixa, sem nada em volta.
+  if (pathname === "/overlay-jogo") return <Outlet />;
   return <Fragment key={locale}>{pathname === "/painel" ? <PanelRoot /> : <AppRoot />}</Fragment>;
 }
 

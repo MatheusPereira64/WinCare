@@ -796,6 +796,10 @@ pub fn run_job(args: &[String]) -> Option<i32> {
         return Some(1);
     };
     let dir = default_data_dir();
+    // Modo Jogo ligado: a rotina fica para a próxima vez (não pesa no jogo).
+    if crate::gamer::game_mode_on_disk(&dir) {
+        return Some(0);
+    }
     crate::i18n::init(&dir);
     history::init(&dir, None);
     let dry_run = std::env::var("WINCARE_JOB_DRY_RUN").as_deref() == Ok("1");
