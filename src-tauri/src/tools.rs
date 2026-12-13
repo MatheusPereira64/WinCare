@@ -476,8 +476,10 @@ pub fn restart_as_admin(quit: impl FnOnce() + Send + 'static) -> Value {
     let Ok(exe) = std::env::current_exe() else {
         return json!({ "ok": false, "reason": t("Falha ao solicitar administrador.") });
     };
-    // Sem esperar: tempo 0 = "abriu e continua rodando".
-    match winshell::run_and_wait(&exe.to_string_lossy(), "", true, Duration::ZERO) {
+    // Sem esperar: tempo 0 = "abriu e continua rodando". A cópia nova espera
+    // esta fechar antes da trava de uma cópia só (single.rs).
+    let after = format!("{}={}", crate::single::AFTER_PID_ARG, std::process::id());
+    match winshell::run_and_wait(&exe.to_string_lossy(), &after, true, Duration::ZERO) {
         RunResult::Cancelled => json!({
             "ok": false,
             "reason": t("Permissão de administrador negada ou cancelada."),

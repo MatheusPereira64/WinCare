@@ -1147,6 +1147,12 @@ fn main() {
         std::process::exit(3);
     }
     let rolled_back = updater::arg_value(&args, updater::ROLLED_BACK_ARG);
+    // Reaberto como administrador: a cópia anterior ainda está fechando.
+    if let Some(pid) =
+        updater::arg_value(&args, single::AFTER_PID_ARG).and_then(|v| v.parse::<u32>().ok())
+    {
+        single::wait_for_exit(pid, std::time::Duration::from_secs(10));
+    }
     let hidden = args.iter().any(|a| a == "--hidden");
     let wmi = wmi_info::start();
     tauri::Builder::default()

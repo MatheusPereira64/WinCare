@@ -12,10 +12,10 @@ use std::time::Duration;
 
 use sha2::{Digest, Sha256};
 use windows::core::HSTRING;
-use windows::Win32::Foundation::{GetLastError, ERROR_ALREADY_EXISTS, WAIT_OBJECT_0};
+use windows::Win32::Foundation::{CloseHandle, GetLastError, ERROR_ALREADY_EXISTS, WAIT_OBJECT_0};
 use windows::Win32::System::Threading::{
-    CreateEventW, CreateMutexW, OpenEventW, SetEvent, WaitForSingleObject, EVENT_MODIFY_STATE,
-    INFINITE,
+    CreateEventW, CreateMutexW, OpenEventW, OpenProcess, SetEvent, WaitForSingleObject,
+    EVENT_MODIFY_STATE, INFINITE, PROCESS_SYNCHRONIZE,
 };
 use windows::Win32::UI::WindowsAndMessaging::{AllowSetForegroundWindow, ASFW_ANY};
 
@@ -69,6 +69,29 @@ pub fn claim(data_dir: &Path, on_show: impl Fn() + Send + 'static) -> bool {
     false
 }
 
+/** Argumento da cópia aberta por "Reabrir como administrador": `--after-pid=<pid da anterior>`. */
+pub const AFTER_PID_ARG: &str = "--after-pid";
+
+/**
+ * "Reabrir como administrador": a cópia nova abre enquanto a anterior ainda
+ * está fechando. Sem esperar, a trava acima achava a anterior aberta e a nova
+ * saía também (ficava nenhuma). Espera até `timeout`; true = a anterior fechou.
+ */
+pub fn wait_for_exit(pid: u32, timeout: Duration) -> bool {
+    if pid == 0 || pid == std::process::id() {
+        return true;
+    }
+    // SAFETY: handle só de espera, aberto e fechado aqui.
+    unsafe {
+        let Ok(process) = OpenProcess(PROCESS_SYNCHRONIZE, false, pid) else {
+            return true; // já fechou
+        };
+        let waited = WaitForSingleObject(process, timeout.as_millis().min(u32::MAX as u128) as u32);
+        let _ = CloseHandle(process);
+        waited == WAIT_OBJECT_0
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -88,6 +111,24 @@ mod tests {
         assert_eq!(b, format!("{a}-show"));
         assert_eq!(a, c);
         assert_ne!(a, d);
+    }
+
+    #[test]
+    fn espera_a_copia_anterior_fechar() {
+        let mut child = std::process::Command::new("cmd")
+            .args(["/c", "ping -n 2 127.0.0.1 >nul"])
+            .spawn()
+            .unwrap();
+        let start = std::time::Instant::now();
+        assert!(wait_for_exit(child.id(), Duration::from_secs(10)));
+        assert!(
+            child.try_wait().unwrap().is_some(),
+            "o processo já tinha fechado"
+        );
+        assert!(start.elapsed() >= Duration::from_millis(500));
+        // Processo que não existe (ou já saiu): segue na hora.
+        assert!(wait_for_exit(child.id(), Duration::from_secs(10)));
+        assert!(wait_for_exit(0, Duration::from_secs(10)));
     }
 
     #[test]
