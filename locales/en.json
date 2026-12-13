@@ -2800,5 +2800,17 @@
   "{name}: você está com o {installed}; a {maker} já lançou um mais novo. Drivers novos trazem correções e mais FPS.": "{name}: you have {installed}; {maker} has already released a newer one. New drivers bring fixes and more FPS.",
   "Driver de vídeo em dia": "Graphics driver up to date",
   "{name}: {installed}, o mais novo da {maker}.": "{name}: {installed}, the newest from {maker}.",
-  "Atualizar o driver": "Update driver"
+  "Atualizar o driver": "Update driver",
+  "Deixe o WinCare à mão": "Keep WinCare handy",
+  "WinCare fixado na barra de tarefas": "WinCare pinned to the taskbar",
+  "Abra o WinCare com um clique, sem precisar procurar. É opcional.": "Open WinCare in one click, without searching for it. This is optional.",
+  "Barra de tarefas": "Taskbar",
+  "Fixado na barra de tarefas": "Pinned to the taskbar",
+  "Fixar na barra de tarefas": "Pin to taskbar",
+  "O Windows pergunta se você quer fixar. Também cria o atalho do WinCare no Menu Iniciar.": "Windows asks whether you want to pin it. This also adds the WinCare shortcut to the Start menu.",
+  "Com o WinCare aberto, clique com o botão direito no ícone dele na barra de tarefas e escolha “Fixar na barra de tarefas”.": "With WinCare open, right-click its icon on the taskbar and choose “Pin to taskbar”.",
+  "No Menu Iniciar": "In the Start menu",
+  "Adicionar ao Menu Iniciar": "Add to Start menu",
+  "Para deixar no topo do Iniciar: abra o Iniciar, procure “WinCare”, clique com o botão direito e escolha “Fixar em Iniciar”.": "To keep it at the top of Start: open Start, search for “WinCare”, right-click it and choose “Pin to Start”.",
+  "No app desktop, os botões para fixar aparecem aqui.": "In the desktop app, the pin buttons appear here."
 }

@@ -2800,5 +2800,17 @@
   "{name}: você está com o {installed}; a {maker} já lançou um mais novo. Drivers novos trazem correções e mais FPS.": "{name}: tienes el {installed}; {maker} ya lanzó uno más nuevo. Los drivers nuevos traen correcciones y más FPS.",
   "Driver de vídeo em dia": "Driver de video al día",
   "{name}: {installed}, o mais novo da {maker}.": "{name}: {installed}, el más nuevo de {maker}.",
-  "Atualizar o driver": "Actualizar el driver"
+  "Atualizar o driver": "Actualizar el driver",
+  "Deixe o WinCare à mão": "Ten WinCare a mano",
+  "WinCare fixado na barra de tarefas": "WinCare anclado a la barra de tareas",
+  "Abra o WinCare com um clique, sem precisar procurar. É opcional.": "Abre WinCare con un clic, sin tener que buscarlo. Es opcional.",
+  "Barra de tarefas": "Barra de tareas",
+  "Fixado na barra de tarefas": "Anclado a la barra de tareas",
+  "Fixar na barra de tarefas": "Anclar a la barra de tareas",
+  "O Windows pergunta se você quer fixar. Também cria o atalho do WinCare no Menu Iniciar.": "Windows te pregunta si quieres anclarlo. También crea el acceso directo de WinCare en el menú Inicio.",
+  "Com o WinCare aberto, clique com o botão direito no ícone dele na barra de tarefas e escolha “Fixar na barra de tarefas”.": "Con WinCare abierto, haz clic derecho en su icono de la barra de tareas y elige “Anclar a la barra de tareas”.",
+  "No Menu Iniciar": "En el menú Inicio",
+  "Adicionar ao Menu Iniciar": "Agregar al menú Inicio",
+  "Para deixar no topo do Iniciar: abra o Iniciar, procure “WinCare”, clique com o botão direito e escolha “Fixar em Iniciar”.": "Para dejarlo arriba en Inicio: abre Inicio, busca “WinCare”, haz clic derecho y elige “Anclar a Inicio”.",
+  "No app desktop, os botões para fixar aparecem aqui.": "En la app de escritorio, los botones para anclar aparecen aquí."
 }

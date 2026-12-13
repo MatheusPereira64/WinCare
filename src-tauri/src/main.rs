@@ -43,6 +43,7 @@ mod snapshots;
 mod startup;
 mod storage;
 mod system;
+mod taskbar;
 mod tools;
 mod updater;
 mod winget;
@@ -873,6 +874,30 @@ async fn set_shortcuts(patch: serde_json::Value) -> serde_json::Value {
 }
 
 #[tauri::command]
+async fn taskbar_state() -> serde_json::Value {
+    blocking(taskbar::state).await
+}
+
+/** Pede ao Windows para fixar na barra de tarefas (ele pergunta ao usuário). */
+#[tauri::command]
+async fn taskbar_pin(app: AppHandle) -> serde_json::Value {
+    blocking(move || {
+        // O Windows só fixa app sem pacote que tenha atalho no Menu Iniciar.
+        shortcuts::set(&serde_json::json!({ "startMenu": true }));
+        let (tx, rx) = std::sync::mpsc::channel();
+        let asked = app.run_on_main_thread(move || {
+            let _ = tx.send(taskbar::start());
+        });
+        let request = asked
+            .ok()
+            .and_then(|()| rx.recv_timeout(std::time::Duration::from_secs(10)).ok())
+            .flatten();
+        taskbar::finish(request)
+    })
+    .await
+}
+
+#[tauri::command]
 async fn boot_times() -> serde_json::Value {
     blocking(|| boot::read(forgotten::now_ms(), &history::read().events)).await
 }
@@ -1243,6 +1268,8 @@ fn main() {
             save_text_file,
             shortcuts_state,
             set_shortcuts,
+            taskbar_state,
+            taskbar_pin,
             boot_times,
             bluetooth,
             panel_expand,

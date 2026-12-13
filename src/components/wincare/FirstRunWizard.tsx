@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import {
+  AppWindow,
   Ban,
   Brush,
   CalendarCheck,
   Check,
   CheckCircle2,
   Loader2,
+  Pin,
   ScanSearch,
   ShieldCheck,
   Sparkles,
@@ -15,7 +17,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { isNative, listSchedules, saveSchedule } from "@/lib/wincare/bridge";
+import { getNative, isNative, listSchedules, saveSchedule } from "@/lib/wincare/bridge";
 import { runQuickCheckup } from "@/lib/wincare/quickCheckup";
 import {
   DEFAULT_WEEKLY_CLEANUP,
@@ -57,6 +59,15 @@ const STEPS = [
     },
   },
   {
+    id: "pin",
+    get short() {
+      return t("Atalhos");
+    },
+    get title() {
+      return t("Deixe o WinCare à mão");
+    },
+  },
+  {
     id: "cleanup",
     get short() {
       return t("Limpeza semanal");
@@ -77,7 +88,7 @@ const STEPS = [
 ] as const;
 
 /**
- * Introdução da primeira execução (4 passos). Abre quando `onboardingDone` é
+ * Introdução da primeira execução (5 passos). Abre quando `onboardingDone` é
  * falso — quem nunca abriu o app, ou quem pediu para rever em Configurações.
  * Pular, fechar (Esc) ou concluir marca como vista.
  */
@@ -173,6 +184,7 @@ export function FirstRunWizard() {
         <StepIndicator step={step} />
         {current.id === "welcome" && <WelcomeStep />}
         {current.id === "preferences" && <PreferencesStep />}
+        {current.id === "pin" && <PinStep />}
         {current.id === "cleanup" && <CleanupStep />}
         {current.id === "admin" && <AdminStep onRestart={() => actions.setOnboardingDone(true)} />}
       </div>
@@ -190,7 +202,7 @@ function StepIndicator({ step }: { step: number }) {
           name: STEPS[step].short,
         })}
       </p>
-      <ol aria-hidden className="grid grid-cols-4 gap-2">
+      <ol aria-hidden className="grid grid-cols-5 gap-2">
         {STEPS.map((s, i) => (
           <li key={s.id} className="space-y-1">
             <span
@@ -306,6 +318,163 @@ function PreferencesStep() {
           keys={["theme", "confirmCritical", "autoRestorePoint", "autoCheck", "autoCheckUpdates"]}
         />
       </div>
+    </>
+  );
+}
+
+interface PinState {
+  ok: boolean;
+  supported: boolean;
+  pinned: boolean;
+}
+interface StartMenuState {
+  ok: boolean;
+  startMenu: boolean;
+}
+interface PinBridge {
+  taskbarState?: () => Promise<PinState>;
+  pinToTaskbar?: () => Promise<PinState>;
+  shortcuts?: () => Promise<StartMenuState>;
+  setShortcuts?: (patch: { startMenu?: boolean }) => Promise<StartMenuState>;
+}
+const pinBridge = () => getNative() as (ReturnType<typeof getNative> & PinBridge) | null;
+
+/**
+ * Barra de tarefas: o próprio Windows pergunta se pode fixar (Windows 11
+ * atualizado); sem isso, ou se a pessoa recusar, explica o clique com o botão
+ * direito. Menu Iniciar: o Windows não deixa um app fixar sozinho no Iniciar,
+ * então cria o atalho (lista de apps e busca) e explica o "Fixar em Iniciar".
+ */
+function PinStep() {
+  const native = isNative();
+  const [taskbar, setTaskbar] = useState<PinState | null>(null);
+  const [startMenu, setStartMenu] = useState<boolean | null>(null);
+  const [asked, setAsked] = useState(false);
+  const [busy, setBusy] = useState<"taskbar" | "start" | null>(null);
+
+  useEffect(() => {
+    const bridge = pinBridge();
+    void bridge?.taskbarState?.().then(setTaskbar);
+    void bridge?.shortcuts?.().then((s) => setStartMenu(s.startMenu));
+  }, []);
+
+  const pin = async () => {
+    setBusy("taskbar");
+    try {
+      const out = await pinBridge()?.pinToTaskbar?.();
+      if (!out) return;
+      setTaskbar(out);
+      setAsked(true);
+      if (out.pinned) {
+        setStartMenu(true);
+        toast.success(t("WinCare fixado na barra de tarefas"));
+      }
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const addStart = async () => {
+    setBusy("start");
+    try {
+      const out = await pinBridge()?.setShortcuts?.({ startMenu: true });
+      if (!out) return;
+      setStartMenu(out.startMenu);
+      if (!out.ok) toast.error(t("Não foi possível alterar o atalho."));
+      // Com o atalho no Iniciar, o Windows pode passar a aceitar o pedido de fixar.
+      const next = await pinBridge()?.taskbarState?.();
+      if (next) setTaskbar(next);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const pinned = taskbar?.pinned === true;
+  // Sem o pedido do Windows (ou depois de um "não"): o jeito manual.
+  const manualTaskbar = !native || taskbar?.supported === false || (asked && !pinned);
+
+  return (
+    <>
+      <p>{t("Abra o WinCare com um clique, sem precisar procurar. É opcional.")}</p>
+      <section aria-labelledby="pin-taskbar" className="surface-inset space-y-2 p-3.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <Pin aria-hidden className="size-4 shrink-0 text-primary" />
+          <h3 id="pin-taskbar" className="mr-auto font-medium text-foreground">
+            {t("Barra de tarefas")}
+          </h3>
+          {pinned ? (
+            <StatusBadge tone="success">
+              <Check aria-hidden className="size-3" />
+              {t("Fixado na barra de tarefas")}
+            </StatusBadge>
+          ) : (
+            native &&
+            taskbar?.supported && (
+              <Button
+                type="button"
+                size="sm"
+                className="rounded-full"
+                disabled={busy !== null}
+                onClick={() => void pin()}
+              >
+                {busy === "taskbar" ? <Loader2 className="animate-spin" /> : <Pin />}
+                {t("Fixar na barra de tarefas")}
+              </Button>
+            )
+          )}
+        </div>
+        {!pinned && taskbar?.supported && !asked && (
+          <p className="text-xs">
+            {t(
+              "O Windows pergunta se você quer fixar. Também cria o atalho do WinCare no Menu Iniciar.",
+            )}
+          </p>
+        )}
+        {!pinned && manualTaskbar && (
+          <p className="text-xs" data-testid="pin-taskbar-manual">
+            {t(
+              "Com o WinCare aberto, clique com o botão direito no ícone dele na barra de tarefas e escolha “Fixar na barra de tarefas”.",
+            )}
+          </p>
+        )}
+      </section>
+      <section aria-labelledby="pin-start" className="surface-inset space-y-2 p-3.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <AppWindow aria-hidden className="size-4 shrink-0 text-primary" />
+          <h3 id="pin-start" className="mr-auto font-medium text-foreground">
+            {t("Menu Iniciar")}
+          </h3>
+          {startMenu ? (
+            <StatusBadge tone="success">
+              <Check aria-hidden className="size-3" />
+              {t("No Menu Iniciar")}
+            </StatusBadge>
+          ) : (
+            native &&
+            startMenu === false && (
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                className="rounded-full"
+                disabled={busy !== null}
+                onClick={() => void addStart()}
+              >
+                {busy === "start" ? <Loader2 className="animate-spin" /> : <AppWindow />}
+                {t("Adicionar ao Menu Iniciar")}
+              </Button>
+            )
+          )}
+        </div>
+        <p className="text-xs">
+          {t(
+            "Para deixar no topo do Iniciar: abra o Iniciar, procure “WinCare”, clique com o botão direito e escolha “Fixar em Iniciar”.",
+          )}
+        </p>
+      </section>
+      {!native && (
+        <p className="text-xs">{t("No app desktop, os botões para fixar aparecem aqui.")}</p>
+      )}
     </>
   );
 }

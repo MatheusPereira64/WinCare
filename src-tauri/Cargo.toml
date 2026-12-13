@@ -51,7 +51,9 @@ windows = { version = "0.62.2", features = [
   "Win32_UI_Shell_Common",
   "Win32_UI_Shell_PropertiesSystem",
   "Win32_UI_WindowsAndMessaging",
+  "UI_Shell",
 ] }
+windows-future = "0.3.2"
 winreg = "0.56.0"
 wmi = "0.18.4"
 

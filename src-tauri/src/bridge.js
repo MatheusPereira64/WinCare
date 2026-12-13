@@ -228,6 +228,8 @@
       }
       return invoke("set_shortcuts", { patch: clean });
     },
+    taskbarState: () => invoke("taskbar_state"),
+    pinToTaskbar: () => invoke("taskbar_pin"),
     bootTimes: () => invoke("boot_times"),
     bluetooth: () => invoke("bluetooth"),
     panelExpand: (expanded) => invoke("panel_expand", { expanded: !!expanded }),
