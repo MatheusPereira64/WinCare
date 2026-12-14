@@ -2817,8 +2817,6 @@
   "Não foi possível ler os programas instalados": "Couldn't read the installed programs",
   "Procurando o programa deste arquivo…": "Looking for this file's program…",
   "Só este programa. O arquivo continua na pasta.": "Only this program. The file stays in the folder.",
-  "Desinstalar o programa": "Uninstall the program",
-  "Nenhum programa instalado corresponde a este arquivo.": "No installed program matches this file.",
   "Filtrar e ordenar os arquivos": "Filter and sort the files",
   "Tamanho mínimo dos arquivos": "Minimum file size",
   "10 MB ou mais": "10 MB or more",
@@ -2894,5 +2892,7 @@
   "Relatório para imprimir ou enviar, com o período e o filtro escolhidos": "Report to print or send, with the chosen period and filter",
   "Abre o relatório para imprimir ou salvar como PDF": "Opens the report to print or save as PDF",
   "Desligamento agendado pelo WinCare.": "Shutdown scheduled by WinCare.",
-  "O Windows não aceitou o agendamento.": "Windows didn't accept the schedule."
+  "O Windows não aceitou o agendamento.": "Windows didn't accept the schedule.",
+  "Só este arquivo ({size}).": "Only this file ({size}).",
+  "Mover os {n} selecionados para a Lixeira": "Move the {n} selected to the Recycle Bin"
 }

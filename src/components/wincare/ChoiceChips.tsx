@@ -19,8 +19,11 @@ interface Props<T> {
   onChange: (value: T) => void;
   disabled?: boolean;
   className?: string;
-  /** "chip" (pílula) ou "letter" (quadrado compacto, filtro por inicial). */
-  variant?: "chip" | "letter";
+  /**
+   * "chip" (pílulas soltas), "letter" (quadrado compacto, filtro por inicial) ou
+   * "segmented" (opções num trilho só, como um seletor: lê-se como filtro, não como botões).
+   */
+  variant?: "chip" | "letter" | "segmented";
 }
 
 /**
@@ -47,7 +50,15 @@ export function ChoiceChips<T extends string | number>({
       aria-label={label}
       aria-disabled={disabled || undefined}
       onKeyDown={(e) => handleRovingKeyDown(e)}
-      className={cn("flex flex-wrap", variant === "letter" ? "gap-1" : "gap-1.5", className)}
+      className={cn(
+        "flex flex-wrap",
+        variant === "segmented"
+          ? "w-fit gap-0.5 rounded-full border border-border/60 bg-background/50 p-0.5"
+          : variant === "letter"
+            ? "gap-1"
+            : "gap-1.5",
+        className,
+      )}
     >
       {options.map((option, index) => {
         const active = option.value === value;
@@ -67,10 +78,17 @@ export function ChoiceChips<T extends string | number>({
               "border text-xs font-medium transition-colors disabled:opacity-50",
               option.icon && "inline-flex items-center gap-1.5",
               "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-hidden",
-              variant === "letter" ? "h-7 min-w-7 rounded-md px-1.5" : "rounded-full px-3 py-1",
+              variant === "letter"
+                ? "h-7 min-w-7 rounded-md px-1.5"
+                : variant === "segmented"
+                  ? "rounded-full px-3 py-1 focus-visible:ring-offset-0"
+                  : "rounded-full px-3 py-1",
               active
-                ? "border-primary-solid bg-primary-solid text-primary-foreground forced-colors:forced-color-adjust-none forced-colors:border-[Highlight] forced-colors:bg-[Highlight] forced-colors:text-[HighlightText]"
-                : variant === "letter"
+                ? cn(
+                    "border-primary-solid bg-primary-solid text-primary-foreground forced-colors:forced-color-adjust-none forced-colors:border-[Highlight] forced-colors:bg-[Highlight] forced-colors:text-[HighlightText]",
+                    variant === "segmented" && "shadow-sm",
+                  )
+                : variant === "letter" || variant === "segmented"
                   ? "border-transparent text-muted-foreground hover:bg-muted/60 hover:text-foreground"
                   : "border-input/70 text-muted-foreground hover:border-input hover:bg-muted/50 hover:text-foreground",
             )}

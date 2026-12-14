@@ -130,16 +130,57 @@ describe("ForgottenFiles: menu de contexto", () => {
     expect(mocks.trashItems).not.toHaveBeenCalled();
   });
 
-  it("sem programa correspondente, a opção aparece desativada", async () => {
+  it("arquivo que não é de programa instalado: só a opção de mandar para a Lixeira", async () => {
     render(<ForgottenFiles />);
-    await screen.findByText("tool-setup.exe");
-    await userEvent.click(screen.getByRole("button", { name: "Mais opções para tool-setup.exe" }));
+    await screen.findByText("nota.pdf");
+    await userEvent.click(screen.getByRole("button", { name: "Mais opções para nota.pdf" }));
     const menu = await screen.findByRole("menu");
-    const item = await within(menu).findByRole("menuitem", { name: /Desinstalar o programa/ });
-    expect(item).toHaveAttribute("aria-disabled", "true");
+    await within(menu).findByRole("menuitem", { name: /Mover para a Lixeira/ });
+    expect(within(menu).queryByRole("menuitem", { name: /Desinstalar/ })).not.toBeInTheDocument();
+    // nota.pdf não está marcado: não oferece mandar os selecionados.
+    expect(within(menu).queryByRole("menuitem", { name: /selecionados/ })).not.toBeInTheDocument();
+
+    await userEvent.click(within(menu).getByRole("menuitem", { name: /Mover para a Lixeira/ }));
+    const dialog = await screen.findByRole("dialog", { name: "Mover para a Lixeira?" });
+    expect(dialog).toHaveTextContent("nota.pdf");
+    expect(dialog).toHaveTextContent("1 arquivo vai para a Lixeira (1,0 MB)");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Mover para a Lixeira" }));
+    await waitFor(() =>
+      expect(mocks.trashItems).toHaveBeenCalledWith(["id-nota.pdf"], "forgotten"),
+    );
+    expect(mocks.wizard).not.toHaveBeenCalled();
+  });
+
+  it("num arquivo marcado, manda todos os selecionados de uma vez", async () => {
+    render(<ForgottenFiles />);
+    await screen.findByText("video.mp4");
+    // Marca também um download antigo (os 3 instaladores já vêm marcados).
+    await userEvent.click(screen.getByRole("checkbox", { name: "Selecionar video.mp4" }));
+    await userEvent.click(screen.getByRole("button", { name: "Mais opções para video.mp4" }));
+    const menu = await screen.findByRole("menu");
+    await userEvent.click(
+      await within(menu).findByRole("menuitem", {
+        name: /Mover os 4 selecionados para a Lixeira/,
+      }),
+    );
+    const dialog = await screen.findByRole("dialog", { name: "Mover para a Lixeira?" });
+    expect(dialog).toHaveTextContent("4 arquivos vão para a Lixeira");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Mover para a Lixeira" }));
+    await waitFor(() => expect(mocks.trashItems).toHaveBeenCalled());
+    expect([...mocks.trashItems.mock.calls[0][0]].sort()).toEqual(
+      ["id-MSIAfterburnerSetup.zip", "id-tool-setup.exe", "id-video.mp4", "id-xampp.rar"].sort(),
+    );
+  });
+
+  it("instalador de programa: desinstalar e também mandar o arquivo para a Lixeira", async () => {
+    render(<ForgottenFiles />);
+    await screen.findByText("xampp.rar");
+    await userEvent.click(screen.getByRole("button", { name: "Mais opções para xampp.rar" }));
+    const menu = await screen.findByRole("menu");
+    await within(menu).findByRole("menuitem", { name: /Desinstalar XAMPP/ });
+    expect(within(menu).getByRole("menuitem", { name: /^Mover para a Lixeira/ })).toBeVisible();
     await userEvent.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
-    expect(mocks.wizard).not.toHaveBeenCalled();
   });
 
   it("falha ao ler os programas: avisa e não oferece desinstalar", async () => {

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  ArrowDownWideNarrow,
   Download,
   FolderOpen,
   Loader2,
@@ -7,6 +8,7 @@ import {
   PackageOpen,
   PackageX,
   RefreshCw,
+  SlidersHorizontal,
   Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -54,7 +56,8 @@ export function ForgottenFiles() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [confirm, setConfirm] = useState(false);
+  // Arquivos esperando a confirmação para ir à Lixeira (seleção, um só ou os marcados).
+  const [confirm, setConfirm] = useState<ForgottenItem[] | null>(null);
   const [trashing, setTrashing] = useState(false);
   const [reload, setReload] = useState(0);
   const [size, setSize] = useState<SizeFilter>("all");
@@ -129,40 +132,53 @@ export function ForgottenFiles() {
 
   const menuItems = (item: ForgottenItem): ContextMenuItem[] => {
     const match = programs ? programForInstaller(item.name, programs) : null;
-    const uninstallItem: ContextMenuItem = !programs
-      ? {
-          id: "uninstall",
-          icon: programsError ? PackageX : Loader2,
-          label: programsError
-            ? t("Não foi possível ler os programas instalados")
-            : t("Procurando o programa deste arquivo…"),
-          disabled: true,
-        }
-      : match
-        ? {
-            id: "uninstall",
-            icon: PackageX,
-            label: t("Desinstalar {name}", { name: match.name }),
-            hint: t("Só este programa. O arquivo continua na pasta."),
-            destructive: true,
-            onSelect: () => setUninstall({ program: match, file: item }),
-          }
-        : {
-            id: "uninstall",
-            icon: PackageX,
-            label: t("Desinstalar o programa"),
-            hint: t("Nenhum programa instalado corresponde a este arquivo."),
-            disabled: true,
-          };
-    return [
-      uninstallItem,
-      {
-        id: "reveal",
-        icon: FolderOpen,
-        label: t("Mostrar no Explorador"),
-        onSelect: () => void revealItem(item.id),
-      },
-    ];
+    const items: ContextMenuItem[] = [];
+    // Só aparece "Desinstalar" quando o arquivo é de um programa instalado.
+    if (!programs) {
+      items.push({
+        id: "uninstall",
+        icon: programsError ? PackageX : Loader2,
+        label: programsError
+          ? t("Não foi possível ler os programas instalados")
+          : t("Procurando o programa deste arquivo…"),
+        disabled: true,
+      });
+    } else if (match) {
+      items.push({
+        id: "uninstall",
+        icon: PackageX,
+        label: t("Desinstalar {name}", { name: match.name }),
+        hint: t("Só este programa. O arquivo continua na pasta."),
+        destructive: true,
+        onSelect: () => setUninstall({ program: match, file: item }),
+      });
+    }
+    items.push({
+      id: "trash",
+      icon: Trash2,
+      label: t("Mover para a Lixeira"),
+      hint: t("Só este arquivo ({size}).", { size: formatBytes(item.sizeBytes) }),
+      destructive: true,
+      onSelect: () => setConfirm([item]),
+    });
+    // Clicou num dos marcados: dá para mandar todos os marcados de uma vez.
+    if (selected.has(item.id) && chosen.length > 1) {
+      items.push({
+        id: "trash-selected",
+        icon: Trash2,
+        label: t("Mover os {n} selecionados para a Lixeira", { n: chosen.length }),
+        hint: formatBytes(selectedBytes),
+        destructive: true,
+        onSelect: () => setConfirm(chosen),
+      });
+    }
+    items.push({
+      id: "reveal",
+      icon: FolderOpen,
+      label: t("Mostrar no Explorador"),
+      onSelect: () => void revealItem(item.id),
+    });
+    return items;
   };
 
   const toggle = (id: string) =>
@@ -173,12 +189,12 @@ export function ForgottenFiles() {
       return next;
     });
 
-  const doTrash = async () => {
-    setConfirm(false);
+  const doTrash = async (targets: ForgottenItem[]) => {
+    setConfirm(null);
     setTrashing(true);
     try {
       const out = await trashItems(
-        chosen.map((i) => i.id),
+        targets.map((i) => i.id),
         "forgotten",
       );
       if (out.removed) {
@@ -237,11 +253,15 @@ export function ForgottenFiles() {
           <div
             role="group"
             aria-label={t("Filtrar e ordenar os arquivos")}
-            className="surface-inset flex flex-wrap items-center gap-x-5 gap-y-2 px-3 py-2"
+            className="flex flex-wrap items-center gap-x-4 gap-y-3"
           >
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-medium text-muted-foreground">{t("Tamanho")}</span>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                <SlidersHorizontal aria-hidden className="size-3.5" />
+                {t("Tamanho")}
+              </span>
               <ChoiceChips
+                variant="segmented"
                 label={t("Tamanho mínimo dos arquivos")}
                 value={size}
                 options={[
@@ -253,9 +273,14 @@ export function ForgottenFiles() {
                 onChange={setSize}
               />
             </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-medium text-muted-foreground">{t("Ordem")}</span>
+            <span aria-hidden className="hidden h-6 w-px bg-border/70 @3xl/main:block" />
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                <ArrowDownWideNarrow aria-hidden className="size-3.5" />
+                {t("Ordem")}
+              </span>
               <ChoiceChips
+                variant="segmented"
                 label={t("Ordem dos arquivos")}
                 value={sort}
                 options={[
@@ -286,6 +311,7 @@ export function ForgottenFiles() {
                 {t("Downloads sem mexer há")}
               </span>
               <ChoiceChips
+                variant="segmented"
                 label={t("Idade dos downloads")}
                 value={age}
                 options={[
@@ -314,7 +340,7 @@ export function ForgottenFiles() {
             <Button
               type="button"
               disabled={!chosen.length || trashing}
-              onClick={() => setConfirm(true)}
+              onClick={() => setConfirm(chosen)}
             >
               {trashing ? <Loader2 className="animate-spin" /> : <Trash2 />}
               {t("Mover {plural} para a Lixeira ({selectedBytes})", {
@@ -327,16 +353,19 @@ export function ForgottenFiles() {
       )}
 
       <ConfirmModal
-        open={confirm}
+        open={confirm !== null}
         title={t("Mover para a Lixeira?")}
         confirmLabel={t("Mover para a Lixeira")}
-        onConfirm={() => void doTrash()}
-        onCancel={() => setConfirm(false)}
+        onConfirm={() => confirm && void doTrash(confirm)}
+        onCancel={() => setConfirm(null)}
       >
+        {confirm?.length === 1 && (
+          <p className="text-sm font-medium break-all">{confirm[0].name}</p>
+        )}
         <p className="text-sm text-muted-foreground">
-          {tn(chosen.length, "{n} arquivo vai", "{n} arquivos vão")}{" "}
+          {tn(confirm?.length ?? 0, "{n} arquivo vai", "{n} arquivos vão")}{" "}
           {t("para a Lixeira ({selectedBytes}). Até esvaziar a Lixeira, dá para restaurar.", {
-            selectedBytes: formatBytes(selectedBytes),
+            selectedBytes: formatBytes((confirm ?? []).reduce((n, i) => n + i.sizeBytes, 0)),
           })}
         </p>
       </ConfirmModal>

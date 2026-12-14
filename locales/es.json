@@ -2817,8 +2817,6 @@
   "Não foi possível ler os programas instalados": "No se pudieron leer los programas instalados",
   "Procurando o programa deste arquivo…": "Buscando el programa de este archivo…",
   "Só este programa. O arquivo continua na pasta.": "Solo este programa. El archivo sigue en la carpeta.",
-  "Desinstalar o programa": "Desinstalar el programa",
-  "Nenhum programa instalado corresponde a este arquivo.": "Ningún programa instalado corresponde a este archivo.",
   "Filtrar e ordenar os arquivos": "Filtrar y ordenar los archivos",
   "Tamanho mínimo dos arquivos": "Tamaño mínimo de los archivos",
   "10 MB ou mais": "10 MB o más",
@@ -2894,5 +2892,7 @@
   "Relatório para imprimir ou enviar, com o período e o filtro escolhidos": "Informe para imprimir o enviar, con el período y el filtro elegidos",
   "Abre o relatório para imprimir ou salvar como PDF": "Abre el informe para imprimir o guardar como PDF",
   "Desligamento agendado pelo WinCare.": "Apagado programado por WinCare.",
-  "O Windows não aceitou o agendamento.": "Windows no aceptó la programación."
+  "O Windows não aceitou o agendamento.": "Windows no aceptó la programación.",
+  "Só este arquivo ({size}).": "Solo este archivo ({size}).",
+  "Mover os {n} selecionados para a Lixeira": "Mover los {n} seleccionados a la Papelera"
 }
