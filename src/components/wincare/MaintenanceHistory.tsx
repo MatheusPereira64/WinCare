@@ -462,13 +462,23 @@ export function HistoryTimeline({
   days,
   now,
   limitNote,
+  filter: controlledFilter,
+  onFilterChange,
 }: {
   events: MaintenanceEvent[];
   days: number;
   now: number;
   limitNote?: string;
+  /** Filtro controlado pela página (o PDF exporta o mesmo filtro). */
+  filter?: TimelineFilter;
+  onFilterChange?: (filter: TimelineFilter) => void;
 }) {
-  const [filter, setFilter] = useState<TimelineFilter>("all");
+  const [ownFilter, setOwnFilter] = useState<TimelineFilter>("all");
+  const filter = controlledFilter ?? ownFilter;
+  const setFilter = (next: TimelineFilter) => {
+    setOwnFilter(next);
+    onFilterChange?.(next);
+  };
   const [visible, setVisible] = useState(PAGE_SIZE);
   const titleId = useId();
 

@@ -1,11 +1,21 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowDown, ArrowUp, Cable, Gauge, Loader2, Network, Wifi, WifiOff } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  Cable,
+  Gauge,
+  Loader2,
+  Network,
+  RefreshCw,
+  Wifi,
+  WifiOff,
+} from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { useRevealOnArrival } from "@/lib/wincare/useRevealOnArrival";
-import { formatAge, formatRate } from "@/lib/wincare/format";
+import { formatAge, formatDecimal, formatRate } from "@/lib/wincare/format";
 import { formatBytes } from "@/lib/wincare/report";
 import {
   networkStatus,
@@ -47,6 +57,10 @@ function saveHistory(list: SavedTest[]) {
     /* armazenamento indisponível: o histórico só não persiste */
   }
 }
+
+/** "186,7" (vírgula no português); acima de 100 sem casa decimal. */
+const formatMbps = (mbps: number | undefined) =>
+  mbps === undefined ? "—" : formatDecimal(mbps, mbps >= 100 ? 0 : 1);
 
 /** Anel do velocímetro: escala logarítmica (10 Mbps a 1 Gbps ocupam o anel todo). */
 const ringFraction = (mbps: number) =>
@@ -202,25 +216,57 @@ export function NetworkDashboard() {
               reveal={reveal}
             />
           </div>
-          <p className="text-xs text-muted-foreground">
-            {t("Totais desde que o PC ligou. Velocidade atual medida a cada 2 segundos.")}
+          <p className="text-xs text-muted-foreground" aria-live="polite">
+            {running
+              ? t(
+                  "O teste de conexão está baixando e enviando dados agora: o pico no gráfico é esse tráfego.",
+                )
+              : t(
+                  "Tráfego real das placas de rede, medido a cada 2 segundos (não é o resultado do teste). Totais desde que o PC ligou.",
+                )}
           </p>
         </div>
 
         <div className="space-y-4">
           <h3 className="text-lg font-semibold tracking-tight">{t("Teste a sua conexão")}</h3>
-          <div className="flex flex-wrap items-center gap-6">
-            <SpeedRing
-              mbps={shown?.downloadMbps ?? 0}
-              running={running}
-              hasResult={!!shown}
-              onRun={() => void run()}
-            />
-            <dl className="grid gap-3 text-sm">
-              <Metric label={t("Latência")} value={shown ? `${shown.latencyMs} ms` : "—"} />
-              <Metric label={t("Download")} value={shown ? `${shown.downloadMbps} Mbps` : "—"} />
-              <Metric label={t("Upload")} value={shown ? `${shown.uploadMbps} Mbps` : "—"} />
-            </dl>
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-4">
+            <SpeedRing mbps={shown?.downloadMbps ?? 0} running={running} hasResult={!!shown} />
+            <div className="min-w-0 flex-1 basis-56 space-y-4">
+              <dl className="grid grid-cols-3 gap-3 text-sm">
+                <Metric label={t("Latência")} value={shown ? `${shown.latencyMs} ms` : "—"} />
+                <Metric
+                  label={t("Download")}
+                  value={shown ? `${formatMbps(shown.downloadMbps)} Mbps` : "—"}
+                />
+                <Metric
+                  label={t("Upload")}
+                  value={shown ? `${formatMbps(shown.uploadMbps)} Mbps` : "—"}
+                />
+              </dl>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                <Button
+                  type="button"
+                  size="lg"
+                  className="rounded-full px-6 font-semibold shadow-md shadow-primary/25 transition-[transform,box-shadow] hover:-translate-y-px hover:shadow-lg hover:shadow-primary/30 active:translate-y-0 active:scale-[0.98] active:shadow-sm disabled:shadow-none"
+                  disabled={running}
+                  onClick={() => void run()}
+                >
+                  {running ? (
+                    <Loader2 className="animate-spin" />
+                  ) : shown ? (
+                    <RefreshCw />
+                  ) : (
+                    <Gauge />
+                  )}
+                  {running ? t("Testando…") : shown ? t("Testar de novo") : t("Iniciar teste")}
+                </Button>
+                {shown && "at" in shown && shown.at && !running && (
+                  <span className="text-xs text-muted-foreground">
+                    {t("Último teste {when}", { when: formatAge(shown.at) })}
+                  </span>
+                )}
+              </div>
+            </div>
           </div>
           {last && !last.ok && <p className="text-sm text-destructive">{last.reason}</p>}
 
@@ -340,23 +386,22 @@ function Metric({ label, value }: { label: string; value: string }) {
   );
 }
 
+/** Anel do último resultado (o número fica ao lado, nas métricas). */
 function SpeedRing({
   mbps,
   running,
   hasResult,
-  onRun,
 }: {
   mbps: number;
   running: boolean;
   hasResult: boolean;
-  onRun: () => void;
 }) {
   const r = 52;
   const c = 2 * Math.PI * r;
   const fraction = hasResult ? ringFraction(mbps) : 0;
   return (
-    <div className="relative size-40 shrink-0">
-      <svg viewBox="0 0 120 120" className="size-40 -rotate-90" aria-hidden>
+    <div className="relative size-32 shrink-0" aria-hidden>
+      <svg viewBox="0 0 120 120" className={cn("size-32 -rotate-90", running && "animate-pulse")}>
         <circle cx="60" cy="60" r={r} fill="none" stroke="var(--muted)" strokeWidth="10" />
         <circle
           cx="60"
@@ -371,32 +416,13 @@ function SpeedRing({
           className="transition-[stroke-dashoffset] duration-1000"
         />
       </svg>
-      <Button
-        type="button"
-        variant="ghost"
-        onClick={onRun}
-        disabled={running}
-        className="absolute inset-4 flex h-auto flex-col gap-0 rounded-full bg-card/80 shadow-inner hover:bg-card"
-      >
+      <span className="absolute inset-0 flex items-center justify-center">
         {running ? (
-          <>
-            <Loader2 className="size-7 animate-spin text-primary" />
-            <span className="mt-1 text-[11px] text-muted-foreground">{t("Testando…")}</span>
-          </>
-        ) : hasResult ? (
-          <>
-            <span className="text-3xl font-semibold tabular-nums">{Math.round(mbps)}</span>
-            <span className="text-[11px] font-normal text-muted-foreground">
-              {t("Mbps · testar de novo")}
-            </span>
-          </>
+          <Loader2 className="size-8 animate-spin text-primary" />
         ) : (
-          <>
-            <Gauge className="size-6 text-primary" />
-            <span className="mt-1 text-sm font-semibold text-primary">{t("Iniciar teste")}</span>
-          </>
+          <Gauge className={cn("size-9", hasResult ? "text-primary" : "text-muted-foreground")} />
         )}
-      </Button>
+      </span>
     </div>
   );
 }

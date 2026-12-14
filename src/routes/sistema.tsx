@@ -3,6 +3,7 @@ import { Gauge } from "lucide-react";
 import { BatteryCard } from "@/components/wincare/BatteryCard";
 import { DeviceProblems } from "@/components/wincare/DeviceProblems";
 import { SecurityOverview } from "@/components/wincare/SecurityOverview";
+import { ShutdownScheduler } from "@/components/wincare/ShutdownScheduler";
 import { ToolSection } from "@/components/wincare/ToolSection";
 
 import { t } from "@/lib/i18n";
@@ -36,6 +37,7 @@ export const Route = createFileRoute("/sistema")({
           <SecurityOverview />
           <DeviceProblems />
           <BatteryCard />
+          <ShutdownScheduler />
         </>
       }
     />

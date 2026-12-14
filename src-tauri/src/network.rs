@@ -143,20 +143,67 @@ fn wifi_ssid() -> Option<String> {
     parse_ssid(&text)
 }
 
-struct Sample {
-    at: Instant,
+/** Contadores de um adaptador numa leitura. */
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Counter {
+    index: u32,
     received: u64,
     sent: u64,
+    link_bps: u64,
+}
+
+struct Sample {
+    at: Instant,
+    counters: Vec<Counter>,
+}
+
+/** Leituras mais espaçadas que isto viram ponto de partida (não uma média velha). */
+const MAX_GAP: Duration = Duration::from_secs(15);
+
+/**
+ * Bytes por segundo (recebidos, enviados) entre duas leituras, adaptador por
+ * adaptador: só conta quem estava nas duas (placa que ligou agora não vira um
+ * pico com tudo o que ela já tinha recebido), contador que voltou para trás
+ * (placa reiniciada) conta zero, e um salto maior que o link da placa é
+ * descartado.
+ */
+fn rates(before: &[Counter], after: &[Counter], secs: f64) -> (f64, f64) {
+    if secs <= 0.0 {
+        return (0.0, 0.0);
+    }
+    let (mut down, mut up) = (0.0, 0.0);
+    for now in after {
+        let Some(prev) = before.iter().find(|c| c.index == now.index) else {
+            continue;
+        };
+        let rate = |new: u64, old: u64| {
+            let bytes = new.saturating_sub(old);
+            let bps = bytes as f64 / secs;
+            // Mais que 1,5× o link da placa: contador fora do normal, não tráfego.
+            let limit = now.link_bps.max(prev.link_bps) as f64 / 8.0 * 1.5;
+            if now.link_bps > 0 && now.link_bps != u64::MAX && bps > limit {
+                0.0
+            } else {
+                bps
+            }
+        };
+        down += rate(now.received, prev.received);
+        up += rate(now.sent, prev.sent);
+    }
+    (down, up)
 }
 
 struct NetState {
     last: Option<Sample>,
     adapter: Option<(Instant, Value)>,
+    /** Última velocidade calculada (devolvida a quem lê logo em seguida). */
+    rates: (Value, Value),
 }
 
 static NET: Mutex<NetState> = Mutex::new(NetState {
     last: None,
     adapter: None,
+    rates: (Value::Null, Value::Null),
 });
 
 fn adapter_json(first: Option<&Adapter>) -> Value {
@@ -184,20 +231,31 @@ pub fn status() -> Value {
     let now = Instant::now();
     let received: u64 = adapters.iter().map(|a| a.received).sum();
     let sent: u64 = adapters.iter().map(|a| a.sent).sum();
+    let counters: Vec<Counter> = adapters
+        .iter()
+        .map(|a| Counter {
+            index: a.index,
+            received: a.received,
+            sent: a.sent,
+            link_bps: a.link_bps,
+        })
+        .collect();
     let mut net = NET.lock().unwrap();
     let (mut down, mut up) = (Value::Null, Value::Null);
     if let Some(last) = &net.last {
-        let secs = now.duration_since(last.at).as_secs_f64();
-        if secs > 0.0 {
-            down = json!(received.saturating_sub(last.received) as f64 / secs);
-            up = json!(sent.saturating_sub(last.sent) as f64 / secs);
+        let gap = now.duration_since(last.at);
+        // Duas telas lendo juntas (menos de 0,5 s): mantém a leitura anterior como base.
+        if gap < Duration::from_millis(500) {
+            return json!({ "ok": true, "at": now_ms(), "adapter": net.adapter.as_ref().map(|a| a.1.clone()), "downBps": net.rates.0, "upBps": net.rates.1, "totalReceived": (!adapters.is_empty()).then_some(received), "totalSent": (!adapters.is_empty()).then_some(sent) });
+        }
+        if gap <= MAX_GAP {
+            let (d, u) = rates(&last.counters, &counters, gap.as_secs_f64());
+            down = json!(d);
+            up = json!(u);
         }
     }
-    net.last = Some(Sample {
-        at: now,
-        received,
-        sent,
-    });
+    net.rates = (down.clone(), up.clone());
+    net.last = Some(Sample { at: now, counters });
     // O adaptador (nome, IP, Wi‑Fi) muda pouco: relido a cada minuto.
     let adapter = match &net.adapter {
         Some((at, v)) if at.elapsed() < Duration::from_secs(60) => v.clone(),
@@ -383,7 +441,20 @@ pub fn run_tool(id: &str, out: &mut dyn FnMut(&str)) -> (i32, String) {
             run_streaming(&ipconfig, &["/renew"], None, Duration::from_secs(45), out)
         }
         "speedtest" => quick_speed(out),
-        _ => run_program(&sys, id, out),
+        _ => {
+            let (code, result) = run_program(&sys, id, out);
+            // Os atalhos de 1/5/15/60 min e o cancelar mantêm o horário da tela em dia.
+            if code == 0 {
+                match program(id) {
+                    Some((_, ["/s", "/t", secs], _)) => {
+                        crate::power::remember(secs.parse().unwrap_or(0));
+                    }
+                    Some((_, ["/a"], _)) => crate::power::forget(),
+                    _ => {}
+                }
+            }
+            (code, result)
+        }
     }
 }
 
@@ -401,6 +472,36 @@ mod tests {
         assert_eq!(link_speed(866_700_000).as_deref(), Some("866,7 Mbps"));
         assert_eq!(link_speed(0), None);
         assert_eq!(mbps(1_000_000, Duration::from_secs(1)), 8.0);
+    }
+
+    fn c(index: u32, received: u64, sent: u64) -> Counter {
+        Counter {
+            index,
+            received,
+            sent,
+            link_bps: 100_000_000,
+        }
+    }
+
+    #[test]
+    fn velocidade_pelos_contadores_de_cada_placa() {
+        // 2 s: 2 MB recebidos e 200 KB enviados → 1 MB/s e 100 KB/s.
+        let (d, u) = rates(&[c(5, 1_000, 500)], &[c(5, 2_001_000, 200_500)], 2.0);
+        assert_eq!((d, u), (1_000_000.0, 100_000.0));
+        // Placa nova na segunda leitura: não vira pico.
+        let (d, _) = rates(
+            &[c(5, 0, 0)],
+            &[c(5, 1_000, 0), c(9, 9_000_000_000, 0)],
+            1.0,
+        );
+        assert_eq!(d, 1_000.0);
+        // Contador que voltou para trás (placa reiniciada): zero, nunca negativo.
+        let (d, u) = rates(&[c(5, 5_000, 5_000)], &[c(5, 10, 10)], 1.0);
+        assert_eq!((d, u), (0.0, 0.0));
+        // Mais que o link da placa (100 Mbps ≈ 12,5 MB/s): descartado.
+        let (d, _) = rates(&[c(5, 0, 0)], &[c(5, 500_000_000, 0)], 1.0);
+        assert_eq!(d, 0.0);
+        assert_eq!(rates(&[c(5, 0, 0)], &[c(5, 10, 0)], 0.0), (0.0, 0.0));
     }
 
     #[test]

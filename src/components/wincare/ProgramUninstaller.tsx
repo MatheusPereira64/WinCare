@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import {
   CheckCircle2,
   CircleAlert,
@@ -458,15 +458,18 @@ type Stage =
   | "removing"
   | "done";
 
-function UninstallWizard({
+export function UninstallWizard({
   program,
   position,
+  note,
   onClose,
   onFinished,
 }: {
   program: InstalledProgram;
   /** "2 de 5" quando faz parte de uma desinstalação em sequência. */
   position?: string;
+  /** Contexto extra na confirmação (ex.: de qual instalador o programa veio). */
+  note?: ReactNode;
   onClose: () => void;
   onFinished: () => void;
 }) {
@@ -640,6 +643,7 @@ function UninstallWizard({
     >
       {stage === "confirm" && (
         <>
+          {note}
           <p>
             {t(
               "Vamos abrir o desinstalador do próprio programa. Depois que ele terminar, o WinCare procura pastas e chaves de registro que ficaram para trás e mostra a lista antes de remover qualquer coisa.",

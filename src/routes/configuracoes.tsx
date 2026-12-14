@@ -85,240 +85,244 @@ function SettingsPage() {
   };
 
   return (
-    <div className="max-w-3xl space-y-6">
+    <div className="max-w-3xl space-y-6 @6xl/main:max-w-none">
       <PageHeader
         icon={Settings}
         title={t("Configurações")}
         subtitle={t("Preferências salvas localmente neste computador.")}
       />
 
-      <Panel padding="lg" className="gap-3">
-        <LanguagePicker />
-      </Panel>
+      {/* Janela larga: os cartões em duas colunas (lidos de cima para baixo, coluna a coluna). */}
+      <div className="space-y-6 @6xl/main:columns-2 @6xl/main:gap-6 @6xl/main:space-y-0 @6xl/main:[&>*]:mb-6 [&>*]:break-inside-avoid">
+        <Panel padding="lg" className="gap-3">
+          <LanguagePicker />
+        </Panel>
 
-      <Panel padding="lg" className="gap-5">
-        <PanelHeader
-          icon={Palette}
-          size="sm"
-          title={t("Aparência")}
-          description={t(
-            "Temas, cores e layout do WinCare. As mudanças valem na hora e ficam salvas.",
-          )}
-        />
+        <Panel padding="lg" className="gap-5">
+          <PanelHeader
+            icon={Palette}
+            size="sm"
+            title={t("Aparência")}
+            description={t(
+              "Temas, cores e layout do WinCare. As mudanças valem na hora e ficam salvas.",
+            )}
+          />
 
-        <AppearanceSettings />
+          <AppearanceSettings />
 
-        <div className="space-y-3" data-wincare-zoom-setting>
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="flex min-w-0 flex-1 items-start gap-3">
-              <ZoomIn className="mt-0.5 size-5 shrink-0 text-primary" />
-              <div className="min-w-0">
-                <Label id="zoom-label">{t("Tamanho da interface")}</Label>
-                <p id="zoom-desc" className="text-sm text-muted-foreground">
-                  {t(
-                    "Aumenta ou diminui textos e controles. As telas se reorganizam para caber na janela, útil em notebooks com escala de 125% ou 150%.",
-                  )}
-                </p>
+          <div className="space-y-3" data-wincare-zoom-setting>
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="flex min-w-0 flex-1 items-start gap-3">
+                <ZoomIn className="mt-0.5 size-5 shrink-0 text-primary" />
+                <div className="min-w-0">
+                  <Label id="zoom-label">{t("Tamanho da interface")}</Label>
+                  <p id="zoom-desc" className="text-sm text-muted-foreground">
+                    {t(
+                      "Aumenta ou diminui textos e controles. As telas se reorganizam para caber na janela, útil em notebooks com escala de 125% ou 150%.",
+                    )}
+                  </p>
+                </div>
+              </div>
+              <div
+                role="group"
+                aria-labelledby="zoom-label"
+                aria-describedby="zoom-desc"
+                className="ml-8 flex shrink-0 items-center gap-1"
+              >
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  className="size-8 rounded-full"
+                  aria-label={t("Diminuir zoom")}
+                  disabled={!native || zoom <= MIN_ZOOM}
+                  onClick={() => actions.stepZoom("out")}
+                >
+                  <Minus />
+                </Button>
+                <span
+                  className="w-14 text-center text-sm font-semibold tabular-nums"
+                  aria-live="polite"
+                >
+                  {formatZoom(zoom)}
+                </span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  className="size-8 rounded-full"
+                  aria-label={t("Aumentar zoom")}
+                  disabled={!native || zoom >= MAX_ZOOM}
+                  onClick={() => actions.stepZoom("in")}
+                >
+                  <Plus />
+                </Button>
               </div>
             </div>
-            <div
-              role="group"
-              aria-labelledby="zoom-label"
-              aria-describedby="zoom-desc"
-              className="ml-8 flex shrink-0 items-center gap-1"
-            >
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                className="size-8 rounded-full"
-                aria-label={t("Diminuir zoom")}
-                disabled={!native || zoom <= MIN_ZOOM}
-                onClick={() => actions.stepZoom("out")}
-              >
-                <Minus />
-              </Button>
-              <span
-                className="w-14 text-center text-sm font-semibold tabular-nums"
-                aria-live="polite"
-              >
-                {formatZoom(zoom)}
-              </span>
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                className="size-8 rounded-full"
-                aria-label={t("Aumentar zoom")}
-                disabled={!native || zoom >= MAX_ZOOM}
-                onClick={() => actions.stepZoom("in")}
-              >
-                <Plus />
-              </Button>
-            </div>
-          </div>
-          <ChoiceChips
-            label={t("Nível de zoom")}
-            value={zoom}
-            options={ZOOM_OPTIONS}
-            disabled={!native}
-            onChange={actions.setZoom}
-            className="pl-8"
-          />
-          <p className="pl-8 text-xs leading-relaxed text-muted-foreground">
-            {native ? (
-              <>
-                <Kbd>{t("Ctrl")}</Kbd> + <Kbd>+</Kbd> {t("aumenta,")} <Kbd>{t("Ctrl")}</Kbd> +{" "}
-                <Kbd>−</Kbd> {t("diminui e")}
-                <Kbd>{t("Ctrl")}</Kbd> + <Kbd>0</Kbd> {t("volta para 100%.")} <Kbd>{t("Ctrl")}</Kbd>{" "}
-                {t("+ roda do mouse também funciona. O nível fica salvo neste computador.")}
-              </>
-            ) : (
-              t(
-                "No navegador, use o zoom do próprio navegador (Ctrl + / Ctrl −). No app desktop o nível escolhido fica salvo aqui.",
-              )
-            )}
-          </p>
-        </div>
-      </Panel>
-
-      <Panel padding="lg" className="gap-5">
-        <PanelHeader icon={ShieldAlert} size="sm" title={t("Segurança e avisos")} />
-        <PreferenceSwitches keys={["confirmCritical", "autoRestorePoint", "autoCheck"]} />
-      </Panel>
-
-      <BackgroundSettings />
-
-      <ShortcutSettings />
-
-      <UpdateCard />
-
-      <Panel padding="lg" className="gap-3">
-        <PanelHeader
-          icon={Keyboard}
-          size="sm"
-          title={t("Atalhos de teclado")}
-          actions={
-            <Button type="button" variant="secondary" size="sm" onClick={openShortcutsHelp}>
-              {t("Ver todos")} <KeyCombo combos={[["?"]]} />
-            </Button>
-          }
-        />
-        <p className="text-sm text-muted-foreground">
-          {t("Todo o WinCare funciona só com o teclado e com o Narrador do Windows. Pressione")}{" "}
-          <KeyCombo combos={[["?"]]} /> {t("ou")} <KeyCombo combos={[["F1"]]} />{" "}
-          {t("em qualquer tela para ver esta lista.")}
-        </p>
-        <div className="grid gap-x-8 gap-y-4 @2xl/main:grid-cols-2">
-          {shortcutSections()
-            .filter((section) => section.title !== "Zoom" || native)
-            .map((section) => (
-              <ShortcutTable key={section.title} title={section.title} items={section.items} />
-            ))}
-        </div>
-      </Panel>
-
-      <Panel padding="lg">
-        <PanelHeader
-          icon={ShieldCheck}
-          size="sm"
-          title={t("Permissão de administrador")}
-          badges={
-            native && (
-              <StatusBadge tone={elevated ? "success" : "warning"}>
-                {elevated
-                  ? t("Executando como administrador")
-                  : t("Executando como usuário padrão")}
-              </StatusBadge>
-            )
-          }
-        />
-        {native ? (
-          <>
-            <p className="text-sm text-muted-foreground">
-              {t(
-                "Ferramentas como SFC, DISM e Prefetch precisam de permissão de administrador. Você pode reabrir o WinCare como administrador (sem confirmar a cada comando) ou aprovar o pedido do Windows só quando usar uma dessas ferramentas.",
+            <ChoiceChips
+              label={t("Nível de zoom")}
+              value={zoom}
+              options={ZOOM_OPTIONS}
+              disabled={!native}
+              onChange={actions.setZoom}
+              className="pl-8"
+            />
+            <p className="pl-8 text-xs leading-relaxed text-muted-foreground">
+              {native ? (
+                <>
+                  <Kbd>{t("Ctrl")}</Kbd> + <Kbd>+</Kbd> {t("aumenta,")} <Kbd>{t("Ctrl")}</Kbd> +{" "}
+                  <Kbd>−</Kbd> {t("diminui e")}
+                  <Kbd>{t("Ctrl")}</Kbd> + <Kbd>0</Kbd> {t("volta para 100%.")}{" "}
+                  <Kbd>{t("Ctrl")}</Kbd>{" "}
+                  {t("+ roda do mouse também funciona. O nível fica salvo neste computador.")}
+                </>
+              ) : (
+                t(
+                  "No navegador, use o zoom do próprio navegador (Ctrl + / Ctrl −). No app desktop o nível escolhido fica salvo aqui.",
+                )
               )}
             </p>
-            {elevated === false && (
-              <Button className="w-fit" onClick={() => void handleRestartAsAdmin()}>
-                <ShieldCheck className="size-4" /> {t("Reabrir como administrador")}
+          </div>
+        </Panel>
+
+        <Panel padding="lg" className="gap-5">
+          <PanelHeader icon={ShieldAlert} size="sm" title={t("Segurança e avisos")} />
+          <PreferenceSwitches keys={["confirmCritical", "autoRestorePoint", "autoCheck"]} />
+        </Panel>
+
+        <BackgroundSettings />
+
+        <ShortcutSettings />
+
+        <UpdateCard />
+
+        <Panel padding="lg" className="gap-3">
+          <PanelHeader
+            icon={Keyboard}
+            size="sm"
+            title={t("Atalhos de teclado")}
+            actions={
+              <Button type="button" variant="secondary" size="sm" onClick={openShortcutsHelp}>
+                {t("Ver todos")} <KeyCombo combos={[["?"]]} />
               </Button>
-            )}
-          </>
-        ) : (
-          <p className="text-sm text-muted-foreground">
-            {t("Disponível só no app desktop. No navegador os comandos são simulados.")}
-          </p>
-        )}
-      </Panel>
-
-      <Panel padding="lg">
-        <PanelHeader
-          icon={Trash2}
-          size="sm"
-          title={t("Dados locais")}
-          description={t(
-            "Apaga o histórico de execuções salvo neste computador. Use se alguma ferramenta ficou presa em “Executando…”.",
-          )}
-        />
-        <Button
-          variant="secondary"
-          className="w-fit"
-          onClick={async () => {
-            actions.clearPersistedState();
-            const native = getNative();
-            if (native?.clearStorage) {
-              await native.clearStorage();
             }
-            toast.success(t("Histórico local apagado"));
-            window.location.reload();
-          }}
-        >
-          <Trash2 className="size-4" /> {t("Limpar histórico local")}
-        </Button>
-        <p className="text-xs text-muted-foreground">
-          {t("Também no menu do app (tecla")} <strong>{t("Alt")}</strong>):{" "}
-          <strong>{t("WinCare → Limpar histórico local")}</strong>.
-        </p>
-      </Panel>
+          />
+          <p className="text-sm text-muted-foreground">
+            {t("Todo o WinCare funciona só com o teclado e com o Narrador do Windows. Pressione")}{" "}
+            <KeyCombo combos={[["?"]]} /> {t("ou")} <KeyCombo combos={[["F1"]]} />{" "}
+            {t("em qualquer tela para ver esta lista.")}
+          </p>
+          <div className="grid gap-x-8 gap-y-4 @2xl/main:grid-cols-2">
+            {shortcutSections()
+              .filter((section) => section.title !== "Zoom" || native)
+              .map((section) => (
+                <ShortcutTable key={section.title} title={section.title} items={section.items} />
+              ))}
+          </div>
+        </Panel>
 
-      <Panel padding="lg">
-        <PanelHeader
-          icon={Sparkles}
-          size="sm"
-          title={t("Introdução")}
-          description={t(
-            "Mostra de novo os 4 passos da primeira execução: o que o WinCare faz e nunca faz, preferências, limpeza semanal e modo administrador.",
+        <Panel padding="lg">
+          <PanelHeader
+            icon={ShieldCheck}
+            size="sm"
+            title={t("Permissão de administrador")}
+            badges={
+              native && (
+                <StatusBadge tone={elevated ? "success" : "warning"}>
+                  {elevated
+                    ? t("Executando como administrador")
+                    : t("Executando como usuário padrão")}
+                </StatusBadge>
+              )
+            }
+          />
+          {native ? (
+            <>
+              <p className="text-sm text-muted-foreground">
+                {t(
+                  "Ferramentas como SFC, DISM e Prefetch precisam de permissão de administrador. Você pode reabrir o WinCare como administrador (sem confirmar a cada comando) ou aprovar o pedido do Windows só quando usar uma dessas ferramentas.",
+                )}
+              </p>
+              {elevated === false && (
+                <Button className="w-fit" onClick={() => void handleRestartAsAdmin()}>
+                  <ShieldCheck className="size-4" /> {t("Reabrir como administrador")}
+                </Button>
+              )}
+            </>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              {t("Disponível só no app desktop. No navegador os comandos são simulados.")}
+            </p>
           )}
-          actions={
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={() => actions.setOnboardingDone(false)}
-            >
-              {t("Rever a introdução")}
-            </Button>
-          }
-        />
-      </Panel>
+        </Panel>
 
-      <Panel padding="lg" className="gap-2">
-        <PanelHeader
-          icon={Monitor}
-          size="sm"
-          title={t("Modo de execução")}
-          badges={
-            <StatusBadge tone="primary">
-              {isNative() ? t("App desktop (Windows)") : t("Demonstração (navegador)")}
-            </StatusBadge>
-          }
-          description={t(
-            "No navegador os comandos são simulados com saídas realistas. No app desktop, cada botão executa o comando real no Windows e pede permissão de administrador quando necessário.",
-          )}
-        />
-      </Panel>
+        <Panel padding="lg">
+          <PanelHeader
+            icon={Trash2}
+            size="sm"
+            title={t("Dados locais")}
+            description={t(
+              "Apaga o histórico de execuções salvo neste computador. Use se alguma ferramenta ficou presa em “Executando…”.",
+            )}
+          />
+          <Button
+            variant="secondary"
+            className="w-fit"
+            onClick={async () => {
+              actions.clearPersistedState();
+              const native = getNative();
+              if (native?.clearStorage) {
+                await native.clearStorage();
+              }
+              toast.success(t("Histórico local apagado"));
+              window.location.reload();
+            }}
+          >
+            <Trash2 className="size-4" /> {t("Limpar histórico local")}
+          </Button>
+          <p className="text-xs text-muted-foreground">
+            {t("Também no menu do app (tecla")} <strong>{t("Alt")}</strong>):{" "}
+            <strong>{t("WinCare → Limpar histórico local")}</strong>.
+          </p>
+        </Panel>
+
+        <Panel padding="lg">
+          <PanelHeader
+            icon={Sparkles}
+            size="sm"
+            title={t("Introdução")}
+            description={t(
+              "Mostra de novo os 5 passos da primeira execução: o que o WinCare faz e nunca faz, preferências, atalhos, limpeza semanal e modo administrador.",
+            )}
+            actions={
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => actions.setOnboardingDone(false)}
+              >
+                {t("Rever a introdução")}
+              </Button>
+            }
+          />
+        </Panel>
+
+        <Panel padding="lg" className="gap-2">
+          <PanelHeader
+            icon={Monitor}
+            size="sm"
+            title={t("Modo de execução")}
+            badges={
+              <StatusBadge tone="primary">
+                {isNative() ? t("App desktop (Windows)") : t("Demonstração (navegador)")}
+              </StatusBadge>
+            }
+            description={t(
+              "No navegador os comandos são simulados com saídas realistas. No app desktop, cada botão executa o comando real no Windows e pede permissão de administrador quando necessário.",
+            )}
+          />
+        </Panel>
+      </div>
     </div>
   );
 }

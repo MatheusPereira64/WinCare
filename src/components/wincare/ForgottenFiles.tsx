@@ -1,5 +1,14 @@
-import { useEffect, useMemo, useState } from "react";
-import { Download, FolderOpen, Loader2, PackageOpen, RefreshCw, Trash2 } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  Download,
+  FolderOpen,
+  Loader2,
+  MoreHorizontal,
+  PackageOpen,
+  PackageX,
+  RefreshCw,
+  Trash2,
+} from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -13,15 +22,28 @@ import {
   type ForgottenResult,
 } from "@/lib/wincare/explorer";
 import { cn } from "@/lib/utils";
+import { listPrograms } from "@/lib/wincare/bridge";
+import { arrangeFiles, type FileSort, type SizeFilter } from "@/lib/wincare/forgottenFilters";
+import { programForInstaller } from "@/lib/wincare/installerMatch";
+import type { InstalledProgram } from "@/lib/wincare/types";
 import { useRevealOnArrival } from "@/lib/wincare/useRevealOnArrival";
 import { formatAge } from "@/lib/wincare/format";
 import { formatBytes } from "@/lib/wincare/report";
 import { ChoiceChips } from "./ChoiceChips";
 import { ConfirmModal } from "./ConfirmModal";
+import { ContextMenu, type ContextMenuItem } from "./ContextMenu";
+import { UninstallWizard } from "./ProgramUninstaller";
 import { ListPanel, Panel, PanelHeader } from "./Panel";
 import { EmptyState, ErrorState, LoadingState } from "./States";
 
 import { t, tn } from "@/lib/i18n";
+
+interface MenuState {
+  item: ForgottenItem;
+  x: number;
+  y: number;
+}
+
 /**
  * Instaladores já usados e downloads antigos esquecidos em Downloads e na
  * Área de Trabalho. Mostra tudo antes; você marca o que sai (vai para a Lixeira).
@@ -35,6 +57,16 @@ export function ForgottenFiles() {
   const [confirm, setConfirm] = useState(false);
   const [trashing, setTrashing] = useState(false);
   const [reload, setReload] = useState(0);
+  const [size, setSize] = useState<SizeFilter>("all");
+  const [sort, setSort] = useState<FileSort>("size");
+  const [menu, setMenu] = useState<MenuState | null>(null);
+  const [programs, setPrograms] = useState<InstalledProgram[] | null>(null);
+  const [programsError, setProgramsError] = useState(false);
+  const loadingPrograms = useRef(false);
+  const [uninstall, setUninstall] = useState<{
+    program: InstalledProgram;
+    file: ForgottenItem;
+  } | null>(null);
   const reveal = useRevealOnArrival(!data);
 
   useEffect(() => {
@@ -59,7 +91,79 @@ export function ForgottenFiles() {
   }, [age, reload]);
 
   const all = useMemo(() => [...(data?.installers ?? []), ...(data?.oldDownloads ?? [])], [data]);
-  const selectedBytes = all.filter((i) => selected.has(i.id)).reduce((n, i) => n + i.sizeBytes, 0);
+  const installers = useMemo(
+    () => arrangeFiles([...(data?.installers ?? [])], size, sort),
+    [data, size, sort],
+  );
+  const oldDownloads = useMemo(
+    () => arrangeFiles([...(data?.oldDownloads ?? [])], size, sort),
+    [data, size, sort],
+  );
+  // Só o que está na tela vai para a Lixeira: o que o filtro esconde não sai.
+  const chosen = useMemo(
+    () => [...installers, ...oldDownloads].filter((i) => selected.has(i.id)),
+    [installers, oldDownloads, selected],
+  );
+  const selectedBytes = chosen.reduce((n, i) => n + i.sizeBytes, 0);
+
+  // Lista de programas instalados: lida só quando alguém abre o menu.
+  const ensurePrograms = () => {
+    if (programs || loadingPrograms.current) return;
+    loadingPrograms.current = true;
+    setProgramsError(false);
+    listPrograms()
+      .then((out) => {
+        if (out.ok) setPrograms(out.items);
+        else setProgramsError(true);
+      })
+      .catch(() => setProgramsError(true))
+      .finally(() => {
+        loadingPrograms.current = false;
+      });
+  };
+
+  const openMenu = (item: ForgottenItem, x: number, y: number) => {
+    ensurePrograms();
+    setMenu({ item, x, y });
+  };
+
+  const menuItems = (item: ForgottenItem): ContextMenuItem[] => {
+    const match = programs ? programForInstaller(item.name, programs) : null;
+    const uninstallItem: ContextMenuItem = !programs
+      ? {
+          id: "uninstall",
+          icon: programsError ? PackageX : Loader2,
+          label: programsError
+            ? t("Não foi possível ler os programas instalados")
+            : t("Procurando o programa deste arquivo…"),
+          disabled: true,
+        }
+      : match
+        ? {
+            id: "uninstall",
+            icon: PackageX,
+            label: t("Desinstalar {name}", { name: match.name }),
+            hint: t("Só este programa. O arquivo continua na pasta."),
+            destructive: true,
+            onSelect: () => setUninstall({ program: match, file: item }),
+          }
+        : {
+            id: "uninstall",
+            icon: PackageX,
+            label: t("Desinstalar o programa"),
+            hint: t("Nenhum programa instalado corresponde a este arquivo."),
+            disabled: true,
+          };
+    return [
+      uninstallItem,
+      {
+        id: "reveal",
+        icon: FolderOpen,
+        label: t("Mostrar no Explorador"),
+        onSelect: () => void revealItem(item.id),
+      },
+    ];
+  };
 
   const toggle = (id: string) =>
     setSelected((prev) => {
@@ -73,7 +177,10 @@ export function ForgottenFiles() {
     setConfirm(false);
     setTrashing(true);
     try {
-      const out = await trashItems([...selected], "forgotten");
+      const out = await trashItems(
+        chosen.map((i) => i.id),
+        "forgotten",
+      );
       if (out.removed) {
         toast.success(
           t("{plural} para a Lixeira.", {
@@ -127,15 +234,50 @@ export function ForgottenFiles() {
         />
       ) : (
         <div className={cn("space-y-4", reveal && "animate-content-in")}>
+          <div
+            role="group"
+            aria-label={t("Filtrar e ordenar os arquivos")}
+            className="surface-inset flex flex-wrap items-center gap-x-5 gap-y-2 px-3 py-2"
+          >
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-medium text-muted-foreground">{t("Tamanho")}</span>
+              <ChoiceChips
+                label={t("Tamanho mínimo dos arquivos")}
+                value={size}
+                options={[
+                  { value: "all", label: t("Todos") },
+                  { value: "10mb", label: t("10 MB ou mais") },
+                  { value: "100mb", label: t("100 MB ou mais") },
+                  { value: "1gb", label: t("1 GB ou mais") },
+                ]}
+                onChange={setSize}
+              />
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-medium text-muted-foreground">{t("Ordem")}</span>
+              <ChoiceChips
+                label={t("Ordem dos arquivos")}
+                value={sort}
+                options={[
+                  { value: "size", label: t("Maiores primeiro") },
+                  { value: "old", label: t("Mais antigos") },
+                  { value: "name", label: t("Nome") },
+                ]}
+                onChange={setSort}
+              />
+            </div>
+          </div>
           <Section
             title={t("Instaladores já usados")}
             hint={t(
               "Programas costumam ser instalados uma vez só. Mais de 2 semanas na pasta e o instalador vira peso morto.",
             )}
-            items={data.installers}
+            items={installers}
+            totalCount={data.installers.length}
             totalBytes={data.installersBytes}
             selected={selected}
             onToggle={toggle}
+            onMenu={openMenu}
             icon={PackageOpen}
           />
           <div className="space-y-2">
@@ -159,22 +301,24 @@ export function ForgottenFiles() {
               hint={t(
                 "Confira antes: podem ser documentos que você ainda quer guardar em outro lugar.",
               )}
-              items={data.oldDownloads}
+              items={oldDownloads}
+              totalCount={data.oldDownloads.length}
               totalBytes={data.oldDownloadsBytes}
               selected={selected}
               onToggle={toggle}
+              onMenu={openMenu}
               icon={Download}
             />
           </div>
           <div className="flex justify-end">
             <Button
               type="button"
-              disabled={!selected.size || trashing}
+              disabled={!chosen.length || trashing}
               onClick={() => setConfirm(true)}
             >
               {trashing ? <Loader2 className="animate-spin" /> : <Trash2 />}
-              {t("Mover {plural} para a Lixeira ( {selectedBytes})", {
-                plural: tn(selected.size, "{n} arquivo", "{n} arquivos"),
+              {t("Mover {plural} para a Lixeira ({selectedBytes})", {
+                plural: tn(chosen.length, "{n} arquivo", "{n} arquivos"),
                 selectedBytes: formatBytes(selectedBytes),
               })}
             </Button>
@@ -190,12 +334,43 @@ export function ForgottenFiles() {
         onCancel={() => setConfirm(false)}
       >
         <p className="text-sm text-muted-foreground">
-          {tn(selected.size, "{n} arquivo vai", "{n} arquivos vão")}{" "}
-          {t("para a Lixeira ( {selectedBytes}). Até esvaziar a Lixeira, dá para restaurar.", {
+          {tn(chosen.length, "{n} arquivo vai", "{n} arquivos vão")}{" "}
+          {t("para a Lixeira ({selectedBytes}). Até esvaziar a Lixeira, dá para restaurar.", {
             selectedBytes: formatBytes(selectedBytes),
           })}
         </p>
       </ConfirmModal>
+
+      <ContextMenu
+        at={menu && { x: menu.x, y: menu.y }}
+        label={menu ? t("Opções de {name}", { name: menu.item.name }) : ""}
+        items={menu ? menuItems(menu.item) : []}
+        onClose={() => setMenu(null)}
+      />
+
+      {uninstall && (
+        <UninstallWizard
+          program={uninstall.program}
+          note={
+            <p className="surface-inset px-3 py-2 text-xs text-muted-foreground">
+              {t("Programa encontrado pelo arquivo {file}.", { file: uninstall.file.name })}{" "}
+              {[
+                uninstall.program.publisher,
+                uninstall.program.version &&
+                  t("versão {version}", {
+                    version: uninstall.program.version,
+                  }),
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+              {". "}
+              {t("Só este programa é desinstalado; o arquivo continua na pasta.")}
+            </p>
+          }
+          onClose={() => setUninstall(null)}
+          onFinished={() => setPrograms(null)}
+        />
+      )}
     </Panel>
   );
 }
@@ -204,19 +379,27 @@ function Section({
   title,
   hint,
   items,
+  totalCount,
   totalBytes,
   selected,
   onToggle,
+  onMenu,
   icon: Icon,
 }: {
   title: string;
   hint: string;
+  /** Já filtrados e ordenados. */
   items: ForgottenItem[];
+  /** Antes do filtro de tamanho. */
+  totalCount: number;
   totalBytes: number;
   selected: Set<string>;
   onToggle: (id: string) => void;
+  onMenu: (item: ForgottenItem, x: number, y: number) => void;
   icon: typeof Download;
 }) {
+  const filtered = items.length !== totalCount;
+  const shownBytes = items.reduce((n, i) => n + i.sizeBytes, 0);
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -224,18 +407,33 @@ function Section({
           <Icon aria-hidden className="size-4 text-primary" /> {title}
         </h3>
         <span className="text-xs text-muted-foreground">
-          {tn(items.length, "{n} arquivo", "{n} arquivos")} · {formatBytes(totalBytes)}
+          {filtered
+            ? t("{shown} de {total} · {size}", {
+                shown: items.length,
+                total: tn(totalCount, "{n} arquivo", "{n} arquivos"),
+                size: formatBytes(shownBytes),
+              })
+            : `${tn(items.length, "{n} arquivo", "{n} arquivos")} · ${formatBytes(totalBytes)}`}
         </span>
       </div>
       <p className="text-xs text-muted-foreground">{hint}</p>
       {items.length === 0 ? (
         <p className="rounded-xl border border-dashed border-border/70 px-3 py-2 text-xs text-muted-foreground">
-          {t("Nenhum arquivo nessa categoria.")}
+          {filtered
+            ? t("Nenhum arquivo desse tamanho nesta categoria.")
+            : t("Nenhum arquivo nessa categoria.")}
         </p>
       ) : (
         <ListPanel label={title} className="max-h-72 overflow-y-auto">
           {items.map((item) => (
-            <li key={item.id} className="flex items-center gap-3 px-4 py-2">
+            <li
+              key={item.id}
+              className="flex items-center gap-3 px-4 py-2"
+              onContextMenu={(e) => {
+                e.preventDefault();
+                onMenu(item, e.clientX, e.clientY);
+              }}
+            >
               <Checkbox
                 checked={selected.has(item.id)}
                 onCheckedChange={() => onToggle(item.id)}
@@ -265,6 +463,21 @@ function Section({
                 onClick={() => void revealItem(item.id)}
               >
                 <FolderOpen />
+              </Button>
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                className="size-8 shrink-0 rounded-full"
+                aria-label={t("Mais opções para {name}", { name: item.name })}
+                aria-haspopup="menu"
+                title={t("Mais opções (ou clique com o botão direito)")}
+                onClick={(e) => {
+                  const box = e.currentTarget.getBoundingClientRect();
+                  onMenu(item, box.left, box.bottom + 4);
+                }}
+              >
+                <MoreHorizontal />
               </Button>
             </li>
           ))}

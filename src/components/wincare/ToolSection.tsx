@@ -3,7 +3,7 @@ import { Search, SearchX } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { TOOL_GROUPS, TOOLS, getCommandPreview } from "@/lib/wincare/tools";
+import { SHOWN_ELSEWHERE, TOOL_GROUPS, TOOLS, getCommandPreview } from "@/lib/wincare/tools";
 import { unlockUi } from "@/lib/wincare/unlockUi";
 import type { Tool, ToolCategory } from "@/lib/wincare/types";
 import { EmptyState } from "./States";
@@ -68,7 +68,8 @@ export function ToolSection({
   const tools = useMemo(() => {
     const q = query.trim().toLowerCase();
     const allowed = new Set(categories);
-    return TOOLS.filter((t) => allowed.has(t.category)).filter(
+    // O que já tem card próprio na página (ex.: desligamento) não aparece de novo.
+    return TOOLS.filter((t) => allowed.has(t.category) && !SHOWN_ELSEWHERE.has(t.id)).filter(
       (t) =>
         !q ||
         t.name.toLowerCase().includes(q) ||
@@ -147,7 +148,7 @@ export function ToolSection({
               ))}
             </div>
           ) : (
-            <div className="grid gap-4 @4xl/main:grid-cols-2">
+            <div className="grid gap-4 @4xl/main:grid-cols-2 @7xl/main:grid-cols-3">
               {group.tools.map((tool) => (
                 <ToolCard key={tool.id} tool={tool} />
               ))}

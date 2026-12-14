@@ -6,6 +6,7 @@ import type { ApexOptions } from "apexcharts";
 
 import { AppScrollArea } from "@/components/wincare/AppScrollArea";
 import { CpuDashboard } from "@/components/wincare/CpuDashboard";
+import { DriveUsageList } from "@/components/wincare/DriveUsageList";
 import { WindowsUpdateHelper } from "@/components/wincare/WindowsUpdateHelper";
 import { PageHeader } from "@/components/wincare/PageHeader";
 import { ProcessList } from "@/components/wincare/ProcessList";
@@ -117,7 +118,8 @@ function MonitorPage() {
   const text = palette;
   const info = useSystemInfo(2000);
   const loading = isSystemInfoLoading(info);
-  const { disks, loading: disksLoading } = useDiskList();
+  // Espaço das unidades relido a cada 30 s (cópias e downloads mudam o livre).
+  const { disks, loading: disksLoading } = useDiskList(30_000);
   // Conteúdo que estava em esqueleto entra suave quando a 1ª leitura chega.
   const revealInfo = useRevealOnArrival(loading);
   const revealDisks = useRevealOnArrival(disksLoading);
@@ -232,34 +234,6 @@ function MonitorPage() {
       }),
     [categories, mode, text, palette],
   );
-
-  const diskBarOptions = useMemo(
-    () =>
-      chartTheme(mode, palette, {
-        chart: { type: "bar", stacked: false },
-        plotOptions: { bar: { borderRadius: 6, horizontal: true, barHeight: "55%" } },
-        colors: [palette.series[3], palette.track],
-        xaxis: {
-          categories: disks.map((d) => d.letter),
-          max: 100,
-          labels: { style: { colors: text.muted }, formatter: (v) => `${v}%` },
-        },
-        yaxis: { labels: { style: { colors: text.muted } } },
-        legend: { show: true },
-      }),
-    [disks, mode, text, palette],
-  );
-
-  const diskBarSeries = useMemo(() => {
-    const used = disks.map((d) =>
-      d.totalGb > 0 ? Math.round(((d.totalGb - d.freeGb) / d.totalGb) * 100) : 0,
-    );
-    const free = used.map((u) => Math.max(0, 100 - u));
-    return [
-      { name: t("Usado %"), data: used },
-      { name: t("Livre %"), data: free },
-    ];
-  }, [disks]);
 
   return (
     <div className="space-y-6">
@@ -416,25 +390,9 @@ function MonitorPage() {
               description={t("O Windows não informou unidades de disco.")}
             />
           ) : (
-            <>
-              <ul className="sr-only">
-                {disks.map((d, i) => (
-                  <li key={d.letter}>
-                    {t("Unidade {letter}: {data}% usado, {freeGb} GB livres de {totalGb} GB", {
-                      letter: d.letter,
-                      data: diskBarSeries[0].data[i],
-                      freeGb: d.freeGb,
-                      totalGb: d.totalGb,
-                    })}
-                  </li>
-                ))}
-              </ul>
-              <Reveal active={revealDisks}>
-                <div aria-hidden>
-                  <Chart type="bar" height={260} options={diskBarOptions} series={diskBarSeries} />
-                </div>
-              </Reveal>
-            </>
+            <Reveal active={revealDisks}>
+              <DriveUsageList disks={disks} />
+            </Reveal>
           )}
         </Panel>
 

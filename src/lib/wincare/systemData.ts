@@ -69,7 +69,9 @@ export function useSystemDataVersion() {
   );
 }
 
-export function loadDisks(): Promise<DiskDrive[]> {
+/** `fresh`: ignora o cache (leitura periódica do espaço livre). */
+export function loadDisks(fresh = false): Promise<DiskDrive[]> {
+  if (fresh) cache.delete("disks");
   return cached("disks", async () => {
     const native = getNative();
     if (!native) return SIMULATED_DISKS;

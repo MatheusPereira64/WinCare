@@ -205,6 +205,12 @@
     // Bluetooth, mini painel da bandeja, teclado).
     exportTable: (payload) =>
       invoke("export_table", { payload: payload && typeof payload === "object" ? payload : {} }),
+    saveReportPdf: (html, defaultName, title) =>
+      invoke("save_report_pdf", {
+        html: String(html ?? ""),
+        defaultName: String(defaultName || ""),
+        title: typeof title === "string" ? title : "",
+      }),
     saveTextFile: (content, defaultName, title) =>
       invoke("save_text_file", {
         content: String(content ?? ""),
@@ -230,6 +236,10 @@
     },
     taskbarState: () => invoke("taskbar_state"),
     pinToTaskbar: () => invoke("taskbar_pin"),
+    powerState: () => invoke("power_state"),
+    scheduleShutdown: (seconds) =>
+      invoke("power_schedule", { seconds: Math.round(Number(seconds) || 0) }),
+    cancelShutdown: () => invoke("power_cancel"),
     bootTimes: () => invoke("boot_times"),
     bluetooth: () => invoke("bluetooth"),
     panelExpand: (expanded) => invoke("panel_expand", { expanded: !!expanded }),

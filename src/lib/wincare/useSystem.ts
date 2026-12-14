@@ -151,7 +151,8 @@ export function useSystemInfo(pollMs = 3000) {
 }
 
 /** Unidades com estado de carga (para telas que mostram carregando/vazio). */
-export function useDiskList() {
+/** `refreshMs`: relê as unidades nesse intervalo enquanto a tela está aberta. */
+export function useDiskList(refreshMs?: number) {
   const [disks, setDisks] = useState<DiskDrive[]>(initialDisks);
   const [loading, setLoading] = useState(
     () => typeof window !== "undefined" && isNative() && !nativeDisksCache,
@@ -161,22 +162,26 @@ export function useDiskList() {
 
   useEffect(() => {
     let alive = true;
-    loadDisks()
-      .then((rows) => {
-        if (isNative()) nativeDisksCache = rows;
-        if (alive) setDisks(rows);
-      })
-      .catch(() => {
-        // Sem fallback mock no desktop.
-        if (alive && !nativeDisksCache) setDisks([]);
-      })
-      .finally(() => {
-        if (alive) setLoading(false);
-      });
+    const read = (fresh = false) =>
+      loadDisks(fresh)
+        .then((rows) => {
+          if (isNative()) nativeDisksCache = rows;
+          if (alive) setDisks(rows);
+        })
+        .catch(() => {
+          // Sem fallback mock no desktop.
+          if (alive && !nativeDisksCache) setDisks([]);
+        })
+        .finally(() => {
+          if (alive) setLoading(false);
+        });
+    void read();
+    const timer = refreshMs ? window.setInterval(() => void read(true), refreshMs) : undefined;
     return () => {
       alive = false;
+      if (timer) window.clearInterval(timer);
     };
-  }, [dataVersion]);
+  }, [dataVersion, refreshMs]);
 
   return { disks, loading };
 }

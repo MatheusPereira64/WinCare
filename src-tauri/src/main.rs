@@ -32,6 +32,7 @@ mod identity;
 mod log;
 mod network;
 mod panel;
+mod power;
 mod processes;
 mod programs;
 mod repair;
@@ -853,6 +854,18 @@ async fn export_table(
 }
 
 #[tauri::command]
+async fn save_report_pdf(
+    app: AppHandle,
+    window: tauri::Window,
+    html: String,
+    default_name: String,
+    title: String,
+) -> serde_json::Value {
+    let owner = window.hwnd().ok().map(|h| h.0 as isize);
+    export::save_report_pdf(&app, &html, &default_name, &title, owner).await
+}
+
+#[tauri::command]
 async fn save_text_file(
     window: tauri::Window,
     content: String,
@@ -871,6 +884,21 @@ async fn shortcuts_state() -> serde_json::Value {
 #[tauri::command]
 async fn set_shortcuts(patch: serde_json::Value) -> serde_json::Value {
     blocking(move || shortcuts::set(&patch)).await
+}
+
+#[tauri::command]
+async fn power_state() -> serde_json::Value {
+    blocking(power::state).await
+}
+
+#[tauri::command]
+async fn power_schedule(seconds: u64) -> serde_json::Value {
+    blocking(move || power::schedule(seconds)).await
+}
+
+#[tauri::command]
+async fn power_cancel() -> serde_json::Value {
+    blocking(power::cancel).await
 }
 
 #[tauri::command]
@@ -1265,11 +1293,15 @@ fn main() {
             end_process,
             power_plan,
             export_table,
+            save_report_pdf,
             save_text_file,
             shortcuts_state,
             set_shortcuts,
             taskbar_state,
             taskbar_pin,
+            power_state,
+            power_schedule,
+            power_cancel,
             boot_times,
             bluetooth,
             panel_expand,

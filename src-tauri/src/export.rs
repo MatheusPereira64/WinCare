@@ -513,6 +513,8 @@ async fn to_pdf(app: &AppHandle, html: &str, landscape: bool, target: &Path) -> 
             // SAFETY: objetos COM do próprio WebView2, na thread da janela.
             unsafe {
                 let core = webview.controller().CoreWebView2()?;
+                // Só imprime: a página não precisa (nem deve) rodar scripts.
+                core.Settings()?.SetIsScriptEnabled(false)?;
                 let tx_done = tx.clone();
                 let mut token = 0i64;
                 core.add_NavigationCompleted(
@@ -687,6 +689,50 @@ pub async fn export_table(app: &AppHandle, payload: Value, owner: Option<isize>)
         Ok(()) => json!({ "ok": true, "path": target, "rows": table.cells.len() }),
         Err(e) => {
             crate::log::error("export", format!("{format}: {e}"));
+            json!({ "ok": false, "reason": t("Falha ao salvar arquivo.") })
+        }
+    }
+}
+
+/**
+ * Relatório em PDF montado pela tela (histórico): a página HTML vira PDF no
+ * WebView2 escondido, com cabeçalho, rodapé e numeração definidos no próprio
+ * CSS (@page). O arquivo vai para onde a pessoa escolher em "Salvar como".
+ */
+pub async fn save_report_pdf(
+    app: &AppHandle,
+    html: &str,
+    default_name: &str,
+    title: &str,
+    owner: Option<isize>,
+) -> Value {
+    if html.trim().is_empty() || html.len() > 20 * 1024 * 1024 {
+        return json!({ "ok": false, "reason": t("Nada para exportar.") });
+    }
+    let name = safe_name(if default_name.trim().is_empty() {
+        "WinCare-relatorio.pdf"
+    } else {
+        default_name
+    });
+    let title = if title.is_empty() {
+        t("Salvar relatório WinCare")
+    } else {
+        clip(title, 120)
+    };
+    let filters = vec![(t("Documento PDF"), "pdf".to_string())];
+    let picked =
+        tauri::async_runtime::spawn_blocking(move || choose_target(&title, &name, &filters, owner))
+            .await
+            .ok()
+            .flatten();
+    let Some(picked) = picked else {
+        return json!({ "ok": false, "reason": "cancelled" });
+    };
+    let target = with_extension(picked, "pdf");
+    match to_pdf(app, html, false, &target).await {
+        Ok(()) => json!({ "ok": true, "path": target }),
+        Err(e) => {
+            crate::log::error("export", format!("relatório pdf: {e}"));
             json!({ "ok": false, "reason": t("Falha ao salvar arquivo.") })
         }
     }

@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useId, useMemo, useState } from "react";
-import { Braces, Brush, FileSpreadsheet, History, Loader2, Trash2 } from "lucide-react";
+import { Braces, Brush, FileSpreadsheet, FileText, History, Loader2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -15,7 +15,12 @@ import {
 import { PageHeader } from "@/components/wincare/PageHeader";
 import { WeeklyReport } from "@/components/wincare/WeeklyReport";
 import { EmptyState, LoadingState, ResourceView } from "@/components/wincare/States";
-import { clearMaintenanceHistory, saveGeneratedFile } from "@/lib/wincare/bridge";
+import {
+  clearMaintenanceHistory,
+  getNative,
+  isNative,
+  saveGeneratedFile,
+} from "@/lib/wincare/bridge";
 import {
   describeSummary,
   exportFileName,
@@ -27,7 +32,9 @@ import {
   weeklyBuckets,
   weeksForPeriod,
   type PeriodDays,
+  type TimelineFilter,
 } from "@/lib/wincare/history";
+import { FILTER_LABEL, historyReportHtml, reportFileName } from "@/lib/wincare/historyReport";
 import { useMaintenanceHistory, type LoadedHistory } from "@/lib/wincare/useMaintenanceHistory";
 
 import { t, intlLocale } from "@/lib/i18n";
@@ -60,11 +67,21 @@ const PERIOD_OPTIONS = PERIODS.map((days) => ({
   },
 }));
 
-type ExportFormat = "csv" | "json";
+type ExportFormat = "csv" | "json" | "pdf";
+
+interface PdfBridge {
+  saveReportPdf?: (
+    html: string,
+    defaultName: string,
+    title: string,
+  ) => Promise<{ ok: boolean; path?: string; reason?: string }>;
+  getAppVersion?: () => Promise<string>;
+}
 
 function HistoryPage() {
   const resource = useMaintenanceHistory();
   const [days, setDays] = useState<PeriodDays>(30);
+  const [filter, setFilter] = useState<TimelineFilter>("all");
   const [exporting, setExporting] = useState<ExportFormat | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
   const data = resource.data;
@@ -75,7 +92,7 @@ function HistoryPage() {
   );
   const hasAnything = !!data && (data.events.length > 0 || data.health.length > 0);
 
-  const exportHistory = async (format: ExportFormat) => {
+  const exportHistory = async (format: Exclude<ExportFormat, "pdf">) => {
     if (!data) return;
     setExporting(format);
     try {
@@ -104,6 +121,41 @@ function HistoryPage() {
     }
   };
 
+  /** Relatório em PDF com a identidade do WinCare (mesmo período e filtro da tela). */
+  const exportPdf = async () => {
+    if (!data) return;
+    const native = getNative() as (ReturnType<typeof getNative> & PdfBridge) | null;
+    setExporting("pdf");
+    try {
+      const now = Date.now();
+      const version = await native?.getAppVersion?.().catch(() => undefined);
+      const html = historyReportHtml({ history: data, days, filter, now, version });
+      const name = reportFileName(days, now);
+      if (native?.saveReportPdf) {
+        const out = await native.saveReportPdf(html, name, t("Salvar relatório em PDF"));
+        if (out.ok) toast.success(t("Relatório em PDF salvo"), { description: out.path });
+        else if (out.reason !== "cancelled") {
+          toast.error(t("Não foi possível criar o PDF."), { description: out.reason });
+        }
+        return;
+      }
+      // Demonstração no navegador: abre o relatório para imprimir/salvar como PDF.
+      const page = window.open("", "_blank");
+      if (page) {
+        page.document.write(html);
+        page.document.close();
+        page.focus();
+        page.print();
+      }
+    } catch (error) {
+      toast.error(t("Não foi possível criar o PDF."), {
+        description: error instanceof Error ? error.message : undefined,
+      });
+    } finally {
+      setExporting(null);
+    }
+  };
+
   const clearAll = async () => {
     setConfirmClear(false);
     const out = await clearMaintenanceHistory();
@@ -125,6 +177,23 @@ function HistoryPage() {
         )}
         actions={
           <>
+            <Button
+              size="sm"
+              disabled={!periodEvents.length || exporting !== null}
+              onClick={() => void exportPdf()}
+              aria-label={t("Exportar relatório em PDF dos últimos {days} dias{filter}", {
+                days,
+                filter: filter === "all" ? "" : ` (${FILTER_LABEL[filter]()})`,
+              })}
+              title={
+                isNative()
+                  ? t("Relatório para imprimir ou enviar, com o período e o filtro escolhidos")
+                  : t("Abre o relatório para imprimir ou salvar como PDF")
+              }
+            >
+              {exporting === "pdf" ? <Loader2 className="animate-spin" /> : <FileText />}
+              PDF
+            </Button>
             <Button
               variant="secondary"
               size="sm"
@@ -185,7 +254,15 @@ function HistoryPage() {
           />
         }
       >
-        {(history) => <HistoryContent history={history} days={days} onDaysChange={setDays} />}
+        {(history) => (
+          <HistoryContent
+            history={history}
+            days={days}
+            onDaysChange={setDays}
+            filter={filter}
+            onFilterChange={setFilter}
+          />
+        )}
       </ResourceView>
 
       <ConfirmModal
@@ -211,10 +288,14 @@ function HistoryContent({
   history,
   days,
   onDaysChange,
+  filter,
+  onFilterChange,
 }: {
   history: LoadedHistory;
   days: PeriodDays;
   onDaysChange: (days: PeriodDays) => void;
+  filter: TimelineFilter;
+  onFilterChange: (filter: TimelineFilter) => void;
 }) {
   const now = history.loadedAt;
   const headingId = useId();
@@ -261,6 +342,8 @@ function HistoryContent({
           events={summary.events}
           days={days}
           now={now}
+          filter={filter}
+          onFilterChange={onFilterChange}
           limitNote={
             limits
               ? t(

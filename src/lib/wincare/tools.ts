@@ -670,6 +670,15 @@ export const TOOLS: Tool[] = [
 ];
 
 /** Agrupamento visual de cada página; o que não estiver listado cai em "Outras". */
+/** Ferramentas que a tela já mostra num card próprio: ficam fora da lista "Outras". */
+export const SHOWN_ELSEWHERE = new Set([
+  "shutdown-1",
+  "shutdown-5",
+  "shutdown-15",
+  "shutdown-60",
+  "shutdown-abort",
+]);
+
 export const TOOL_GROUPS: Partial<
   Record<ToolCategory, { label: string; hint?: string; ids: string[]; compact?: boolean }[]>
 > = {
@@ -704,16 +713,9 @@ export const TOOL_GROUPS: Partial<
     },
   ],
   system: [
-    {
-      get label() {
-        return t("Energia");
-      },
-      get hint() {
-        return t("Agende o desligamento do PC ou cancele um já agendado.");
-      },
-      compact: true,
-      ids: ["shutdown-1", "shutdown-5", "shutdown-15", "shutdown-60", "shutdown-abort"],
-    },
+    // Energia: o desligamento agendado tem card próprio (ShutdownScheduler), com
+    // tempo escolhido, contagem e cancelar; os atalhos shutdown-* seguem no catálogo
+    // (busca, favoritos) mas não aparecem de novo na tela (ver SHOWN_ELSEWHERE).
     {
       get label() {
         return t("Consoles do Windows");
