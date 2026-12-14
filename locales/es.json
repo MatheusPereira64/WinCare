@@ -2894,5 +2894,7 @@
   "Desligamento agendado pelo WinCare.": "Apagado programado por WinCare.",
   "O Windows não aceitou o agendamento.": "Windows no aceptó la programación.",
   "Só este arquivo ({size}).": "Solo este archivo ({size}).",
-  "Mover os {n} selecionados para a Lixeira": "Mover los {n} seleccionados a la Papelera"
+  "Mover os {n} selecionados para a Lixeira": "Mover los {n} seleccionados a la Papelera",
+  "Selecionar todos em {list}": "Seleccionar todo en {list}",
+  "Selecionar todos": "Seleccionar todo"
 }

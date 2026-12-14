@@ -80,35 +80,84 @@ beforeEach(() => {
   });
 });
 
-describe("ForgottenFiles: filtro por tamanho e ordem", () => {
-  it("filtra as duas listas e só manda para a Lixeira o que está visível", async () => {
+const region = (name: string) => screen.getByRole("region", { name });
+const trashButton = (list: string) =>
+  within(region(list)).getByRole("button", { name: /para a Lixeira/ });
+
+describe("ForgottenFiles: seleção", () => {
+  it("nada vem marcado ao abrir", async () => {
     render(<ForgottenFiles />);
     await screen.findByText("xampp.rar");
+    for (const box of screen.getAllByRole("checkbox", { name: /^Selecionar (?!todos)/ })) {
+      expect(box).not.toBeChecked();
+    }
+    expect(trashButton("Instaladores já usados")).toBeDisabled();
+    expect(trashButton("Downloads antigos")).toBeDisabled();
+  });
 
+  it("selecionar todos marca só a própria lista; as listas não se misturam", async () => {
+    render(<ForgottenFiles />);
+    await screen.findByText("xampp.rar");
+    await userEvent.click(
+      screen.getByRole("checkbox", { name: "Selecionar todos em Instaladores já usados" }),
+    );
+    expect(trashButton("Instaladores já usados")).toHaveTextContent("Mover 3 arquivos");
+    expect(screen.getByRole("checkbox", { name: "Selecionar video.mp4" })).not.toBeChecked();
+    expect(trashButton("Downloads antigos")).toBeDisabled();
+
+    // Marcar um download não muda a conta dos instaladores.
+    await userEvent.click(screen.getByRole("checkbox", { name: "Selecionar video.mp4" }));
+    expect(trashButton("Downloads antigos")).toHaveTextContent("Mover 1 arquivo para a Lixeira");
+    expect(trashButton("Instaladores já usados")).toHaveTextContent("Mover 3 arquivos");
+
+    await userEvent.click(trashButton("Downloads antigos"));
+    const dialog = await screen.findByRole("dialog", { name: "Mover para a Lixeira?" });
+    await userEvent.click(within(dialog).getByRole("button", { name: "Mover para a Lixeira" }));
+    await waitFor(() =>
+      expect(mocks.trashItems).toHaveBeenCalledWith(["id-video.mp4"], "forgotten"),
+    );
+  });
+
+  it("selecionar todos fica parcial quando só alguns estão marcados e desmarca tudo", async () => {
+    render(<ForgottenFiles />);
+    await screen.findByText("xampp.rar");
+    const all = screen.getByRole("checkbox", {
+      name: "Selecionar todos em Instaladores já usados",
+    });
+    await userEvent.click(screen.getByRole("checkbox", { name: "Selecionar xampp.rar" }));
+    expect(all).toHaveAttribute("data-state", "indeterminate");
+    await userEvent.click(all);
+    expect(all).toBeChecked();
+    await userEvent.click(all);
+    expect(all).not.toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Selecionar xampp.rar" })).not.toBeChecked();
+  });
+
+  it("com filtro, selecionar todos pega só o visível e só ele vai para a Lixeira", async () => {
+    render(<ForgottenFiles />);
+    await screen.findByText("xampp.rar");
     await userEvent.click(screen.getByRole("radio", { name: "100 MB ou mais" }));
     expect(screen.queryByText("tool-setup.exe")).not.toBeInTheDocument();
-    expect(screen.queryByText("MSIAfterburnerSetup.zip")).not.toBeInTheDocument();
-    expect(screen.queryByText("nota.pdf")).not.toBeInTheDocument();
-    expect(screen.getByText("xampp.rar")).toBeInTheDocument();
-    expect(screen.getByText("video.mp4")).toBeInTheDocument();
-
-    // Os 3 instaladores vêm marcados; com o filtro, só o xampp (visível) sai.
-    await userEvent.click(screen.getByRole("button", { name: /Mover 1 arquivo para a Lixeira/ }));
+    await userEvent.click(
+      screen.getByRole("checkbox", { name: "Selecionar todos em Instaladores já usados" }),
+    );
+    await userEvent.click(trashButton("Instaladores já usados"));
     const dialog = await screen.findByRole("dialog", { name: "Mover para a Lixeira?" });
     expect(dialog).toHaveTextContent("1 arquivo vai para a Lixeira (180,0 MB)");
     await userEvent.click(within(dialog).getByRole("button", { name: "Mover para a Lixeira" }));
-    await waitFor(() => expect(mocks.trashItems).toHaveBeenCalled());
-    expect(mocks.trashItems).toHaveBeenCalledWith(["id-xampp.rar"], "forgotten");
+    await waitFor(() =>
+      expect(mocks.trashItems).toHaveBeenCalledWith(["id-xampp.rar"], "forgotten"),
+    );
   });
 
   it("ordena por nome", async () => {
     render(<ForgottenFiles />);
     await screen.findByText("xampp.rar");
     await userEvent.click(screen.getByRole("radio", { name: "Nome" }));
-    const names = screen
-      .getAllByRole("checkbox", { name: /^Selecionar / })
+    const names = within(screen.getByRole("list", { name: "Instaladores já usados" }))
+      .getAllByRole("checkbox")
       .map((c) => c.getAttribute("aria-label")?.replace("Selecionar ", ""));
-    expect(names.slice(0, 3)).toEqual(["MSIAfterburnerSetup.zip", "tool-setup.exe", "xampp.rar"]);
+    expect(names).toEqual(["MSIAfterburnerSetup.zip", "tool-setup.exe", "xampp.rar"]);
   });
 });
 
@@ -151,25 +200,25 @@ describe("ForgottenFiles: menu de contexto", () => {
     expect(mocks.wizard).not.toHaveBeenCalled();
   });
 
-  it("num arquivo marcado, manda todos os selecionados de uma vez", async () => {
+  it("num arquivo marcado, manda os selecionados daquela lista de uma vez", async () => {
     render(<ForgottenFiles />);
     await screen.findByText("video.mp4");
-    // Marca também um download antigo (os 3 instaladores já vêm marcados).
+    // Um instalador marcado não entra na conta dos downloads antigos.
+    await userEvent.click(screen.getByRole("checkbox", { name: "Selecionar xampp.rar" }));
     await userEvent.click(screen.getByRole("checkbox", { name: "Selecionar video.mp4" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Selecionar nota.pdf" }));
     await userEvent.click(screen.getByRole("button", { name: "Mais opções para video.mp4" }));
     const menu = await screen.findByRole("menu");
     await userEvent.click(
       await within(menu).findByRole("menuitem", {
-        name: /Mover os 4 selecionados para a Lixeira/,
+        name: /Mover os 2 selecionados para a Lixeira/,
       }),
     );
     const dialog = await screen.findByRole("dialog", { name: "Mover para a Lixeira?" });
-    expect(dialog).toHaveTextContent("4 arquivos vão para a Lixeira");
+    expect(dialog).toHaveTextContent("2 arquivos vão para a Lixeira");
     await userEvent.click(within(dialog).getByRole("button", { name: "Mover para a Lixeira" }));
     await waitFor(() => expect(mocks.trashItems).toHaveBeenCalled());
-    expect([...mocks.trashItems.mock.calls[0][0]].sort()).toEqual(
-      ["id-MSIAfterburnerSetup.zip", "id-tool-setup.exe", "id-video.mp4", "id-xampp.rar"].sort(),
-    );
+    expect([...mocks.trashItems.mock.calls[0][0]].sort()).toEqual(["id-nota.pdf", "id-video.mp4"]);
   });
 
   it("instalador de programa: desinstalar e também mandar o arquivo para a Lixeira", async () => {

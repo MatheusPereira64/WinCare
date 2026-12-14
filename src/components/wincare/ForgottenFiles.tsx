@@ -40,7 +40,15 @@ import { EmptyState, ErrorState, LoadingState } from "./States";
 
 import { t, tn } from "@/lib/i18n";
 
+/** As duas listas são lugares diferentes: cada uma tem a sua seleção. */
+type ListKind = "installers" | "old";
+const emptySelection = (): Record<ListKind, Set<string>> => ({
+  installers: new Set(),
+  old: new Set(),
+});
+
 interface MenuState {
+  list: ListKind;
   item: ForgottenItem;
   x: number;
   y: number;
@@ -55,7 +63,8 @@ export function ForgottenFiles() {
   const [data, setData] = useState<ForgottenResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const [selected, setSelected] = useState<Set<string>>(new Set());
+  // Nada vem marcado: só o que a pessoa escolher (ou "Selecionar todos").
+  const [selected, setSelected] = useState(emptySelection);
   // Arquivos esperando a confirmação para ir à Lixeira (seleção, um só ou os marcados).
   const [confirm, setConfirm] = useState<ForgottenItem[] | null>(null);
   const [trashing, setTrashing] = useState(false);
@@ -82,8 +91,7 @@ export function ForgottenFiles() {
         else {
           setError(null);
           setData(out);
-          // Instaladores marcados por padrão: já foram usados; downloads antigos, você escolhe.
-          setSelected(new Set(out.installers.map((i) => i.id)));
+          setSelected(emptySelection());
         }
       })
       .catch((e) => alive && setError(e instanceof Error ? e.message : t("Falha ao verificar.")))
@@ -102,12 +110,9 @@ export function ForgottenFiles() {
     () => arrangeFiles([...(data?.oldDownloads ?? [])], size, sort),
     [data, size, sort],
   );
-  // Só o que está na tela vai para a Lixeira: o que o filtro esconde não sai.
-  const chosen = useMemo(
-    () => [...installers, ...oldDownloads].filter((i) => selected.has(i.id)),
-    [installers, oldDownloads, selected],
-  );
-  const selectedBytes = chosen.reduce((n, i) => n + i.sizeBytes, 0);
+  const lists: Record<ListKind, ForgottenItem[]> = { installers, old: oldDownloads };
+  // Só o que está na tela e marcado nesta lista vai para a Lixeira.
+  const chosenIn = (list: ListKind) => lists[list].filter((i) => selected[list].has(i.id));
 
   // Lista de programas instalados: lida só quando alguém abre o menu.
   const ensurePrograms = () => {
@@ -125,12 +130,13 @@ export function ForgottenFiles() {
       });
   };
 
-  const openMenu = (item: ForgottenItem, x: number, y: number) => {
+  const openMenu = (list: ListKind, item: ForgottenItem, x: number, y: number) => {
     ensurePrograms();
-    setMenu({ item, x, y });
+    setMenu({ list, item, x, y });
   };
 
-  const menuItems = (item: ForgottenItem): ContextMenuItem[] => {
+  const menuItems = ({ list, item }: MenuState): ContextMenuItem[] => {
+    const chosen = chosenIn(list);
     const match = programs ? programForInstaller(item.name, programs) : null;
     const items: ContextMenuItem[] = [];
     // Só aparece "Desinstalar" quando o arquivo é de um programa instalado.
@@ -162,12 +168,12 @@ export function ForgottenFiles() {
       onSelect: () => setConfirm([item]),
     });
     // Clicou num dos marcados: dá para mandar todos os marcados de uma vez.
-    if (selected.has(item.id) && chosen.length > 1) {
+    if (selected[list].has(item.id) && chosen.length > 1) {
       items.push({
         id: "trash-selected",
         icon: Trash2,
         label: t("Mover os {n} selecionados para a Lixeira", { n: chosen.length }),
-        hint: formatBytes(selectedBytes),
+        hint: formatBytes(chosen.reduce((n, i) => n + i.sizeBytes, 0)),
         destructive: true,
         onSelect: () => setConfirm(chosen),
       });
@@ -181,12 +187,23 @@ export function ForgottenFiles() {
     return items;
   };
 
-  const toggle = (id: string) =>
+  const toggle = (list: ListKind, id: string) =>
     setSelected((prev) => {
-      const next = new Set(prev);
+      const next = new Set(prev[list]);
       if (next.has(id)) next.delete(id);
       else next.add(id);
-      return next;
+      return { ...prev, [list]: next };
+    });
+
+  /** "Selecionar todos": marca (ou desmarca) só o que está visível nesta lista. */
+  const toggleAll = (list: ListKind, on: boolean) =>
+    setSelected((prev) => {
+      const next = new Set(prev[list]);
+      for (const item of lists[list]) {
+        if (on) next.add(item.id);
+        else next.delete(item.id);
+      }
+      return { ...prev, [list]: next };
     });
 
   const doTrash = async (targets: ForgottenItem[]) => {
@@ -300,9 +317,12 @@ export function ForgottenFiles() {
             items={installers}
             totalCount={data.installers.length}
             totalBytes={data.installersBytes}
-            selected={selected}
-            onToggle={toggle}
-            onMenu={openMenu}
+            selected={selected.installers}
+            onToggle={(id) => toggle("installers", id)}
+            onToggleAll={(on) => toggleAll("installers", on)}
+            onMenu={(item, x, y) => openMenu("installers", item, x, y)}
+            onTrash={() => setConfirm(chosenIn("installers"))}
+            trashing={trashing}
             icon={PackageOpen}
           />
           <div className="space-y-2">
@@ -330,24 +350,14 @@ export function ForgottenFiles() {
               items={oldDownloads}
               totalCount={data.oldDownloads.length}
               totalBytes={data.oldDownloadsBytes}
-              selected={selected}
-              onToggle={toggle}
-              onMenu={openMenu}
+              selected={selected.old}
+              onToggle={(id) => toggle("old", id)}
+              onToggleAll={(on) => toggleAll("old", on)}
+              onMenu={(item, x, y) => openMenu("old", item, x, y)}
+              onTrash={() => setConfirm(chosenIn("old"))}
+              trashing={trashing}
               icon={Download}
             />
-          </div>
-          <div className="flex justify-end">
-            <Button
-              type="button"
-              disabled={!chosen.length || trashing}
-              onClick={() => setConfirm(chosen)}
-            >
-              {trashing ? <Loader2 className="animate-spin" /> : <Trash2 />}
-              {t("Mover {plural} para a Lixeira ({selectedBytes})", {
-                plural: tn(chosen.length, "{n} arquivo", "{n} arquivos"),
-                selectedBytes: formatBytes(selectedBytes),
-              })}
-            </Button>
           </div>
         </div>
       )}
@@ -373,7 +383,7 @@ export function ForgottenFiles() {
       <ContextMenu
         at={menu && { x: menu.x, y: menu.y }}
         label={menu ? t("Opções de {name}", { name: menu.item.name }) : ""}
-        items={menu ? menuItems(menu.item) : []}
+        items={menu ? menuItems(menu) : []}
         onClose={() => setMenu(null)}
       />
 
@@ -412,7 +422,10 @@ function Section({
   totalBytes,
   selected,
   onToggle,
+  onToggleAll,
   onMenu,
+  onTrash,
+  trashing,
   icon: Icon,
 }: {
   title: string;
@@ -424,13 +437,20 @@ function Section({
   totalBytes: number;
   selected: Set<string>;
   onToggle: (id: string) => void;
+  onToggleAll: (on: boolean) => void;
   onMenu: (item: ForgottenItem, x: number, y: number) => void;
+  onTrash: () => void;
+  trashing: boolean;
   icon: typeof Download;
 }) {
   const filtered = items.length !== totalCount;
   const shownBytes = items.reduce((n, i) => n + i.sizeBytes, 0);
+  const chosen = items.filter((i) => selected.has(i.id));
+  const chosenBytes = chosen.reduce((n, i) => n + i.sizeBytes, 0);
+  const allState =
+    chosen.length === 0 ? false : chosen.length === items.length ? true : "indeterminate";
   return (
-    <div className="space-y-2">
+    <section aria-label={title} className="space-y-2">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h3 className="flex items-center gap-2 text-sm font-semibold">
           <Icon aria-hidden className="size-4 text-primary" /> {title}
@@ -453,65 +473,86 @@ function Section({
             : t("Nenhum arquivo nessa categoria.")}
         </p>
       ) : (
-        <ListPanel label={title} className="max-h-72 overflow-y-auto">
-          {items.map((item) => (
-            <li
-              key={item.id}
-              className="flex items-center gap-3 px-4 py-2"
-              onContextMenu={(e) => {
-                e.preventDefault();
-                onMenu(item, e.clientX, e.clientY);
-              }}
-            >
-              <Checkbox
-                checked={selected.has(item.id)}
-                onCheckedChange={() => onToggle(item.id)}
-                aria-label={t("Selecionar {name}", { name: item.name })}
-              />
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm" title={item.path}>
-                  {item.name}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  {t("{where} · alterado {modifiedAt}", {
-                    where: item.where,
-                    modifiedAt: formatAge(item.modifiedAt),
-                  })}
-                </p>
-              </div>
-              <span className="shrink-0 text-xs font-semibold tabular-nums">
-                {formatBytes(item.sizeBytes)}
-              </span>
-              <Button
-                type="button"
-                size="icon"
-                variant="ghost"
-                className="size-8 shrink-0 rounded-full"
-                aria-label={t("Mostrar {name} no Explorador", { name: item.name })}
-                title={t("Mostrar no Explorador")}
-                onClick={() => void revealItem(item.id)}
-              >
-                <FolderOpen />
-              </Button>
-              <Button
-                type="button"
-                size="icon"
-                variant="ghost"
-                className="size-8 shrink-0 rounded-full"
-                aria-label={t("Mais opções para {name}", { name: item.name })}
-                aria-haspopup="menu"
-                title={t("Mais opções (ou clique com o botão direito)")}
-                onClick={(e) => {
-                  const box = e.currentTarget.getBoundingClientRect();
-                  onMenu(item, box.left, box.bottom + 4);
+        <>
+          <label className="flex w-fit cursor-pointer items-center gap-2.5 px-4 text-xs font-medium text-muted-foreground hover:text-foreground">
+            <Checkbox
+              checked={allState}
+              onCheckedChange={() => onToggleAll(allState !== true)}
+              aria-label={t("Selecionar todos em {list}", { list: title })}
+            />
+            {t("Selecionar todos")}
+          </label>
+          <ListPanel label={title} className="max-h-72 overflow-y-auto">
+            {items.map((item) => (
+              <li
+                key={item.id}
+                className="flex items-center gap-3 px-4 py-2"
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  onMenu(item, e.clientX, e.clientY);
                 }}
               >
-                <MoreHorizontal />
-              </Button>
-            </li>
-          ))}
-        </ListPanel>
+                <Checkbox
+                  checked={selected.has(item.id)}
+                  onCheckedChange={() => onToggle(item.id)}
+                  aria-label={t("Selecionar {name}", { name: item.name })}
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm" title={item.path}>
+                    {item.name}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {t("{where} · alterado {modifiedAt}", {
+                      where: item.where,
+                      modifiedAt: formatAge(item.modifiedAt),
+                    })}
+                  </p>
+                </div>
+                <span className="shrink-0 text-xs font-semibold tabular-nums">
+                  {formatBytes(item.sizeBytes)}
+                </span>
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="ghost"
+                  className="size-8 shrink-0 rounded-full"
+                  aria-label={t("Mostrar {name} no Explorador", { name: item.name })}
+                  title={t("Mostrar no Explorador")}
+                  onClick={() => void revealItem(item.id)}
+                >
+                  <FolderOpen />
+                </Button>
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="ghost"
+                  className="size-8 shrink-0 rounded-full"
+                  aria-label={t("Mais opções para {name}", { name: item.name })}
+                  aria-haspopup="menu"
+                  title={t("Mais opções (ou clique com o botão direito)")}
+                  onClick={(e) => {
+                    const box = e.currentTarget.getBoundingClientRect();
+                    onMenu(item, box.left, box.bottom + 4);
+                  }}
+                >
+                  <MoreHorizontal />
+                </Button>
+              </li>
+            ))}
+          </ListPanel>
+          <div className="flex justify-end">
+            <Button type="button" disabled={!chosen.length || trashing} onClick={onTrash}>
+              {trashing ? <Loader2 className="animate-spin" /> : <Trash2 />}
+              {chosen.length
+                ? t("Mover {plural} para a Lixeira ({selectedBytes})", {
+                    plural: tn(chosen.length, "{n} arquivo", "{n} arquivos"),
+                    selectedBytes: formatBytes(chosenBytes),
+                  })
+                : t("Mover para a Lixeira")}
+            </Button>
+          </div>
+        </>
       )}
-    </div>
+    </section>
   );
 }

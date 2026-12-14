@@ -2894,5 +2894,7 @@
   "Desligamento agendado pelo WinCare.": "Shutdown scheduled by WinCare.",
   "O Windows não aceitou o agendamento.": "Windows didn't accept the schedule.",
   "Só este arquivo ({size}).": "Only this file ({size}).",
-  "Mover os {n} selecionados para a Lixeira": "Move the {n} selected to the Recycle Bin"
+  "Mover os {n} selecionados para a Lixeira": "Move the {n} selected to the Recycle Bin",
+  "Selecionar todos em {list}": "Select all in {list}",
+  "Selecionar todos": "Select all"
 }
