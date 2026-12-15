@@ -5,6 +5,8 @@ Central de manutenção do Windows com interface moderna. O WinCare reúne diagn
 [![Baixar última versão](https://img.shields.io/github/v/release/MatheusPereira64/WinCare?label=Baixar&color=2ea44f)](https://github.com/MatheusPereira64/WinCare/releases/latest)
 [![Licença](https://img.shields.io/github/license/MatheusPereira64/WinCare)](LICENSE)
 
+[Code signing policy](docs/code-signing-policy.md) · [Privacidade](docs/code-signing-policy.md#privacy-policy)
+
 ![Dashboard do WinCare](docs/screenshots/dashboard.png)
 
 ## Prévias das telas
@@ -260,6 +262,8 @@ Cada comando que precisa de administrador pede o UAC sozinho. Para o app inteiro
 ---
 
 ## Assinatura de código
+
+Veja a [Code signing policy](docs/code-signing-policy.md): o que é assinado, quem aprova cada assinatura, o que o WinCare acessa na internet e como removê-lo. O projeto pediu assinatura gratuita à [SignPath Foundation](https://signpath.org).
 
 O pacote já está preparado para assinatura, mas **as releases continuam sem assinatura até existir um certificado**, e por isso o SmartScreen ainda avisa. Com um certificado de assinatura de código (OV/EV, ou um serviço como Azure Artifact Signing ou SignPath):
 
