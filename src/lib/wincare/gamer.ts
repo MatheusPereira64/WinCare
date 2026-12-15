@@ -101,6 +101,7 @@ export interface ReadinessItem {
     | "open-graphics"
     | "open-cleanup"
     | "driver-update"
+    | "driver-check"
     | null;
 }
 
@@ -129,7 +130,7 @@ interface GamerBridge {
   gamerSetSettings?: (patch: Partial<GamerSettings>) => Promise<unknown>;
   gamerMarkGame?: (mark: boolean, exe?: string) => Promise<{ ok?: boolean; reason?: string }>;
   gamerLibrary?: () => Promise<{ ok: boolean; items: LibraryGame[] }>;
-  gamerChecks?: () => Promise<{ ok: boolean; items: ReadinessItem[] }>;
+  gamerChecks?: (online?: boolean) => Promise<{ ok: boolean; items: ReadinessItem[] }>;
   gamerFix?: (
     id: string,
   ) => Promise<{ ok: boolean; reason?: string; undo?: boolean; message?: string }>;
@@ -317,18 +318,10 @@ function demoChecks(): ReadinessItem[] {
     },
     {
       id: "driver",
-      status: "warn",
-      title: t("Driver novo da {maker}: {version}", { maker: "NVIDIA", version: "621.47" }),
-      detail: t(
-        "{name}: você está com o {installed}; a {maker} lançou um mais novo em {date}. Drivers novos trazem correções e mais FPS.",
-        {
-          name: "NVIDIA GeForce RTX 3060 Ti",
-          installed: "591.74",
-          maker: "NVIDIA",
-          date: new Date(2026, 11, 1).toLocaleDateString(intlLocale()),
-        },
-      ),
-      fix: "driver-update",
+      status: "ok",
+      title: t("Driver de vídeo atualizado"),
+      detail: t("{name}: driver do último ano.", { name: "NVIDIA GeForce RTX 3060 Ti" }),
+      fix: "driver-check",
     },
     {
       id: "disk",
@@ -339,6 +332,25 @@ function demoChecks(): ReadinessItem[] {
     },
   ];
   return demo.checks;
+}
+
+/** O que a consulta à NVIDIA devolve na demonstração. */
+function demoDriverFound(): ReadinessItem {
+  return {
+    id: "driver",
+    status: "warn",
+    title: t("Driver novo da {maker}: {version}", { maker: "NVIDIA", version: "621.47" }),
+    detail: t(
+      "{name}: você está com o {installed}; a {maker} lançou um mais novo em {date}. Drivers novos trazem correções e mais FPS.",
+      {
+        name: "NVIDIA GeForce RTX 3060 Ti",
+        installed: "591.74",
+        maker: "NVIDIA",
+        date: new Date(2026, 11, 1).toLocaleDateString(intlLocale()),
+      },
+    ),
+    fix: "driver-update",
+  };
 }
 
 /* ------------------------------ Chamadas ------------------------------ */
@@ -458,11 +470,18 @@ export async function gamerLibrary(): Promise<LibraryGame[]> {
   ];
 }
 
-export async function gamerChecks(): Promise<ReadinessItem[]> {
+/**
+ * `online`: perguntar à AMD/NVIDIA pelo driver mais novo. Só quando a pessoa
+ * clica em "Procurar driver novo"; abrir a tela não acessa a internet.
+ */
+export async function gamerChecks(online = false): Promise<ReadinessItem[]> {
   const bridge = native();
-  if (bridge?.gamerChecks) return (await bridge.gamerChecks()).items ?? [];
-  await wait(400);
-  return demoChecks().map((i) => ({ ...i }));
+  if (bridge?.gamerChecks) return (await bridge.gamerChecks(online)).items ?? [];
+  await wait(online ? 900 : 400);
+  const checks = demoChecks();
+  const driver = checks.findIndex((c) => c.id === "driver" && c.fix === "driver-check");
+  if (online && driver >= 0) checks[driver] = demoDriverFound();
+  return checks.map((i) => ({ ...i }));
 }
 
 export async function gamerFix(id: string) {

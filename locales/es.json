@@ -2896,5 +2896,9 @@
   "Só este arquivo ({size}).": "Solo este archivo ({size}).",
   "Mover os {n} selecionados para a Lixeira": "Mover los {n} seleccionados a la Papelera",
   "Selecionar todos em {list}": "Seleccionar todo en {list}",
-  "Selecionar todos": "Seleccionar todo"
+  "Selecionar todos": "Seleccionar todo",
+  "Procurar driver novo": "Buscar un controlador nuevo",
+  "Não foi possível consultar o fabricante agora. Tente de novo mais tarde.": "No se pudo consultar al fabricante ahora. Inténtalo de nuevo más tarde.",
+  "Driver de vídeo": "Controlador de vídeo",
+  "{name}: versão {installed}.": "{name}: versión {installed}."
 }

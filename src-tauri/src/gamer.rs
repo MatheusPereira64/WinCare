@@ -1382,11 +1382,11 @@ pub fn library() -> Value {
     json!({ "ok": true, "items": games.iter().map(Game::to_json).collect::<Vec<_>>() })
 }
 
-pub fn checks() -> Value {
+pub fn checks(online: bool) -> Value {
     let dirs: Vec<String> = monitor()
         .map(|m| m.library().iter().map(|g| g.install_dir.clone()).collect())
         .unwrap_or_default();
-    crate::gamer_checks::checks(&dirs)
+    crate::gamer_checks::checks(&dirs, online)
 }
 
 /* ------------------------------ Ping ------------------------------ */

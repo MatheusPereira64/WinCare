@@ -243,7 +243,11 @@ pub fn video_drivers() -> Vec<VideoDriver> {
     .collect()
 }
 
-/** Item do driver: versão nova do fabricante, em dia, ou (sem consulta) a idade. */
+/**
+ * Item do driver: versão nova do fabricante, em dia, ou (sem consulta) a idade.
+ * Sem consulta, placa AMD/NVIDIA ganha o botão "Procurar driver novo": a
+ * consulta à internet só acontece quando a pessoa pede.
+ */
 pub fn driver_item(
     d: &VideoDriver,
     latest: Option<&crate::driver_update::Latest>,
@@ -299,6 +303,7 @@ pub fn driver_item(
             None,
         ));
     }
+    let check = crate::driver_update::vendor_of(&d.name).map(|_| "driver-check");
     match d.days {
         Some(days) if days > 365 => Some(item(
             "driver",
@@ -308,16 +313,27 @@ pub fn driver_item(
                 "{name}: drivers novos trazem correções e mais FPS em jogos recentes. Atualize pelo app ou site do fabricante.",
                 &[("name", d.name.clone())],
             ),
-            crate::driver_update::vendor_of(&d.name).map(|_| "driver-update"),
+            check,
         )),
         Some(_) => Some(item(
             "driver",
             "ok",
             t("Driver de vídeo atualizado"),
             tf("{name}: driver do último ano.", &[("name", d.name.clone())]),
-            None,
+            check,
         )),
-        None => None,
+        None => check.map(|fix| {
+            item(
+                "driver",
+                "info",
+                t("Driver de vídeo"),
+                tf(
+                    "{name}: versão {installed}.",
+                    &[("name", d.name.clone()), ("installed", d.version.clone())],
+                ),
+                Some(fix),
+            )
+        }),
     }
 }
 
@@ -370,7 +386,11 @@ pub fn refresh_item(d: &Display, many: bool) -> Value {
     }
 }
 
-pub fn checks(game_dirs: &[String]) -> Value {
+/**
+ * `online`: consultar a AMD/NVIDIA pelo driver mais novo. Só quando a pessoa
+ * clica em "Procurar driver novo"; senão, vale só o que já foi consultado.
+ */
+pub fn checks(game_dirs: &[String], online: bool) -> Value {
     let mut items = Vec::new();
 
     // A consulta ao fabricante (internet) corre junto com o resto.
@@ -380,10 +400,10 @@ pub fn checks(game_dirs: &[String]) -> Value {
         std::thread::spawn(move || {
             drivers
                 .iter()
-                .map(|d| {
-                    (!d.basic)
-                        .then(|| crate::driver_update::latest(&d.name, &d.version))
-                        .flatten()
+                .map(|d| match (d.basic, online) {
+                    (true, _) => None,
+                    (false, true) => crate::driver_update::latest(&d.name, &d.version),
+                    (false, false) => crate::driver_update::latest_cached(&d.name, &d.version),
                 })
                 .collect::<Vec<_>>()
         })
@@ -633,6 +653,32 @@ mod tests {
         assert_eq!(pick("refresh").as_deref(), Some("\\\\.\\DISPLAY1"));
         assert_eq!(pick("refresh:\\\\.\\DISPLAY9"), None);
         assert_eq!(refresh_target(vec![near.clone()], "refresh"), None);
+    }
+
+    #[test]
+    fn driver_sem_consulta_oferece_procurar_so_para_amd_e_nvidia() {
+        let nvidia = VideoDriver {
+            name: "NVIDIA GeForce RTX 3060".into(),
+            version: "32.0.15.9174".into(),
+            days: Some(40),
+            basic: false,
+        };
+        assert_eq!(driver_item(&nvidia, None).unwrap()["fix"], "driver-check");
+        let old = VideoDriver {
+            days: Some(500),
+            ..nvidia.clone()
+        };
+        assert_eq!(driver_item(&old, None).unwrap()["fix"], "driver-check");
+        let no_date = VideoDriver {
+            days: None,
+            ..nvidia.clone()
+        };
+        assert_eq!(driver_item(&no_date, None).unwrap()["fix"], "driver-check");
+        let intel = VideoDriver {
+            name: "Intel(R) UHD Graphics 770".into(),
+            ..nvidia
+        };
+        assert!(driver_item(&intel, None).unwrap()["fix"].is_null());
     }
 
     #[test]

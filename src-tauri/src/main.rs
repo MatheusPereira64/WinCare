@@ -1053,9 +1053,11 @@ async fn gamer_library() -> serde_json::Value {
     blocking(gamer::library).await
 }
 
+/** `online`: só quando a pessoa pede a consulta do driver ao fabricante. */
 #[tauri::command]
-async fn gamer_checks() -> serde_json::Value {
-    blocking(gamer::checks).await
+async fn gamer_checks(online: Option<bool>) -> serde_json::Value {
+    let online = online.unwrap_or(false);
+    blocking(move || gamer::checks(online)).await
 }
 
 #[tauri::command]

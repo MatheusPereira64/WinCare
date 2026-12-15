@@ -24,6 +24,7 @@ const FIX_LABEL: Record<NonNullable<ReadinessItem["fix"]>, () => string> = {
   "open-graphics": () => t("Abrir configurações"),
   "open-cleanup": () => t("Abrir a Limpeza"),
   "driver-update": () => t("Atualizar o driver"),
+  "driver-check": () => t("Procurar driver novo"),
 };
 
 /** Só abrem uma tela ou programa: sem "Pronto." depois. */
@@ -41,10 +42,13 @@ export function GameReadiness() {
   /** Taxa nova ainda sem resposta: sair da tela também volta para a anterior. */
   const pending = useRef(false);
 
+  /** A consulta do driver ao fabricante (internet) só depois do clique. */
+  const online = useRef(false);
+
   const load = async () => {
     setError(false);
     try {
-      setItems(await gamerChecks());
+      setItems(await gamerChecks(online.current));
     } catch {
       setError(true);
     }
@@ -78,6 +82,24 @@ export function GameReadiness() {
     if (!item.fix) return;
     if (item.fix === "open-cleanup") {
       void navigate({ to: "/limpeza" });
+      return;
+    }
+    if (item.fix === "driver-check") {
+      setBusy(item.id);
+      online.current = true;
+      try {
+        const next = await gamerChecks(true);
+        setItems(next);
+        if (next.some((i) => i.fix === "driver-check")) {
+          toast.error(
+            t("Não foi possível consultar o fabricante agora. Tente de novo mais tarde."),
+          );
+        }
+      } catch {
+        toast.error(t("Não foi possível consultar o fabricante agora. Tente de novo mais tarde."));
+      } finally {
+        setBusy(null);
+      }
       return;
     }
     setBusy(item.id);

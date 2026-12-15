@@ -2896,5 +2896,9 @@
   "Só este arquivo ({size}).": "Only this file ({size}).",
   "Mover os {n} selecionados para a Lixeira": "Move the {n} selected to the Recycle Bin",
   "Selecionar todos em {list}": "Select all in {list}",
-  "Selecionar todos": "Select all"
+  "Selecionar todos": "Select all",
+  "Procurar driver novo": "Check for a new driver",
+  "Não foi possível consultar o fabricante agora. Tente de novo mais tarde.": "Couldn't reach the manufacturer right now. Try again later.",
+  "Driver de vídeo": "Graphics driver",
+  "{name}: versão {installed}.": "{name}: version {installed}."
 }

@@ -267,7 +267,7 @@
     gamerMarkGame: (mark, exe) =>
       invoke("gamer_mark_game", { mark: !!mark, exe: typeof exe === "string" ? exe : null }),
     gamerLibrary: () => invoke("gamer_library"),
-    gamerChecks: () => invoke("gamer_checks"),
+    gamerChecks: (online) => invoke("gamer_checks", { online: online === true }),
     gamerFix: (id) => invoke("gamer_fix", { id: String(id || "") }),
     gamerPing: () => invoke("gamer_ping"),
     onPanelVisibility: (handler) =>

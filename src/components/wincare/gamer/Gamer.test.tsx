@@ -1,6 +1,7 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { toast } from "sonner";
 
 import type { GamerState, ReadinessItem } from "@/lib/wincare/gamer";
 import { GameReadiness } from "./GameReadiness";
@@ -178,6 +179,56 @@ describe("GameReadiness", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Atualizar o driver" }));
     expect(gamerFix).toHaveBeenCalledWith("driver-update");
     expect(gamerChecks).toHaveBeenCalledTimes(1);
+  });
+
+  it("driver: abrir a tela não consulta o fabricante; só o clique em Procurar driver novo", async () => {
+    const offline = {
+      id: "driver",
+      status: "ok" as const,
+      title: "Driver de vídeo atualizado",
+      detail: "…",
+      fix: "driver-check" as const,
+    };
+    const found = {
+      id: "driver",
+      status: "warn" as const,
+      title: "Driver novo da NVIDIA: 621.47",
+      detail: "…",
+      fix: "driver-update" as const,
+    };
+    const gamerChecks = vi.fn(async (online?: boolean) => ({
+      ok: true,
+      items: [online ? found : offline],
+    }));
+    const gamerFix = vi.fn(async () => ({ ok: true }));
+    (window as unknown as { wincare: unknown }).wincare = { gamerChecks, gamerFix };
+    render(<GameReadiness />);
+    await userEvent.click(await screen.findByRole("button", { name: "Procurar driver novo" }));
+    expect(gamerChecks.mock.calls.map((c) => c[0] === true)).toEqual([false, true]);
+    expect(await screen.findByText("Driver novo da NVIDIA: 621.47")).toBeInTheDocument();
+    expect(gamerFix).not.toHaveBeenCalled();
+  });
+
+  it("driver: sem resposta do fabricante, avisa e mantém o botão", async () => {
+    const offline = {
+      id: "driver",
+      status: "ok" as const,
+      title: "Driver de vídeo atualizado",
+      detail: "…",
+      fix: "driver-check" as const,
+    };
+    (window as unknown as { wincare: unknown }).wincare = {
+      gamerChecks: vi.fn(async () => ({ ok: true, items: [offline] })),
+      gamerFix: vi.fn(),
+    };
+    render(<GameReadiness />);
+    await userEvent.click(await screen.findByRole("button", { name: "Procurar driver novo" }));
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        "Não foi possível consultar o fabricante agora. Tente de novo mais tarde.",
+      ),
+    );
+    expect(screen.getByRole("button", { name: "Procurar driver novo" })).toBeEnabled();
   });
 
   it("taxa do monitor: confirma antes, muda o monitor certo e o usuário pode voltar", async () => {

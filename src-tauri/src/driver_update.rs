@@ -234,13 +234,8 @@ static CACHE: Mutex<Cache> = Mutex::new(Vec::new());
  */
 pub fn latest(gpu_name: &str, windows_version: &str) -> Option<Latest> {
     let key = format!("{gpu_name}|{windows_version}");
-    if let Some((_, _, hit)) = CACHE
-        .lock()
-        .unwrap()
-        .iter()
-        .find(|(k, at, _)| *k == key && at.elapsed() < CACHE_FOR)
-    {
-        return hit.clone();
+    if let Some(hit) = cached(&key) {
+        return hit;
     }
     let result = match vendor_of(gpu_name)? {
         Vendor::Amd => amd_check(),
@@ -250,6 +245,23 @@ pub fn latest(gpu_name: &str, windows_version: &str) -> Option<Latest> {
     cache.retain(|(k, _, _)| *k != key);
     cache.push((key, Instant::now(), result.clone()));
     result
+}
+
+/**
+ * Só o que já foi consultado (sem internet): `None` se a pessoa ainda não
+ * pediu a consulta nas últimas horas.
+ */
+pub fn latest_cached(gpu_name: &str, windows_version: &str) -> Option<Latest> {
+    cached(&format!("{gpu_name}|{windows_version}")).flatten()
+}
+
+fn cached(key: &str) -> Option<Option<Latest>> {
+    CACHE
+        .lock()
+        .unwrap()
+        .iter()
+        .find(|(k, at, _)| k == key && at.elapsed() < CACHE_FOR)
+        .map(|(_, _, hit)| hit.clone())
 }
 
 /** Programa do fabricante para atualizar, se estiver instalado. */
