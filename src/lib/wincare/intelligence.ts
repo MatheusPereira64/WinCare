@@ -148,7 +148,7 @@ export const SYMPTOMS: SymptomDef[] = [
       return t("A internet está ruim");
     },
     get hint() {
-      return t("DNS, ping e pilha de rede");
+      return t("Conexão, sites e Wi‑Fi");
     },
   },
 ];
@@ -454,23 +454,23 @@ export function diagnoseSymptom(
     findings.push({
       id: "dns",
       tone: "ok",
-      title: t("Teste DNS e ping"),
-      detail: t("Rode Ping e DNS na aba Redes para ver perda de pacotes e latência real."),
+      title: t("Teste a conexão"),
+      detail: t("Em Redes, meça a velocidade e veja se a internet responde."),
       href: "/redes",
       action: t("Testar rede"),
     });
     findings.push({
       id: "flush",
       tone: "ok",
-      title: t("Cache DNS"),
-      detail: t("Se sites abrem em um dispositivo e não neste PC, limpe o cache DNS."),
+      title: t("Um site não abre só neste PC"),
+      detail: t("Se ele abre no celular, use “Esquecer endereços antigos de sites”."),
       href: "/redes",
     });
     findings.push({
       id: "reset",
       tone: "warn",
-      title: t("Reset da pilha (último recurso)"),
-      detail: t("Winsock / TCP-IP resolvem falhas graves, mas podem pedir reinício."),
+      title: t("Restaurar a rede (último recurso)"),
+      detail: t("Resolve falhas graves, mas pede para reiniciar o PC."),
       href: "/redes",
     });
   }

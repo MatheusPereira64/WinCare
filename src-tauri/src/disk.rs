@@ -455,22 +455,21 @@ pub fn usage(downloads: Option<PathBuf>) -> Value {
             t("Download do Windows Update"),
             windir.map(|w| w.join("SoftwareDistribution\\Download")),
             false,
-            Some(t("Use Limpar cache do Windows Update")),
+            Some(t("Use “Destravar o Windows Update”, em Reparo")),
         ),
     ];
     Value::Array(
         rows.into_iter()
             .map(|(id, label, path, clearable, hint)| {
-                let size = if id == "recycle" {
-                    winshell::recycle_bin_size()
-                } else {
-                    path.as_deref().map(folder_size).unwrap_or(0)
-                };
                 // Temporários recentes ficam: quanto a limpeza libera de verdade.
-                let cleanable = path.as_ref().filter(|_| id.starts_with("temp-")).map(|p| {
-                    cleaner::measure_older(std::slice::from_ref(p), 0, Some(cleaner::temp_cutoff()))
-                        .size
-                });
+                // Uma passada só: a pasta pode ter centenas de milhares de arquivos.
+                let cutoff = id.starts_with("temp-").then(cleaner::temp_cutoff);
+                let (size, older) = match path.as_deref() {
+                    _ if id == "recycle" => (winshell::recycle_bin_size(), 0),
+                    Some(folder) => folder_size(folder, cutoff),
+                    None => (0, 0),
+                };
+                let cleanable = path.as_ref().and(cutoff).map(|_| older);
                 json!({
                     "id": id,
                     "label": label,
@@ -613,9 +612,13 @@ fn categories(letter: char, dirs: &UserDirs) -> Vec<(&'static str, Vec<PathBuf>)
         .collect()
 }
 
-/** Soma de todos os arquivos abaixo (sem seguir junções), em várias threads. */
-fn folder_size(root: &Path) -> u64 {
+/**
+ * Soma de todos os arquivos abaixo (sem seguir junções), em várias threads, e
+ * quanto disso foi modificado até `cutoff_ms`.
+ */
+fn folder_size(root: &Path, cutoff_ms: Option<u64>) -> (u64, u64) {
     let total = AtomicU64::new(0);
+    let older = AtomicU64::new(0);
     storage::parallel_dirs(
         vec![root.to_path_buf()],
         &AtomicBool::new(false),
@@ -625,6 +628,7 @@ fn folder_size(root: &Path) -> u64 {
                 return next;
             };
             let mut sum = 0u64;
+            let mut old = 0u64;
             for entry in entries.flatten() {
                 let Ok(kind) = entry.file_type() else {
                     continue;
@@ -636,13 +640,17 @@ fn folder_size(root: &Path) -> u64 {
                     next.push(entry.path());
                 } else if let Ok(meta) = entry.metadata() {
                     sum += meta.len();
+                    if cutoff_ms.is_some_and(|c| crate::forgotten::modified_ms(&meta) <= c) {
+                        old += meta.len();
+                    }
                 }
             }
             total.fetch_add(sum, Ordering::Relaxed);
+            older.fetch_add(old, Ordering::Relaxed);
             next
         },
     );
-    total.into_inner()
+    (total.into_inner(), older.into_inner())
 }
 
 fn with_jobs<R>(f: impl FnOnce(&mut HashMap<char, Breakdown>) -> R) -> R {
@@ -708,7 +716,10 @@ pub fn breakdown(drive: &str, refresh: bool, dirs: UserDirs, data_dir: &Path) ->
                             merged.extend(sizes.clone());
                         }
                     });
-                    sizes.insert(id.to_string(), paths.iter().map(|p| folder_size(p)).sum());
+                    sizes.insert(
+                        id.to_string(),
+                        paths.iter().map(|p| folder_size(p, None).0).sum(),
+                    );
                 }
                 with_jobs(|jobs| {
                     if let Some(job) = jobs.get_mut(&letter) {
@@ -792,7 +803,10 @@ mod tests {
         fs::create_dir_all(dir.join("sub")).unwrap();
         fs::write(dir.join("a"), [0u8; 100]).unwrap();
         fs::write(dir.join("sub\\b"), [0u8; 50]).unwrap();
-        assert_eq!(folder_size(&dir), 150);
+        assert_eq!(folder_size(&dir, None), (150, 0));
+        // Corte no passado: nada é antigo; no futuro: tudo é.
+        assert_eq!(folder_size(&dir, Some(0)), (150, 0));
+        assert_eq!(folder_size(&dir, Some(u64::MAX)), (150, 150));
         let _ = fs::remove_dir_all(dir);
     }
 }

@@ -41,7 +41,7 @@ export function ZoomIndicator() {
       type="button"
       variant="ghost"
       size="sm"
-      className="h-7 shrink-0 gap-1 rounded-full px-2.5 text-xs tabular-nums text-muted-foreground"
+      className="h-8 shrink-0 gap-1 rounded-full px-2.5 text-xs tabular-nums text-muted-foreground"
       title={t("Zoom da interface. Clique para voltar a 100% (Ctrl 0).")}
       aria-label={t("Zoom em {zoom}. Voltar para 100%", { zoom: formatZoom(zoom) })}
       onClick={() => actions.setZoom(DEFAULT_ZOOM)}

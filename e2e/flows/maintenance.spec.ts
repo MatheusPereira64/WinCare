@@ -50,21 +50,21 @@ test("desinstalar programa e remover sobras", async ({ page }) => {
 test("ferramenta segura roda e mostra a saída do comando", async ({ page }) => {
   await openRoute(page, "/reparo");
   // Ferramenta segura (só analisa): roda direto, sem diálogo de confirmação.
-  await page.getByRole("button", { name: "Executar DISM CheckHealth" }).click();
+  await page.getByRole("button", { name: "Executar Ver se o Windows está danificado" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  const card = page.getByRole("article", { name: "DISM CheckHealth" });
+  const card = page.getByRole("article", { name: "Ver se o Windows está danificado" });
   await expect(card).toContainText("Em andamento");
   /* A simulação segue o tempo estimado da ferramenta: adianta o relógio. */
   await page.clock.runFor(120_000);
   await expect(card).toContainText("Concluído");
   await expect(card).toContainText("A operação terminou com êxito.");
-  await card.getByText("Detalhes técnicos").click();
+  await card.getByText("Resposta do Windows").click();
   await expect(card).toContainText("Nenhuma corrupção de componente detectada.");
 });
 
 test("cancelar a confirmação não executa nada", async ({ page }) => {
   await openRoute(page, "/reparo");
-  await page.getByRole("button", { name: "Executar Restaurar imagem do Windows" }).click();
+  await page.getByRole("button", { name: "Executar Reparar o Windows pela internet" }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
   await page.keyboard.press("Escape");

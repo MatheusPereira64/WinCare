@@ -135,7 +135,7 @@ function ToolConfirmModal({ tool, open, defaultRestorePoint, onCancel, onConfirm
       )}
       <details className="text-xs">
         <summary className="cursor-pointer select-none hover:text-foreground">
-          {t("Ver comando técnico")}
+          {t("Detalhes técnicos")}
         </summary>
         <code className="mt-2 block rounded-lg bg-muted/60 px-2.5 py-2 font-mono break-all">
           {tool.commandPreview ?? resolveCommand(tool)}
@@ -229,11 +229,11 @@ function ToolCardInner({ tool }: { tool: Tool }) {
           variant="ghost"
           aria-expanded={showCommand}
           aria-controls={commandId}
-          aria-label={t("Comando de {name}", { name: tool.name })}
+          aria-label={t("Detalhes técnicos de {name}", { name: tool.name })}
           onClick={() => setShowCommand((v) => !v)}
           className="rounded-full text-muted-foreground"
         >
-          <Code2 /> {t("Comando")}
+          <Code2 /> {t("Detalhes técnicos")}
         </Button>
         {finished && (
           <Button

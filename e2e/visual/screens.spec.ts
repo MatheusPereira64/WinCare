@@ -37,7 +37,7 @@ test("card da bateria (página inteira do card)", async ({ page }) => {
 test("diálogo de confirmação com ponto de restauração", async ({ page }) => {
   await openRoute(page, "/reparo");
   await settle(page, 1000);
-  await page.getByRole("button", { name: "Executar Restaurar imagem do Windows" }).click();
+  await page.getByRole("button", { name: "Executar Reparar o Windows pela internet" }).click();
   await settle(page, 500);
   await expect(page.getByRole("dialog")).toBeVisible();
   await expect(page).toHaveScreenshot("reparo-confirmacao.png");

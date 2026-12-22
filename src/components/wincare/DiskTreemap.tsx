@@ -173,7 +173,7 @@ export function DiskTreemap({ version, onChanged }: { version: number; onChanged
               type="button"
               size="sm"
               variant="ghost"
-              className="h-7 rounded-full"
+              className="h-8 rounded-full"
               onClick={() => void revealItem(level.node.id)}
             >
               <FolderOpen className="size-3.5" /> {t("Abrir pasta")}

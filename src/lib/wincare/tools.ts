@@ -53,11 +53,11 @@ export const TOOLS: Tool[] = [
   {
     id: "sfc",
     get name() {
-      return t("Verificar arquivos do sistema");
+      return t("Consertar arquivos do Windows");
     },
     get description() {
       return t(
-        "Analisa todos os arquivos protegidos do Windows e substitui automaticamente os que estiverem corrompidos por cópias íntegras. Pode levar 10–30 minutos.",
+        "Confere os arquivos do Windows e troca os danificados por cópias boas. Leva de 10 a 30 minutos.",
       );
     },
     command: "sfc /scannow",
@@ -70,12 +70,10 @@ export const TOOLS: Tool[] = [
   {
     id: "dism-check",
     get name() {
-      return t("DISM CheckHealth");
+      return t("Ver se o Windows está danificado");
     },
     get description() {
-      return t(
-        "Verificação rápida que informa se a imagem do Windows já foi marcada como corrompida.",
-      );
+      return t("Resposta rápida, em cerca de um minuto. Só olha, não altera nada.");
     },
     command: "DISM /Online /Cleanup-Image /CheckHealth",
     category: "repair",
@@ -87,12 +85,10 @@ export const TOOLS: Tool[] = [
   {
     id: "dism-scan",
     get name() {
-      return t("DISM ScanHealth");
+      return t("Procurar danos no Windows inteiro");
     },
     get description() {
-      return t(
-        "Faz uma varredura completa da imagem do Windows procurando corrupção de componentes. Pode levar vários minutos.",
-      );
+      return t("Busca mais completa, de vários minutos. Só olha, não altera nada.");
     },
     command: "DISM /Online /Cleanup-Image /ScanHealth",
     category: "repair",
@@ -104,11 +100,11 @@ export const TOOLS: Tool[] = [
   {
     id: "dism-restore",
     get name() {
-      return t("Restaurar imagem do Windows");
+      return t("Reparar o Windows pela internet");
     },
     get description() {
       return t(
-        "Repara a imagem do Windows baixando os arquivos íntegros do Windows Update. Requer internet e pode levar 15–30 minutos.",
+        "Baixa da Microsoft as partes danificadas do Windows e troca. Leva de 15 a 30 minutos.",
       );
     },
     command: "DISM /Online /Cleanup-Image /RestoreHealth",
@@ -123,12 +119,10 @@ export const TOOLS: Tool[] = [
   {
     id: "chkdsk",
     get name() {
-      return t("Verificar disco (somente leitura)");
+      return t("Procurar erros no disco");
     },
     get description() {
-      return t(
-        "Analisa a estrutura do sistema de arquivos da unidade C: sem alterar nada no disco. Pode demorar conforme o tamanho do disco.",
-      );
+      return t("Confere o disco C: sem alterar nada. Pode demorar em discos grandes.");
     },
     command: "chkdsk C:",
     category: "repair",
@@ -139,12 +133,10 @@ export const TOOLS: Tool[] = [
   {
     id: "chkdsk-fix",
     get name() {
-      return t("Verificar e corrigir disco");
+      return t("Corrigir erros no disco");
     },
     get description() {
-      return t(
-        "Agenda a correção de erros do sistema de arquivos. Normalmente exige reiniciar o computador.",
-      );
+      return t("Conserta os erros do disco C:. Normalmente roda ao reiniciar o computador.");
     },
     command: "chkdsk C: /f",
     category: "repair",
@@ -158,11 +150,11 @@ export const TOOLS: Tool[] = [
   {
     id: "wu-cache",
     get name() {
-      return t("Limpar cache do Windows Update");
+      return t("Destravar o Windows Update");
     },
     get description() {
       return t(
-        "Rotina automática: para os serviços wuauserv e bits, limpa SoftwareDistribution e catroot2 e reinicia os serviços.",
+        "Apaga downloads presos das atualizações e religa o serviço. Depois, procure atualizações de novo.",
       );
     },
     command:
@@ -216,10 +208,12 @@ export const TOOLS: Tool[] = [
   {
     id: "icon-cache",
     get name() {
-      return t("Limpar cache do Windows");
+      return t("Consertar ícones e miniaturas");
     },
     get description() {
-      return t("Recria o cache de ícones e miniaturas, corrigindo imagens quebradas.");
+      return t(
+        "Refaz as imagens quebradas das pastas e da área de trabalho. A barra de tarefas some por alguns segundos.",
+      );
     },
     command:
       "powershell -NoProfile -ExecutionPolicy Bypass -Command \"Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue; Start-Sleep -Seconds 1; Get-ChildItem -LiteralPath (Join-Path $env:LOCALAPPDATA 'Microsoft\\Windows\\Explorer') -Filter *.db -Force -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue; Start-Process explorer; Write-Output 'Cache de icones recriado.'\"",
@@ -432,10 +426,10 @@ export const TOOLS: Tool[] = [
   {
     id: "smart",
     get name() {
-      return t("Status SMART dos discos");
+      return t("Ver se os discos têm defeito");
     },
     get description() {
-      return t("Consulta o autodiagnóstico dos discos instalados.");
+      return t("Pergunta a cada disco se ele encontrou problemas em si mesmo.");
     },
     command:
       "powershell -NoProfile -ExecutionPolicy Bypass -Command \"Get-CimInstance Win32_DiskDrive | Select-Object Model, Status, @{N='SizeGB';E={[math]::Round($_.Size / 1GB)}} | Format-Table -AutoSize | Out-String -Width 120\"",
@@ -483,10 +477,10 @@ export const TOOLS: Tool[] = [
   {
     id: "ping-google",
     get name() {
-      return t("Ping — Google DNS");
+      return t("Testar a conexão com a internet");
     },
     get description() {
-      return t("Envia 4 pacotes para 8.8.8.8 e mede latência e perda.");
+      return t("Mostra se a internet responde e quanto demora.");
     },
     command: "ping -n 4 -w 2000 8.8.8.8",
     category: "network",
@@ -497,10 +491,10 @@ export const TOOLS: Tool[] = [
   {
     id: "ping-cloudflare",
     get name() {
-      return t("Ping — Cloudflare");
+      return t("Testar a conexão por outro servidor");
     },
     get description() {
-      return t("Envia 4 pacotes para 1.1.1.1 e mede latência e perda.");
+      return t("Confirma se a falha é da sua internet ou só do primeiro servidor.");
     },
     command: "ping -n 4 -w 2000 1.1.1.1",
     category: "network",
@@ -511,10 +505,10 @@ export const TOOLS: Tool[] = [
   {
     id: "dns-google",
     get name() {
-      return t("DNS — google.com");
+      return t("Testar se os sites são encontrados");
     },
     get description() {
-      return t("Consulta DNS de google.com via nslookup.");
+      return t("Útil quando a internet funciona, mas os sites não abrem.");
     },
     command: "nslookup google.com",
     category: "network",
@@ -525,10 +519,10 @@ export const TOOLS: Tool[] = [
   {
     id: "dns-cloudflare",
     get name() {
-      return t("DNS — cloudflare.com");
+      return t("Testar se outro site é encontrado");
     },
     get description() {
-      return t("Consulta DNS de cloudflare.com via nslookup.");
+      return t("Repete o teste anterior com outro endereço.");
     },
     command: "nslookup cloudflare.com",
     category: "network",
@@ -539,10 +533,10 @@ export const TOOLS: Tool[] = [
   {
     id: "tracert-google",
     get name() {
-      return t("Tracert — google.com");
+      return t("Ver o caminho até um site");
     },
     get description() {
-      return t("Mostra os saltos até google.com (máx. 12 saltos).");
+      return t("Mostra por onde a conexão passa e onde ela para. Leva cerca de 30 segundos.");
     },
     command: "tracert -h 12 -w 1500 -d google.com",
     category: "network",
@@ -553,10 +547,10 @@ export const TOOLS: Tool[] = [
   {
     id: "ipconfig-all",
     get name() {
-      return t("Configuração de IP (completa)");
+      return t("Ver os dados de rede deste PC");
     },
     get description() {
-      return t("Lista adaptadores, endereços IP, DNS e gateways (ipconfig /all).");
+      return t("Endereços e adaptadores, úteis para passar ao suporte da internet.");
     },
     command: "ipconfig /all",
     category: "network",
@@ -567,10 +561,10 @@ export const TOOLS: Tool[] = [
   {
     id: "flushdns",
     get name() {
-      return t("Limpar cache DNS");
+      return t("Esquecer endereços antigos de sites");
     },
     get description() {
-      return t("Apaga o cache de resolução de nomes (ipconfig /flushdns).");
+      return t("Resolve quando um site abre no celular e não neste PC. Rápido e sem risco.");
     },
     command: "ipconfig /flushdns",
     category: "network",
@@ -580,10 +574,10 @@ export const TOOLS: Tool[] = [
   {
     id: "renew-ip",
     get name() {
-      return t("Renovar IP");
+      return t("Reconectar ao roteador");
     },
     get description() {
-      return t("Libera o IP atual e solicita um novo ao DHCP (release + renew).");
+      return t("Pede um endereço novo ao roteador. A internet cai por alguns segundos.");
     },
     command: "ipconfig /release && ipconfig /renew",
     category: "network",
@@ -595,10 +589,10 @@ export const TOOLS: Tool[] = [
   {
     id: "winsock",
     get name() {
-      return t("Reset Winsock");
+      return t("Restaurar as conexões dos programas");
     },
     get description() {
-      return t("Redefine o catálogo Winsock. Pode exigir reiniciar o PC.");
+      return t("Volta ao padrão a forma como os programas usam a rede. Reinicie o PC depois.");
     },
     command: "netsh winsock reset",
     category: "network",
@@ -611,10 +605,12 @@ export const TOOLS: Tool[] = [
   {
     id: "tcpip",
     get name() {
-      return t("Reset TCP/IP");
+      return t("Restaurar a rede do Windows");
     },
     get description() {
-      return t("Redefine a pilha TCP/IP. Pode exigir reiniciar o PC.");
+      return t(
+        "Último recurso: volta a rede ao padrão, inclusive endereço fixo. Reinicie o PC depois.",
+      );
     },
     command: "netsh int ip reset",
     category: "network",
@@ -627,10 +623,10 @@ export const TOOLS: Tool[] = [
   {
     id: "speedtest",
     get name() {
-      return t("Velocidade da conexão");
+      return t("Medir a velocidade da internet");
     },
     get description() {
-      return t("Baixa 1 MB de um servidor Cloudflare e estima o download em Mbps.");
+      return t("Baixa um arquivo pequeno e estima a velocidade de download.");
     },
     command:
       "powershell -NoProfile -ExecutionPolicy Bypass -Command \"$ErrorActionPreference='Stop'; $sw=[Diagnostics.Stopwatch]::StartNew(); Invoke-WebRequest -Uri 'https://speed.cloudflare.com/__down?bytes=1048576' -UseBasicParsing | Out-Null; $sw.Stop(); $s=$sw.Elapsed.TotalSeconds; $mb=[math]::Round(8/$s,1); Write-Output ('Download: ' + $mb + ' Mbps em ' + [math]::Round($s,1) + 's')\"",
@@ -643,10 +639,10 @@ export const TOOLS: Tool[] = [
   {
     id: "wifi-profiles",
     get name() {
-      return t("Perfis Wi‑Fi salvos");
+      return t("Ver redes Wi‑Fi salvas");
     },
     get description() {
-      return t("Lista os perfis de rede sem fio guardados neste PC.");
+      return t("Lista as redes que este PC já conhece. Não mostra senhas.");
     },
     command: "netsh wlan show profiles",
     category: "network",
@@ -657,10 +653,10 @@ export const TOOLS: Tool[] = [
   {
     id: "wifi-interfaces",
     get name() {
-      return t("Interfaces Wi‑Fi");
+      return t("Ver o sinal do Wi‑Fi");
     },
     get description() {
-      return t("Mostra o estado das interfaces WLAN (conexão, sinal, canal).");
+      return t("Mostra a rede conectada, a força do sinal e o canal.");
     },
     command: "netsh wlan show interfaces",
     category: "network",
@@ -690,7 +686,31 @@ export const TOOL_GROUPS: Partial<
   repair: [
     {
       get label() {
-        return t("Rede de segurança");
+        return t("O Windows trava ou mostra erros");
+      },
+      get hint() {
+        return t("Tente nesta ordem.");
+      },
+      ids: ["dism-check", "sfc", "dism-restore"],
+    },
+    {
+      get label() {
+        return t("O Windows não atualiza");
+      },
+      ids: ["wu-cache"],
+    },
+    {
+      get label() {
+        return t("O disco pode estar com erro");
+      },
+      get hint() {
+        return t("Procure primeiro. Corrija só se aparecer algum erro.");
+      },
+      ids: ["chkdsk", "chkdsk-fix"],
+    },
+    {
+      get label() {
+        return t("Poder voltar atrás");
       },
       get hint() {
         return t("Crie um ponto antes de mudanças grandes e volte atrás se algo der errado.");
@@ -700,21 +720,10 @@ export const TOOL_GROUPS: Partial<
     },
     {
       get label() {
-        return t("Diagnóstico");
+        return t("Avançado");
       },
-      get hint() {
-        return t("Só analisam: não alteram nada no sistema.");
-      },
-      ids: ["dism-check", "dism-scan", "chkdsk"],
-    },
-    {
-      get label() {
-        return t("Correção");
-      },
-      get hint() {
-        return t("Corrigem o que foi encontrado. Podem demorar ou pedir reinicialização.");
-      },
-      ids: ["sfc", "dism-restore", "chkdsk-fix", "wu-cache"],
+      advanced: true,
+      ids: ["dism-scan"],
     },
   ],
   cleanup: [
@@ -765,32 +774,37 @@ export const TOOL_GROUPS: Partial<
   network: [
     {
       get label() {
-        return t("Testes de conexão");
+        return t("A internet está lenta ou cai");
       },
-      ids: [
-        "speedtest",
-        "ping-google",
-        "ping-cloudflare",
-        "dns-google",
-        "dns-cloudflare",
-        "tracert-google",
-        "ipconfig-all",
-      ],
+      get hint() {
+        return t("Só testam: não alteram nada.");
+      },
+      ids: ["speedtest", "ping-google"],
     },
     {
       get label() {
-        return t("Wi‑Fi");
+        return t("A internet parou de funcionar");
+      },
+      get hint() {
+        return t("Tente nesta ordem e teste a internet depois de cada um.");
+      },
+      ids: ["flushdns", "renew-ip", "winsock", "tcpip"],
+    },
+    {
+      get label() {
+        return t("O Wi‑Fi está ruim");
       },
       ids: ["wifi-interfaces", "wifi-profiles"],
     },
     {
       get label() {
-        return t("Reparo de rede");
+        return t("Avançado: outros testes");
       },
       get hint() {
-        return t("Use quando a internet parar de funcionar. Alguns exigem reiniciar o PC.");
+        return t("Úteis quando o suporte da internet pedir.");
       },
-      ids: ["flushdns", "renew-ip", "winsock", "tcpip"],
+      advanced: true,
+      ids: ["ping-cloudflare", "dns-google", "dns-cloudflare", "tracert-google", "ipconfig-all"],
     },
   ],
 };

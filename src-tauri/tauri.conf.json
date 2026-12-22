@@ -13,6 +13,8 @@
   },
   "bundle": {
     "active": false,
+    "publisher": "Matheus Pereira",
+    "copyright": "Copyright (c) 2026 Matheus Pereira. MIT License.",
     "icon": ["icons/icon.ico"]
   }
 }

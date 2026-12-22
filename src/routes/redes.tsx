@@ -29,9 +29,7 @@ export const Route = createFileRoute("/redes")({
     <ToolSection
       title={t("Redes")}
       icon={Network}
-      subtitle={t(
-        "Teste conectividade, consulte DNS e execute reparos da pilha de rede do Windows.",
-      )}
+      subtitle={t("Escolha o que está acontecendo com a sua internet.")}
       categories={["network"]}
       leading={<NetworkDashboard />}
     />

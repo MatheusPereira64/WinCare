@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>WinCare: cuide do seu PC com Windows</title>
+    <meta
+      name="description"
+      content="Aplicativo gratuito para Windows 10 e 11. Mostra o que está deixando o PC lento e resolve com um clique, sem conta e sem coletar dados."
+    />
+    <meta name="theme-color" content="#070d18" />
+    <link rel="icon" href="wincare-icon.png" />
+    <style>
+      :root {
+        --bg: #070d18;
+        --panel: #0e1727;
+        --line: #213049;
+        --text: #f1f5fb;
+        --soft: #a9b6ca;
+        --blue: #0a6cf0;
+        --link: #6fb0ff;
+        color-scheme: dark;
+      }
+      @media (prefers-color-scheme: light) {
+        :root {
+          --bg: #f6f8fc;
+          --panel: #fff;
+          --line: #d6deea;
+          --text: #0d1a2d;
+          --soft: #4b5b73;
+          --blue: #0a5fd6;
+          --link: #0a55bf;
+          color-scheme: light;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        scroll-behavior: smooth;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font:
+          17px/1.6 "Segoe UI Variable Text",
+          "Segoe UI",
+          system-ui,
+          sans-serif;
+      }
+      .wrap {
+        width: min(1080px, 100% - 40px);
+        margin-inline: auto;
+      }
+      header .wrap {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 4px 24px;
+        padding-block: 16px;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-weight: 650;
+      }
+      nav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0 20px;
+      }
+      nav a {
+        padding-block: 10px;
+        color: var(--soft);
+        text-decoration: none;
+      }
+      a {
+        color: var(--link);
+      }
+      nav a:hover {
+        color: var(--text);
+      }
+      a:focus-visible,
+      summary:focus-visible {
+        outline: 3px solid var(--link);
+        outline-offset: 3px;
+        border-radius: 6px;
+      }
+      h1,
+      h2 {
+        line-height: 1.15;
+        letter-spacing: -0.02em;
+        text-wrap: balance;
+      }
+      h1 {
+        max-width: 16ch;
+        margin: 48px 0 16px;
+        font-size: clamp(2.2rem, 6vw, 3.6rem);
+      }
+      h2 {
+        margin: 0 0 12px;
+        font-size: clamp(1.5rem, 3.4vw, 2.1rem);
+      }
+      h3 {
+        margin: 0 0 4px;
+        font-size: 1.08rem;
+      }
+      p {
+        max-width: 62ch;
+        margin: 0 0 14px;
+      }
+      .soft,
+      dd {
+        color: var(--soft);
+      }
+      .lead {
+        color: var(--soft);
+        font-size: 1.2rem;
+      }
+      .button {
+        display: inline-block;
+        margin: 12px 0 10px;
+        padding: 14px 28px;
+        border-radius: 14px;
+        background: var(--blue);
+        color: #fff;
+        font-weight: 650;
+        text-decoration: none;
+      }
+      .button:hover {
+        filter: brightness(1.1);
+      }
+      .small {
+        font-size: 0.93rem;
+      }
+      img {
+        display: block;
+        max-width: 100%;
+        height: auto;
+      }
+      .shot {
+        border: 1px solid var(--line);
+        border-radius: 14px;
+      }
+      .hero .shot {
+        margin: 36px 0 12px;
+      }
+      section {
+        padding-top: 88px;
+      }
+      .row {
+        display: grid;
+        grid-template-columns: 5fr 7fr;
+        align-items: center;
+        gap: 40px;
+        margin-top: 40px;
+      }
+      .row p {
+        color: var(--soft);
+      }
+      ol {
+        max-width: 62ch;
+        padding-left: 1.3em;
+      }
+      li {
+        margin-bottom: 8px;
+      }
+      .note {
+        padding: 24px;
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        background: var(--panel);
+      }
+      .note :last-child {
+        margin-bottom: 0;
+      }
+      dl {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 24px 40px;
+        margin: 24px 0;
+      }
+      dt {
+        font-weight: 650;
+      }
+      dd {
+        margin: 0;
+      }
+      footer {
+        margin-top: 96px;
+        padding-block: 28px;
+        border-top: 1px solid var(--line);
+        color: var(--soft);
+      }
+      footer a {
+        display: inline-block;
+        margin-right: 20px;
+        padding-block: 6px;
+      }
+      @media (max-width: 760px) {
+        .row,
+        dl {
+          grid-template-columns: 1fr;
+          gap: 20px;
+        }
+        section {
+          padding-top: 64px;
+        }
+        h1 {
+          margin-top: 28px;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        html {
+          scroll-behavior: auto;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="wrap">
+        <span class="brand"
+          ><img src="wincare-icon.png" alt="" width="32" height="32" />WinCare</span
+        >
+        <nav aria-label="Nesta página">
+          <a href="#telas">O que faz</a>
+          <a href="#baixar">Como baixar</a>
+          <a href="#privacidade">Privacidade</a>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+      <div class="wrap hero">
+        <h1>Descubra o que deixa seu PC lento</h1>
+        <p class="lead">
+          O WinCare verifica o computador, mostra o que resolver primeiro e traz a solução ao lado
+          de cada problema. Gratuito, em português, para Windows 10 e 11.
+        </p>
+        <a
+          class="button"
+          href="https://github.com/MatheusPereira64/WinCare/releases/latest/download/WinCare-Windows-x64.exe"
+          >Baixar para Windows</a
+        >
+        <p class="small soft">
+          Um arquivo só, sem instalação. Windows de 64 bits.
+          <a href="https://github.com/MatheusPereira64/WinCare/releases/latest"
+            >Ver a versão atual</a
+          >
+        </p>
+        <img
+          class="shot"
+          src="screenshots/dashboard.png"
+          width="1360"
+          height="860"
+          alt="Tela inicial do WinCare com a nota de saúde do PC, o botão Verificar meu PC e a lista do que resolver"
+        />
+        <p class="small soft">As telas desta página usam dados de demonstração.</p>
+      </div>
+
+      <section id="telas" class="wrap">
+        <h2>Feito para quem não quer digitar comandos</h2>
+        <div class="row">
+          <div>
+            <h3>Libere espaço sem susto</h3>
+            <p>
+              Você vê o tamanho e os arquivos antes de apagar. Senhas, favoritos e extensões dos
+              navegadores nunca são tocados.
+            </p>
+          </div>
+          <img
+            class="shot"
+            src="screenshots/limpeza.png"
+            width="1360"
+            height="860"
+            loading="lazy"
+            alt="Tela Limpeza com o que pode ser apagado e o tamanho de cada item"
+          />
+        </div>
+        <div class="row">
+          <div>
+            <h3>Remova programas por completo</h3>
+            <p>
+              Desinstale vários de uma vez e revise as pastas que eles deixaram para trás. Nada sai
+              sem a sua confirmação.
+            </p>
+          </div>
+          <img
+            class="shot"
+            src="screenshots/programas.png"
+            width="1360"
+            height="860"
+            loading="lazy"
+            alt="Tela Programas com a lista de programas instalados e o botão Desinstalar"
+          />
+        </div>
+        <div class="row">
+          <div>
+            <h3>Conserte pelo problema</h3>
+            <p>
+              Escolha o que está acontecendo, como “a internet parou de funcionar” ou “o Windows não
+              atualiza”, e siga a ordem sugerida.
+            </p>
+          </div>
+          <img
+            class="shot"
+            src="screenshots/redes.png"
+            width="1360"
+            height="860"
+            loading="lazy"
+            alt="Tela Redes com o teste de conexão e as ferramentas de internet"
+          />
+        </div>
+      </section>
+
+      <section id="baixar" class="wrap">
+        <h2>Como baixar</h2>
+        <ol>
+          <li>Clique em <strong>Baixar para Windows</strong>, no começo desta página.</li>
+          <li>Guarde o arquivo em uma pasta sua, como Documentos.</li>
+          <li>Abra o arquivo. Uma introdução curta explica o resto.</li>
+        </ol>
+        <div class="note">
+          <h3>Se o Windows mostrar um aviso</h3>
+          <p>
+            O WinCare ainda não tem assinatura digital, um certificado que identifica quem fez o
+            programa. Por isso o Windows pode dizer que não reconhece o aplicativo, e alguns
+            antivírus podem bloqueá-lo.
+          </p>
+          <p>
+            Baixe somente por esta página ou pelo GitHub do projeto. O código é aberto: qualquer
+            pessoa pode conferir o que ele faz. Se você não se sentir seguro, espere a versão
+            assinada. Não desligue o antivírus para usar o WinCare.
+          </p>
+        </div>
+      </section>
+
+      <section id="privacidade" class="wrap">
+        <h2>Seus dados ficam no seu PC</h2>
+        <p class="soft">Sem conta, sem anúncios e sem coleta de uso.</p>
+        <dl>
+          <div>
+            <dt>O que fica guardado</dt>
+            <dd>
+              Histórico, preferências e registros ficam em uma pasta do seu usuário do Windows.
+            </dd>
+          </div>
+          <div>
+            <dt>Quando usa a internet</dt>
+            <dd>
+              Para procurar versão nova do WinCare, o que você pode desligar, e quando você pede:
+              teste de velocidade, atualização de programas ou driver de vídeo.
+            </dd>
+          </div>
+          <div>
+            <dt>Antes de mudar algo</dt>
+            <dd>
+              O app explica a mudança e pede confirmação. Nos reparos maiores, cria um ponto de
+              restauração antes.
+            </dd>
+          </div>
+          <div>
+            <dt>Para remover</dt>
+            <dd>
+              Desligue em Configurações o que você ativou, como abrir com o Windows, e apague o
+              arquivo.
+            </dd>
+          </div>
+        </dl>
+        <p>
+          <a
+            href="https://github.com/MatheusPereira64/WinCare/blob/main/docs/code-signing-policy.md#privacy-policy"
+            >Política de privacidade completa (em inglês)</a
+          >
+        </p>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap">
+        <a href="https://github.com/MatheusPereira64/WinCare">Código no GitHub</a>
+        <a href="https://github.com/MatheusPereira64/WinCare/issues">Relatar um problema</a>
+        <a href="https://github.com/MatheusPereira64/WinCare/blob/main/LICENSE">Licença MIT</a>
+      </div>
+    </footer>
+  </body>
+</html>

@@ -38,10 +38,10 @@ describe("ToolCard", () => {
     const native = installNative();
     render(<ToolCard tool={tool("dism-restore")} />);
     await userEvent.click(
-      screen.getByRole("button", { name: "Executar Restaurar imagem do Windows" }),
+      screen.getByRole("button", { name: "Executar Reparar o Windows pela internet" }),
     );
     const dialog = await screen.findByRole("dialog", {
-      name: "Executar Restaurar imagem do Windows?",
+      name: "Executar Reparar o Windows pela internet?",
     });
     expect(dialog).toHaveTextContent("Risco: Atenção");
     expect(dialog).toHaveTextContent("O Windows pode pedir permissão (UAC)");
@@ -53,7 +53,7 @@ describe("ToolCard", () => {
     const native = installNative();
     render(<ToolCard tool={tool("dism-restore")} />);
     await userEvent.click(
-      screen.getByRole("button", { name: "Executar Restaurar imagem do Windows" }),
+      screen.getByRole("button", { name: "Executar Reparar o Windows pela internet" }),
     );
     await userEvent.click(
       within(await screen.findByRole("dialog")).getByRole("button", { name: "Cancelar" }),
@@ -66,7 +66,7 @@ describe("ToolCard", () => {
     const native = installNative();
     render(<ToolCard tool={tool("dism-restore")} />);
     await userEvent.click(
-      screen.getByRole("button", { name: "Executar Restaurar imagem do Windows" }),
+      screen.getByRole("button", { name: "Executar Reparar o Windows pela internet" }),
     );
     const dialog = await screen.findByRole("dialog");
     expect(
@@ -82,7 +82,7 @@ describe("ToolCard", () => {
     const native = installNative();
     render(<ToolCard tool={tool("dism-restore")} />);
     await userEvent.click(
-      screen.getByRole("button", { name: "Executar Restaurar imagem do Windows" }),
+      screen.getByRole("button", { name: "Executar Reparar o Windows pela internet" }),
     );
     const dialog = await screen.findByRole("dialog");
     await userEvent.click(
@@ -98,7 +98,7 @@ describe("ToolCard", () => {
     const native = installNative();
     render(<ToolCard tool={tool("dism-restore")} />);
     await userEvent.click(
-      screen.getByRole("button", { name: "Executar Restaurar imagem do Windows" }),
+      screen.getByRole("button", { name: "Executar Reparar o Windows pela internet" }),
     );
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     await waitFor(() => expect(native.run).toHaveBeenCalled());
@@ -106,7 +106,7 @@ describe("ToolCard", () => {
 
   it("favoritar alterna o estado do botão", async () => {
     render(<ToolCard tool={tool("dism-check")} />);
-    const fav = screen.getByRole("button", { name: "Favoritar DISM CheckHealth" });
+    const fav = screen.getByRole("button", { name: "Favoritar Ver se o Windows está danificado" });
     const before = fav.getAttribute("aria-pressed");
     await userEvent.click(fav);
     expect(fav.getAttribute("aria-pressed")).not.toBe(before);

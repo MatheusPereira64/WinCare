@@ -112,7 +112,7 @@ export function CommandFeed({ lines, running, status, result, toolName, classNam
           aria-controls={detailsId}
           onClick={() => setOpen((v) => !v)}
         >
-          {t("Detalhes técnicos")}
+          {t("Resposta do Windows")}
           <ChevronDown className={`size-3.5 transition-transform ${open ? "rotate-180" : ""}`} />
         </Button>
       </div>

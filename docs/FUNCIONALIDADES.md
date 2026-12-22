@@ -68,17 +68,17 @@ Painéis ao vivo (atualização ~2 s).
 
 ### 4. Reparo (`/reparo`)
 
-Correção de arquivos do sistema, imagem do Windows e disco.
+Ferramentas agrupadas pelo problema (“O Windows trava ou mostra erros”, “O Windows não atualiza”, “O disco pode estar com erro”). O comando de cada uma fica em **Detalhes técnicos**.
 
 | Ferramenta                        | O que faz                                                                       | Risco    | Admin |
 | --------------------------------- | ------------------------------------------------------------------------------- | -------- | ----- |
-| Verificar arquivos do sistema     | `sfc /scannow` — repara arquivos protegidos do Windows (10–30 min)              | Seguro   | Sim   |
-| DISM CheckHealth                  | Verifica se a imagem já foi marcada como corrompida                             | Seguro   | Sim   |
-| DISM ScanHealth                   | Varredura completa da imagem em busca de corrupção                              | Seguro   | Sim   |
-| Restaurar imagem do Windows       | `DISM /RestoreHealth` — baixa arquivos íntegros do Windows Update               | Atenção  | Sim   |
-| Verificar disco (somente leitura) | `chkdsk C:` — analisa o sistema de arquivos sem alterar                         | Seguro   | Não   |
-| Verificar e corrigir disco        | `chkdsk C: /f` — agenda correção; em geral exige reinício                       | Avançado | Sim   |
-| Limpar cache do Windows Update    | Para wuauserv/BITS, limpa SoftwareDistribution e catroot2, reinicia os serviços | Atenção  | Sim   |
+| Consertar arquivos do Windows     | `sfc /scannow` — repara arquivos protegidos do Windows (10–30 min)              | Seguro   | Sim   |
+| Ver se o Windows está danificado  | `DISM /CheckHealth` — vê se o Windows já foi marcado como danificado            | Seguro   | Sim   |
+| Procurar danos no Windows inteiro | `DISM /ScanHealth` — procura danos no Windows inteiro                           | Seguro   | Sim   |
+| Reparar o Windows pela internet   | `DISM /RestoreHealth` — baixa arquivos íntegros do Windows Update               | Atenção  | Sim   |
+| Procurar erros no disco           | `chkdsk C:` — analisa o sistema de arquivos sem alterar                         | Seguro   | Não   |
+| Corrigir erros no disco           | `chkdsk C: /f` — agenda correção; em geral exige reinício                       | Avançado | Sim   |
+| Destravar o Windows Update        | Para wuauserv/BITS, limpa SoftwareDistribution e catroot2, reinicia os serviços | Atenção  | Sim   |
 
 ### 5. Limpeza (`/limpeza`)
 
@@ -150,23 +150,23 @@ Bateria, dispositivos com problema, atalhos das consoles do Windows e energia.
 
 ### 9. Redes (`/redes`)
 
-Teste de conectividade e reparo da pilha de rede.
+Ferramentas agrupadas pelo problema (“A internet está lenta ou cai”, “A internet parou de funcionar”, “O Wi‑Fi está ruim”). Os testes mais técnicos ficam em **Avançado**.
 
-| Ferramenta                    | O que faz                                            | Risco    | Admin |
-| ----------------------------- | ---------------------------------------------------- | -------- | ----- |
-| Ping — Google DNS             | 4 pacotes para 8.8.8.8                               | Seguro   | Não   |
-| Ping — Cloudflare             | 4 pacotes para 1.1.1.1                               | Seguro   | Não   |
-| DNS — google.com              | `nslookup google.com`                                | Seguro   | Não   |
-| DNS — cloudflare.com          | `nslookup cloudflare.com`                            | Seguro   | Não   |
-| Tracert — google.com          | Até 12 saltos até google.com                         | Seguro   | Não   |
-| Configuração de IP (completa) | `ipconfig /all`                                      | Seguro   | Não   |
-| Limpar cache DNS              | `ipconfig /flushdns`                                 | Seguro   | Não   |
-| Renovar IP                    | `release` + `renew` (DHCP)                           | Atenção  | Não   |
-| Reset Winsock                 | `netsh winsock reset` (pode pedir reinício)          | Atenção  | Sim   |
-| Reset TCP/IP                  | `netsh int ip reset` (pode pedir reinício)           | Avançado | Sim   |
-| Velocidade da conexão         | Download de 1 MB (Cloudflare) e estimativa em Mbps   | Seguro   | Não   |
-| Perfis Wi‑Fi salvos           | `netsh wlan show profiles`                           | Seguro   | Não   |
-| Interfaces Wi‑Fi              | Estado, sinal e canal (`netsh wlan show interfaces`) | Seguro   | Não   |
+| Ferramenta                          | O que faz                                            | Risco    | Admin |
+| ----------------------------------- | ---------------------------------------------------- | -------- | ----- |
+| Testar a conexão com a internet     | 4 pacotes para 8.8.8.8                               | Seguro   | Não   |
+| Testar a conexão por outro servidor | 4 pacotes para 1.1.1.1                               | Seguro   | Não   |
+| Testar se os sites são encontrados  | `nslookup google.com`                                | Seguro   | Não   |
+| Testar se outro site é encontrado   | `nslookup cloudflare.com`                            | Seguro   | Não   |
+| Ver o caminho até um site           | Até 12 saltos até google.com                         | Seguro   | Não   |
+| Ver os dados de rede deste PC       | `ipconfig /all`                                      | Seguro   | Não   |
+| Esquecer endereços antigos de sites | `ipconfig /flushdns`                                 | Seguro   | Não   |
+| Reconectar ao roteador              | `release` + `renew` (DHCP)                           | Atenção  | Não   |
+| Restaurar as conexões dos programas | `netsh winsock reset` (pode pedir reinício)          | Atenção  | Sim   |
+| Restaurar a rede do Windows         | `netsh int ip reset` (pode pedir reinício)           | Avançado | Sim   |
+| Medir a velocidade da internet      | Download de 1 MB (Cloudflare) e estimativa em Mbps   | Seguro   | Não   |
+| Ver redes Wi‑Fi salvas              | `netsh wlan show profiles`                           | Seguro   | Não   |
+| Ver o sinal do Wi‑Fi                | Estado, sinal e canal (`netsh wlan show interfaces`) | Seguro   | Não   |
 
 ### 10. Histórico (`/historico`)
 

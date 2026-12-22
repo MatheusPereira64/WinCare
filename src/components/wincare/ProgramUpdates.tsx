@@ -459,7 +459,7 @@ function QueueSummary() {
           type="button"
           size="sm"
           variant="ghost"
-          className="h-7 rounded-full"
+          className="h-8 rounded-full"
           onClick={() => void dismissProgramUpdateSummary()}
         >
           {t("Fechar")}

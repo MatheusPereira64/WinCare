@@ -117,7 +117,7 @@ export function RecommendationItem({
               type="button"
               size="sm"
               variant="outline"
-              className="h-7 rounded-full"
+              className="h-8 rounded-full"
               onClick={() => dismiss(1)}
             >
               {t("1 dia")}
@@ -126,7 +126,7 @@ export function RecommendationItem({
               type="button"
               size="sm"
               variant="outline"
-              className="h-7 rounded-full"
+              className="h-8 rounded-full"
               onClick={() => dismiss(7)}
             >
               {t("7 dias")}
@@ -135,7 +135,7 @@ export function RecommendationItem({
               type="button"
               size="sm"
               variant="outline"
-              className="h-7 rounded-full"
+              className="h-8 rounded-full"
               onClick={() => dismiss("ignore")}
             >
               {t("Ignorar")}
@@ -144,7 +144,7 @@ export function RecommendationItem({
               type="button"
               size="sm"
               variant="ghost"
-              className="h-7 rounded-full"
+              className="h-8 rounded-full"
               onClick={() => {
                 setChoosing(false);
                 snoozeRef.current?.focus();

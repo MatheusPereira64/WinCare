@@ -269,7 +269,7 @@ function WelcomeStep() {
             items={[
               t("Mostra a saúde do PC: processador, memória, discos, temperatura e inicialização."),
               t("Limpa temporários, caches de navegadores e restos de programas desinstalados."),
-              t("Repara o Windows com SFC, DISM e a verificação de disco."),
+              t("Repara o Windows e confere o disco."),
               t("Sugere o que fazer, com um clique para resolver."),
             ]}
           />

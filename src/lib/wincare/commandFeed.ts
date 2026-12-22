@@ -141,7 +141,7 @@ function friendlyMessage(normalized: string, tone: CommandInsight["tone"], runni
     return t("Arquivos corrompidos foram encontrados e reparados.");
   }
   if (/encontrou arquivos corrompidos/.test(lower)) {
-    return t("Arquivos corrompidos encontrados. Pode ser necessário o DISM RestoreHealth.");
+    return t("Há arquivos danificados. Use “Reparar o Windows pela internet”.");
   }
   if (/nenhuma corrup[cç][aã]o|no component store corruption/.test(lower)) {
     return t("Nenhuma corrupção detectada na imagem do Windows.");

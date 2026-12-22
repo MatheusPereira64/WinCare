@@ -91,7 +91,7 @@ export function WindowsUpdateHelper() {
           </p>
           <Button asChild size="sm" variant="outline">
             <Link to="/reparo">
-              <Wrench /> {t("Ver reparos (cache do Windows Update e DISM)")}
+              <Wrench /> {t("Ver reparos do Windows Update")}
             </Link>
           </Button>
         </div>

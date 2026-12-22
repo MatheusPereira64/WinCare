@@ -518,6 +518,63 @@ fn icon_of(display_icon: &str) -> Option<String> {
     winshell::file_icon(Path::new(path))
 }
 
+/** "{12345678-ABCD-EF01-…}" → nome do produto no registro do Windows Installer. */
+fn packed_product_code(guid: &str) -> Option<String> {
+    let hex: Vec<char> = guid
+        .trim_matches(|c| c == '{' || c == '}')
+        .chars()
+        .filter(|c| *c != '-')
+        .collect();
+    if guid.len() != 38 || hex.len() != 32 || !hex.iter().all(char::is_ascii_hexdigit) {
+        return None;
+    }
+    let mut out = String::with_capacity(32);
+    let mut at = 0;
+    for size in [8, 4, 4, 2, 2, 2, 2, 2, 2, 2, 2] {
+        out.extend(hex[at..at + size].iter().rev());
+        at += size;
+    }
+    Some(out.to_uppercase())
+}
+
+/** Programas do Windows Installer guardam o ícone no cadastro do produto. */
+fn installer_icon(program: &Program) -> Option<String> {
+    let code = packed_product_code(program.id.rsplit('\\').next()?)?;
+    [
+        format!("HKLM\\SOFTWARE\\Classes\\Installer\\Products\\{code}"),
+        format!("HKCU\\Software\\Microsoft\\Installer\\Products\\{code}"),
+    ]
+    .iter()
+    .filter_map(|key| open_key(key)?.get_value::<String, _>("ProductIcon").ok())
+    .find_map(|icon| icon_of(&icon))
+}
+
+/** Exe da pasta de instalação com o nome do programa ("Foo 2.1" → foo.exe). */
+fn main_exe(program: &Program) -> Option<PathBuf> {
+    let folder = Path::new(&program.install_location);
+    if program.install_location.len() <= 3 || !folder.is_absolute() {
+        return None;
+    }
+    let name = loose_name(&program.name).replace(' ', "");
+    std::fs::read_dir(folder)
+        .ok()?
+        .filter_map(Result::ok)
+        .map(|e| e.path())
+        .filter(|p| p.extension().is_some_and(|x| x.eq_ignore_ascii_case("exe")))
+        .filter_map(|p| {
+            let stem = loose_name(&p.file_stem()?.to_string_lossy()).replace(' ', "");
+            (stem.len() >= 3 && name.contains(&stem)).then_some((stem.len(), p))
+        })
+        .max_by_key(|(len, _)| *len)
+        .map(|(_, p)| p)
+}
+
+fn program_icon(program: &Program) -> Option<String> {
+    icon_of(&program.display_icon)
+        .or_else(|| installer_icon(program))
+        .or_else(|| winshell::file_icon(&main_exe(program)?))
+}
+
 pub fn list() -> Value {
     let programs = read_programs();
     let usage = usage_entries();
@@ -535,7 +592,7 @@ pub fn list() -> Value {
                 "installLocation": p.install_location,
                 "scope": p.scope,
                 "critical": is_critical(&p.name),
-                "icon": icon_of(&p.display_icon),
+                "icon": program_icon(p),
                 "lastUsedAt": last_used(p, &usage),
             })
         })
@@ -1114,6 +1171,19 @@ mod tests {
         assert_eq!(
             parse_command_line("C:\\Program Files\\App\\unins000.exe /x"),
             Some(("C:\\Program Files\\App\\unins000.exe".into(), "/x".into()))
+        );
+    }
+
+    #[test]
+    fn codigo_do_windows_installer() {
+        assert_eq!(
+            packed_product_code("{12345678-ABCD-EF01-2345-6789abcdef01}").as_deref(),
+            Some("87654321DCBA10FE32547698BADCFE10")
+        );
+        assert_eq!(packed_product_code("Discord"), None);
+        assert_eq!(
+            packed_product_code("{não-é-um-código-de-produto-do-windows}"),
+            None
         );
     }
 

@@ -78,7 +78,7 @@ describe("interpretCommandFeed", () => {
     ).toBe("Arquivos corrompidos foram encontrados e reparados.");
     const notFixed = interpretCommandFeed(lines("A proteção encontrou arquivos corrompidos."));
     expect(notFixed.tone).toBe("error");
-    expect(notFixed.message).toMatch(/DISM RestoreHealth/);
+    expect(notFixed.message).toMatch(/Reparar o Windows pela internet/);
   });
 
   it("acesso negado vira erro mesmo sem status", () => {

@@ -448,16 +448,16 @@ const SIM_RESULT: Record<string, string> = {
     return t("Configuração de adaptores listada.");
   },
   get flushdns() {
-    return t("Cache DNS liberado.");
+    return t("Endereços antigos esquecidos.");
   },
   get "renew-ip"() {
-    return t("IP renovado com êxito.");
+    return t("PC reconectado ao roteador.");
   },
   get winsock() {
-    return t("Winsock reiniciado — reinicie o PC.");
+    return t("Conexões restauradas. Reinicie o PC.");
   },
   get tcpip() {
-    return t("TCP/IP reiniciado — reinicie o PC.");
+    return t("Rede restaurada. Reinicie o PC.");
   },
   get speedtest() {
     return t("Download ≈ 94 Mbps.");

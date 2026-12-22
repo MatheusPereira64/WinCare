@@ -106,7 +106,7 @@ const MANUAL: Seed[] = [
     kind: "repair",
     action: "sfc",
     get title() {
-      return t("Arquivos do sistema verificados e reparados (SFC)");
+      return t("Arquivos do Windows conferidos e consertados");
     },
     durationMs: 14 * 60_000,
   },
@@ -139,7 +139,7 @@ const MANUAL: Seed[] = [
     kind: "repair",
     action: "dism-restore",
     get title() {
-      return t("Imagem do Windows restaurada (DISM)");
+      return t("Windows reparado pela internet");
     },
     durationMs: 22 * 60_000,
   },
@@ -149,7 +149,7 @@ const MANUAL: Seed[] = [
     kind: "check",
     action: "chkdsk",
     get title() {
-      return t("Disco verificado (CHKDSK)");
+      return t("Disco verificado");
     },
     durationMs: 6 * 60_000,
   },
@@ -171,7 +171,7 @@ const MANUAL: Seed[] = [
     kind: "repair",
     action: "dism-restore",
     get title() {
-      return t("Imagem do Windows restaurada (DISM)");
+      return t("Windows reparado pela internet");
     },
     ok: false,
     get detail() {
@@ -185,7 +185,7 @@ const MANUAL: Seed[] = [
     kind: "repair",
     action: "sfc",
     get title() {
-      return t("Arquivos do sistema verificados e reparados (SFC)");
+      return t("Arquivos do Windows conferidos e consertados");
     },
     durationMs: 17 * 60_000,
   },
@@ -195,7 +195,7 @@ const MANUAL: Seed[] = [
     kind: "repair",
     action: "flushdns",
     get title() {
-      return t("Cache de DNS limpo");
+      return t("Endereços antigos de sites esquecidos");
     },
   },
   {
@@ -229,7 +229,7 @@ const MANUAL: Seed[] = [
     kind: "repair",
     action: "wu-cache",
     get title() {
-      return t("Cache do Windows Update limpo");
+      return t("Windows Update destravado");
     },
   },
   {
@@ -248,7 +248,7 @@ const MANUAL: Seed[] = [
     kind: "check",
     action: "chkdsk",
     get title() {
-      return t("Disco verificado (CHKDSK)");
+      return t("Disco verificado");
     },
     durationMs: 5 * 60_000,
   },
@@ -364,49 +364,49 @@ const DEMO_TOOLS: Record<
     kind: "repair",
     action: "sfc",
     get title() {
-      return t("Arquivos do sistema verificados e reparados (SFC)");
+      return t("Arquivos do Windows conferidos e consertados");
     },
   },
   "dism-restore": {
     kind: "repair",
     action: "dism-restore",
     get title() {
-      return t("Imagem do Windows restaurada (DISM)");
+      return t("Windows reparado pela internet");
     },
   },
   "dism-scan": {
     kind: "check",
     action: "dism-scan",
     get title() {
-      return t("Imagem do Windows verificada (DISM ScanHealth)");
+      return t("Procura por danos no Windows inteiro");
     },
   },
   "dism-check": {
     kind: "check",
     action: "dism-check",
     get title() {
-      return t("Verificação rápida da imagem do Windows (DISM)");
+      return t("Verificação rápida do Windows");
     },
   },
   chkdsk: {
     kind: "check",
     action: "chkdsk",
     get title() {
-      return t("Disco verificado (CHKDSK)");
+      return t("Disco verificado");
     },
   },
   "chkdsk-fix": {
     kind: "repair",
     action: "chkdsk-fix",
     get title() {
-      return t("Correção do disco agendada (CHKDSK)");
+      return t("Correção do disco agendada");
     },
   },
   "wu-cache": {
     kind: "repair",
     action: "wu-cache",
     get title() {
-      return t("Cache do Windows Update limpo");
+      return t("Windows Update destravado");
     },
   },
   temp: {
@@ -428,35 +428,35 @@ const DEMO_TOOLS: Record<
     kind: "repair",
     action: "icon-cache",
     get title() {
-      return t("Cache de ícones e miniaturas recriado");
+      return t("Ícones e miniaturas consertados");
     },
   },
   flushdns: {
     kind: "repair",
     action: "flushdns",
     get title() {
-      return t("Cache de DNS limpo");
+      return t("Endereços antigos de sites esquecidos");
     },
   },
   "renew-ip": {
     kind: "repair",
     action: "renew-ip",
     get title() {
-      return t("Endereço IP renovado");
+      return t("PC reconectado ao roteador");
     },
   },
   winsock: {
     kind: "repair",
     action: "winsock",
     get title() {
-      return t("Winsock redefinido");
+      return t("Conexões dos programas restauradas");
     },
   },
   tcpip: {
     kind: "repair",
     action: "tcpip",
     get title() {
-      return t("Protocolo TCP/IP redefinido");
+      return t("Rede do Windows restaurada");
     },
   },
 };

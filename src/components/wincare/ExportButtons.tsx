@@ -100,7 +100,7 @@ export function ExportButtons({
           type="button"
           size="sm"
           variant="outline"
-          className="h-7 rounded-full px-2.5 text-xs"
+          className="h-8 rounded-full px-2.5 text-xs"
           title={f.title}
           disabled={disabled || busy !== null}
           onClick={() => void run(f.value)}

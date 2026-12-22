@@ -718,11 +718,11 @@ fn cleanup_job(dir: &Path, dry_run: bool) -> Outcome {
 }
 
 const FULL_CHECK_STEPS: [(&str, &str); 5] = [
-    ("sfc", "Verificar arquivos do sistema"),
-    ("dism-check", "DISM CheckHealth"),
-    ("dism-scan", "DISM ScanHealth"),
-    ("dism-restore", "Restaurar imagem do Windows"),
-    ("chkdsk", "Verificar disco"),
+    ("sfc", "Consertar arquivos do Windows"),
+    ("dism-check", "Ver se o Windows está danificado"),
+    ("dism-scan", "Procurar danos no Windows inteiro"),
+    ("dism-restore", "Reparar o Windows pela internet"),
+    ("chkdsk", "Procurar erros no disco"),
 ];
 
 fn full_check_job(dry_run: bool) -> Outcome {

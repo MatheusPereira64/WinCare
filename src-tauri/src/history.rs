@@ -538,24 +538,21 @@ pub fn short_list(names: &[String]) -> String {
 /** Ferramenta do catálogo (por id) → evento; None se não for manutenção. */
 fn tool_rule(id: &str) -> Option<(&'static str, String)> {
     Some(match id {
-        "sfc" => (
-            "repair",
-            t("Arquivos do sistema verificados e reparados (SFC)"),
-        ),
-        "dism-restore" => ("repair", t("Imagem do Windows restaurada (DISM)")),
-        "dism-scan" => ("check", t("Imagem do Windows verificada (DISM ScanHealth)")),
-        "dism-check" => ("check", t("Verificação rápida da imagem do Windows (DISM)")),
-        "chkdsk-fix" => ("repair", t("Correção do disco agendada (CHKDSK)")),
-        "chkdsk" => ("check", t("Disco verificado (CHKDSK)")),
-        "wu-cache" => ("repair", t("Cache do Windows Update limpo")),
+        "sfc" => ("repair", t("Arquivos do Windows conferidos e consertados")),
+        "dism-restore" => ("repair", t("Windows reparado pela internet")),
+        "dism-scan" => ("check", t("Procura por danos no Windows inteiro")),
+        "dism-check" => ("check", t("Verificação rápida do Windows")),
+        "chkdsk-fix" => ("repair", t("Correção do disco agendada")),
+        "chkdsk" => ("check", t("Disco verificado")),
+        "wu-cache" => ("repair", t("Windows Update destravado")),
         "temp" => ("cleanup", t("Arquivos temporários limpos")),
         "prefetch" => ("cleanup", t("Prefetch limpo")),
-        "icon-cache" => ("repair", t("Cache de ícones e miniaturas recriado")),
-        "optimize-drives" => ("optimize", t("Unidades otimizadas (TRIM/desfragmentação)")),
-        "flushdns" => ("repair", t("Cache de DNS limpo")),
-        "renew-ip" => ("repair", t("Endereço IP renovado")),
-        "winsock" => ("repair", t("Winsock redefinido")),
-        "tcpip" => ("repair", t("Protocolo TCP/IP redefinido")),
+        "icon-cache" => ("repair", t("Ícones e miniaturas consertados")),
+        "optimize-drives" => ("optimize", t("Discos otimizados")),
+        "flushdns" => ("repair", t("Endereços antigos de sites esquecidos")),
+        "renew-ip" => ("repair", t("PC reconectado ao roteador")),
+        "winsock" => ("repair", t("Conexões dos programas restauradas")),
+        "tcpip" => ("repair", t("Rede do Windows restaurada")),
         _ => return None,
     })
 }

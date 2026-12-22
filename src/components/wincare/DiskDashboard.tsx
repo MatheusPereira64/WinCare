@@ -322,7 +322,7 @@ export function DiskDashboard({ compact = false }: { compact?: boolean }) {
                 type="button"
                 size="sm"
                 variant="ghost"
-                className="h-7 rounded-full text-primary"
+                className="h-8 rounded-full text-primary"
                 disabled={!recycleBytes || emptying}
                 onClick={() => setConfirm(true)}
               >
@@ -336,7 +336,7 @@ export function DiskDashboard({ compact = false }: { compact?: boolean }) {
             bytes={data?.sizes.downloads ?? 0}
             total={data?.usedBytes ?? 1}
             action={
-              <Button asChild size="sm" variant="ghost" className="h-7 rounded-full text-primary">
+              <Button asChild size="sm" variant="ghost" className="h-8 rounded-full text-primary">
                 <Link to="/limpeza">{t("Revisar")}</Link>
               </Button>
             }

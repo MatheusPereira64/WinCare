@@ -7,7 +7,7 @@ Central de manutenção do Windows com interface moderna. O WinCare reúne diagn
 
 [Code signing policy](docs/code-signing-policy.md) · [Privacidade](docs/code-signing-policy.md#privacy-policy)
 
-![Dashboard do WinCare](docs/screenshots/dashboard.png)
+![Tela inicial do WinCare](docs/screenshots/dashboard.png)
 
 ## Prévias das telas
 
@@ -49,13 +49,13 @@ Central de manutenção do Windows com interface moderna. O WinCare reúne diagn
 | ---------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
 | ![Opções de bandeja, abrir com o Windows e alertas em segundo plano](docs/screenshots/bandeja-alertas.png) | ![Introdução da primeira execução com o que o WinCare faz e nunca faz](docs/screenshots/primeira-execucao.png) |
 
-| Aparência personalizável                                                                                              | Outro tema e layout                                                                                |
-| --------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| ![Temas prontos, modo claro/escuro/Windows, cor de destaque, fundo e layouts prontos](docs/screenshots/aparencia.png) | ![Dashboard com o tema Floresta e o layout Compacto](docs/screenshots/dashboard-tema-floresta.png) |
+| Aparência personalizável                                                                                              | Outro tema e layout                                                                             |
+| --------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| ![Temas prontos, modo claro/escuro/Windows, cor de destaque, fundo e layouts prontos](docs/screenshots/aparencia.png) | ![Início com o tema Floresta e o layout Compacto](docs/screenshots/dashboard-tema-floresta.png) |
 
-| Configurações                                                                       | Tema claro                                                       |
-| ----------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| ![Preferências, zoom, segurança e atualizações](docs/screenshots/configuracoes.png) | ![Dashboard no tema claro](docs/screenshots/dashboard-claro.png) |
+| Configurações                                                                       | Tema claro                                                    |
+| ----------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| ![Preferências, zoom, segurança e atualizações](docs/screenshots/configuracoes.png) | ![Início no tema claro](docs/screenshots/dashboard-claro.png) |
 
 As imagens usam dados simulados (modo demonstração). A matriz responsiva (1024×640, 1366×768 e 1920×1080, incluindo os diálogos) fica em [`docs/screenshots/responsivo/`](docs/screenshots/responsivo/).
 
@@ -99,6 +99,20 @@ npm run wincare:package
 ```
 
 Saída: `tauri-release/WinCare-Windows-x64.exe` e `tauri-release/WinCare-Windows-x64.zip`.
+
+---
+
+### Depois de publicar: avisar a Microsoft
+
+Enquanto o WinCare não tem assinatura, o Defender pode marcar uma versão nova como suspeita por engano. A cada release:
+
+1. Abra [Enviar um arquivo para análise](https://www.microsoft.com/wdsi/filesubmission) e entre como **Software developer**
+2. Envie o `WinCare-Windows-x64.exe` baixado da release e marque que a detecção está errada (_Incorrectly detected_)
+3. Quando a análise terminar, a correção chega aos computadores pelas definições do Defender
+
+### Página oficial
+
+Fica em [`docs/index.html`](docs/index.html). Para publicar: **Settings → Pages → Deploy from a branch → `main` / `docs`**. O endereço passa a ser `https://matheuspereira64.github.io/WinCare/`.
 
 ---
 
@@ -179,10 +193,11 @@ O menu tem oito telas. **Ferramentas** reúne Reparo, Redes, Sistema, Monitorame
 
 ### Reparo
 
-- Verificação de arquivos do sistema (`sfc /scannow`)
-- DISM CheckHealth, ScanHealth e RestoreHealth
-- Verificação de disco (`chkdsk`) e correção com confirmação
-- Limpeza do cache do Windows Update
+Agrupado pelo problema, com o comando em **Detalhes técnicos**:
+
+- **O Windows trava ou mostra erros:** ver se está danificado, consertar arquivos (`sfc /scannow`) e reparar pela internet (`DISM`)
+- **O Windows não atualiza:** destravar o Windows Update
+- **O disco pode estar com erro:** procurar (`chkdsk`) e corrigir, com confirmação
 - **Ponto de restauração** manual e automático antes de DISM RestoreHealth, `chkdsk /f` e resets de rede. Se falhar, a ação não roda sem a sua confirmação
 
 ### Limpeza
@@ -212,7 +227,7 @@ Status SMART, espaço por unidade e informações dos volumes.
 
 ### Sistema
 
-**Bateria** (só em notebooks): saúde em %, desgaste, ciclos de carga, capacidade e autonomia estimada, gráfico da capacidade mês a mês e dicas de energia, lidos do `powercfg /batteryreport`. "Relatório completo" abre o relatório HTML do Windows. Também aparece um resumo no Dashboard.
+**Bateria** (só em notebooks): saúde em %, desgaste, ciclos de carga, capacidade e autonomia estimada, gráfico da capacidade mês a mês e dicas de energia, lidos do `powercfg /batteryreport`. "Relatório completo" abre o relatório HTML do Windows.
 
 **Dispositivos e drivers:** lista os dispositivos com erro no Gerenciador de Dispositivos, com o motivo em português e o que fazer, e botões para o Gerenciador de Dispositivos e o Windows Update.
 

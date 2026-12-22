@@ -17,7 +17,7 @@ export const Route = createFileRoute("/reparo")({
       { property: "og:title", content: t("Ferramentas de reparo do Windows | WinCare") },
       {
         property: "og:description",
-        content: t("SFC, DISM e chkdsk em um clique, sem abrir o CMD."),
+        content: t("Conserte o Windows e o disco sem digitar comandos."),
       },
     ],
   }),
@@ -25,7 +25,7 @@ export const Route = createFileRoute("/reparo")({
     <ToolSection
       title={t("Reparo")}
       icon={Wrench}
-      subtitle={t("Correção de arquivos do sistema, imagem do Windows e disco.")}
+      subtitle={t("Escolha o que está acontecendo com o seu PC.")}
       categories={["repair"]}
       leading={<FullCheckCard />}
     />

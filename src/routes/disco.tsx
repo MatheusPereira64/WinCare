@@ -135,7 +135,7 @@ function DiskPage() {
       <ToolSection
         embedded
         title={t("Diagnóstico de armazenamento")}
-        subtitle={t("Consultas SMART e de espaço executadas diretamente no Windows.")}
+        subtitle={t("Confere os discos direto no Windows.")}
         categories={["disk"]}
       />
     </div>

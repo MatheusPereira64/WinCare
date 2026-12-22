@@ -103,20 +103,20 @@ const check = (name, ok, detail) => {
     // 1. Tela Reparo pelo botão.
     await page.click('a[href$="/ferramentas"]');
     await page.click('main a[href$="/reparo"]');
-    await page.waitForSelector('button[aria-label="Executar Verificar disco (somente leitura)"]', {
+    await page.waitForSelector('button[aria-label="Executar Procurar erros no disco"]', {
       timeout: 20_000,
     });
     const text = await page.evaluate(() => document.body.innerText);
     const names = [
-      "Verificar arquivos do sistema",
+      "Consertar arquivos do Windows",
       "Criar ponto de restauração",
-      "Limpar cache do Windows Update",
+      "Destravar o Windows Update",
     ];
     const shown = names.filter((n) => text.includes(n));
     check("Tela Reparo lista as ferramentas", shown.length >= 2, shown.join(", "));
     check("Sem aviso de função indisponível", !/Ainda não disponível/.test(text));
 
-    await page.click('button[aria-label="Executar Verificar disco (somente leitura)"]');
+    await page.click('button[aria-label="Executar Procurar erros no disco"]');
     // Sem administrador o CHKDSK responde na hora (acesso negado); com, analisa o C:.
     await page.waitForFunction(
       () => !document.querySelector('button[aria-label^="Executando"]'),
@@ -124,9 +124,16 @@ const check = (name, ok, detail) => {
       { timeout: 30 * 60_000 },
     );
     await sleep(500);
-    const after = await page.evaluate(() => document.body.innerText);
+    const card = page.getByRole("article", { name: "Procurar erros no disco" });
+    await card.getByRole("button", { name: "Resposta do Windows" }).click();
+    await sleep(300);
+    const after = await card.innerText();
     const chkdskShown = /CHKDSK|chkdsk|Acesso negado|privil|NTFS|sistema de arquivos/i.test(after);
-    check("CHKDSK rodou pelo botão e a saída aparece na tela", chkdskShown);
+    check(
+      "CHKDSK rodou pelo botão e a saída aparece no cartão",
+      chkdskShown,
+      after.split("\n").slice(-2).join(" "),
+    );
 
     // 2. Saída ao vivo, linha a linha.
     const chk = await runLive(page, catalogCommand("chkdsk"));

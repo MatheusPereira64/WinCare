@@ -177,7 +177,7 @@ export function ProcessList({
                     type="button"
                     variant="ghost"
                     size="sm"
-                    className="h-7 rounded-full px-2 text-xs text-primary"
+                    className="h-8 rounded-full px-2 text-xs text-primary"
                     aria-label={t("Encerrar {name}", { name: p.name })}
                     onClick={() => setTarget(p)}
                   >

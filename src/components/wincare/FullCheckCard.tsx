@@ -29,7 +29,7 @@ const FULL_CHECK_TOOL: Tool = {
     return t("Verificação completa");
   },
   get description() {
-    return t("SFC, DISM e verificação de disco em sequência.");
+    return t("Conserta os arquivos do Windows e confere o disco, um depois do outro.");
   },
   command: "",
   category: "repair",
@@ -160,7 +160,7 @@ export function FullCheckCard() {
         icon={ShieldCheck}
         title={t("Verificação completa")}
         description={t(
-          "Executa em sequência SFC, DISM CheckHealth, ScanHealth, RestoreHealth e a verificação de disco, com uma única barra de progresso.",
+          "Não sabe por onde começar? Conserta os arquivos do Windows e confere o disco, tudo em sequência.",
         )}
         actions={
           <>
@@ -219,7 +219,7 @@ export function FullCheckCard() {
       >
         <p>
           {t(
-            "Roda SFC, DISM (incluindo o reparo da imagem) e verificação de disco, em sequência. Pode levar de 30 minutos a mais de 1 hora; dá para continuar usando o PC.",
+            "Conserta os arquivos do Windows, baixa da Microsoft as partes danificadas e confere o disco. Pode levar de 30 minutos a mais de 1 hora; dá para continuar usando o PC.",
           )}
         </p>
         <p>{t("O Windows pode pedir permissão de administrador em cada etapa.")}</p>
