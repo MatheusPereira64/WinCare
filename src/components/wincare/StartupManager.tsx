@@ -1,19 +1,19 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Loader2, RefreshCw, Rocket } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import { BootTimesPanel } from "@/components/wincare/BootTimesPanel";
+import { BootTimesPanel, useBootTimes } from "@/components/wincare/BootTimesPanel";
 import { Switch } from "@/components/ui/switch";
 import { ConfirmModal } from "@/components/wincare/ConfirmModal";
 import { StartupAppIcon } from "@/components/wincare/StartupAppIcon";
 import { StartupChangeBanner } from "@/components/wincare/StartupChangeBanner";
-import { StartupDiagnosisCard } from "@/components/wincare/StartupDiagnosisCard";
+import { StartupHero } from "@/components/wincare/StartupHero";
 import { getNative, isNative, SIMULATED_STARTUP } from "@/lib/wincare/bridge";
 
 import { impactText, diagnoseStartup, enrichStartupItems } from "@/lib/wincare/startupAdvice";
+import { formatBytes } from "@/lib/wincare/report";
 import { invalidateSystemData } from "@/lib/wincare/systemData";
-import type { Tone } from "@/lib/wincare/tone";
 import type { StartupItem } from "@/lib/wincare/types";
 import { useResource } from "@/lib/wincare/useResource";
 import { PageHeader } from "./PageHeader";
@@ -22,25 +22,6 @@ import { EmptyState, LoadingState, ResourceView } from "./States";
 import { StatusBadge } from "./StatusBadge";
 
 import { t, tn } from "@/lib/i18n";
-const LOCATION_LABEL: Record<StartupItem["location"], string> = {
-  get "hkcu-run"() {
-    return t("Usuário");
-  },
-  get "hklm-run"() {
-    return t("Sistema");
-  },
-  get "startup-folder"() {
-    return t("Pasta Inicializar");
-  },
-};
-
-const IMPACT_TONE: Record<NonNullable<StartupItem["impact"]>, Tone> = {
-  high: "danger",
-  medium: "warning",
-  low: "success",
-  unknown: "neutral",
-};
-
 function sortStartup(items: StartupItem[]) {
   const adviceRank: Record<string, number> = { disable: 0, consider: 1, keep: 2 };
   const impactRank: Record<string, number> = { high: 0, medium: 1, low: 2, unknown: 3 };
@@ -54,6 +35,20 @@ function sortStartup(items: StartupItem[]) {
     if (ai !== bi) return ai - bi;
     return (b.memMb ?? 0) - (a.memMb ?? 0);
   });
+}
+
+const isSystemItem = (item: StartupItem) => item.location === "hklm-run" || !!item.requiresAdmin;
+
+/** As partes da lista: cada programa aparece uma vez só. */
+function groupStartup(items: StartupItem[], suggested: Set<string>) {
+  const on = items.filter((i) => i.enabled);
+  const keep = (i: StartupItem) => (i.recommendation ?? "keep") === "keep";
+  return {
+    suggested: on.filter((i) => suggested.has(i.id)),
+    optional: on.filter((i) => !suggested.has(i.id) && !keep(i)),
+    keep: on.filter((i) => !suggested.has(i.id) && keep(i)),
+    off: items.filter((i) => !i.enabled),
+  };
 }
 
 async function loadStartup() {
@@ -94,7 +89,7 @@ export function StartupManager() {
     );
 
   const toggle = async (item: StartupItem, enabled: boolean) => {
-    if (item.location === "hklm-run" || item.requiresAdmin) {
+    if (isSystemItem(item)) {
       toast.info(t("Este item vale para todos os usuários"), {
         description: t("Reinicie o WinCare como administrador para alterá-lo."),
       });
@@ -130,12 +125,6 @@ export function StartupManager() {
     } finally {
       setBusyId(null);
     }
-  };
-
-  const disableById = async (id: string) => {
-    const item = items.find((i) => i.id === id);
-    if (!item || !item.enabled) return;
-    await toggle(item, false);
   };
 
   const disableSuggested = async () => {
@@ -178,169 +167,242 @@ export function StartupManager() {
     }
   };
 
-  const active = items.filter((i) => i.enabled).length;
   const ready = status === "ready";
+  const boots = useBootTimes();
+  const groups = useMemo(() => groupStartup(sorted, new Set(suggestedIds)), [sorted, suggestedIds]);
+  const maxMem = Math.max(1, ...items.filter((i) => i.enabled).map((i) => i.memMb ?? 0));
+  const row = (item: StartupItem, suggested = false) => (
+    <StartupRow
+      key={item.id}
+      item={item}
+      maxMem={maxMem}
+      suggested={suggested}
+      busy={busyId === item.id}
+      locked={!!busyId}
+      onToggle={(v) => void toggle(item, v)}
+    />
+  );
 
   return (
     <div className="space-y-6" data-wincare-startup>
       <PageHeader
         icon={Rocket}
         title={t("Inicialização")}
-        subtitle={t(
-          "Programas que abrem junto com o Windows: a principal causa de PC lento ao ligar.",
-        )}
-        badges={
-          ready && (
-            <StatusBadge>
-              {t("{active} de {total} ativos", { active, total: items.length })}
-            </StatusBadge>
-          )
-        }
+        subtitle={t("Quanto o PC demora para ligar e quais programas abrem sozinhos.")}
         actions={
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            className="rounded-full"
-            onClick={() => void refresh()}
-            disabled={status === "loading" || refreshing}
-          >
-            {status === "loading" || refreshing ? (
-              <Loader2 className="animate-spin" />
-            ) : (
-              <RefreshCw />
-            )}
-            {t("Atualizar")}
-          </Button>
+          status !== "loading" && (
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              className="rounded-full"
+              onClick={() => void refresh()}
+              disabled={refreshing}
+            >
+              {refreshing ? <Loader2 className="animate-spin" /> : <RefreshCw />}
+              {t("Atualizar")}
+            </Button>
+          )
         }
       />
 
       <StartupChangeBanner />
 
-      <BootTimesPanel />
-
-      {ready && items.length > 0 && (
-        <StartupDiagnosisCard
-          diagnosis={diagnosis}
-          busyId={busyId}
-          onDisable={(id) => void disableById(id)}
-          onDisableSuggested={() => setConfirmBulk(true)}
+      {status !== "error" && (
+        <StartupHero
+          diagnosis={ready ? diagnosis : null}
+          boots={boots}
+          action={
+            ready &&
+            suggestedIds.length > 1 && (
+              <Button
+                type="button"
+                size="lg"
+                disabled={!!busyId}
+                onClick={() => setConfirmBulk(true)}
+              >
+                {t("Não abrir mais os {length} sugeridos", { length: suggestedIds.length })}
+              </Button>
+            )
+          }
         />
       )}
 
       <ResourceView
         resource={resource}
         errorTitle={t("Não foi possível ler a inicialização")}
-        loading={
-          <LoadingState
-            label={t("Lendo o registro, a pasta Inicializar e o uso de memória…")}
-            rows={5}
-          />
-        }
+        loading={<LoadingState label={t("Vendo quais programas abrem sozinhos…")} rows={5} />}
         isEmpty={(list) => list.length === 0}
         empty={
           <EmptyState
             icon={Rocket}
             title={t("Nenhum programa abre com o Windows")}
-            description={t("Não encontramos itens no registro nem na pasta Inicializar.")}
+            description={t("O PC liga só com o Windows. Não há o que tirar daqui.")}
           />
         }
       >
         {() => (
-          <ul className="grid gap-3" aria-label={t("Programas na inicialização")}>
-            {sorted.map((item) => {
-              const systemItem = item.location === "hklm-run" || !!item.requiresAdmin;
-              return (
-                <li key={item.id}>
-                  <Panel padding="sm" className="gap-0">
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="flex min-w-0 items-center gap-3">
-                        <StartupAppIcon src={item.iconDataUrl} name={item.name || t("Programa")} />
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <h3 className="truncate font-semibold">
-                              {item.name || t("Programa sem nome")}
-                            </h3>
-                            {item.impact && impactText(item) && (
-                              <StatusBadge
-                                tone={IMPACT_TONE[item.impact]}
-                                title={
-                                  item.impactMeasured
-                                    ? t("Pela memória que usa agora neste PC")
-                                    : t("Fama do programa: não foi medido neste PC")
-                                }
-                              >
-                                {impactText(item)}
-                              </StatusBadge>
-                            )}
-                          </div>
-                          <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                            {item.running && (item.memMb ?? 0) > 0
-                              ? `${item.memMb} MB`
-                              : item.enabled
-                                ? t("Não está na memória agora")
-                                : LOCATION_LABEL[item.location]}
-                            {item.enabled && item.running && (item.memMb ?? 0) > 0
-                              ? ` · ${LOCATION_LABEL[item.location]}`
-                              : ""}
-                          </p>
-                        </div>
-                      </div>
-                      <div className="flex shrink-0 items-center gap-3">
-                        {busyId === item.id && (
-                          <Loader2
-                            aria-hidden
-                            className="size-4 animate-spin text-muted-foreground"
-                          />
-                        )}
-                        {item.enabled && item.recommendation && item.recommendation !== "keep" && (
-                          <span
-                            className={`hidden text-xs @md/main:inline ${
-                              item.recommendation === "disable"
-                                ? "text-destructive"
-                                : "text-warning"
-                            }`}
-                            title={item.recommendationReason}
-                          >
-                            {item.recommendation === "disable"
-                              ? t("Sugestão: desativar")
-                              : t("Vale avaliar")}
-                          </span>
-                        )}
-                        {systemItem && !item.enabled && (
-                          <span className="text-xs text-warning">{t("Requer administrador")}</span>
-                        )}
-                        <Switch
-                          checked={item.enabled}
-                          disabled={busyId === item.id || systemItem}
-                          onCheckedChange={(v) => void toggle(item, v)}
-                          aria-label={t("{name} abre com o Windows", { name: item.name })}
-                        />
-                      </div>
-                    </div>
-                  </Panel>
-                </li>
-              );
-            })}
-          </ul>
+          <div className="space-y-6">
+            {groups.suggested.length > 0 && (
+              <StartupGroup
+                title={t("Podem parar de abrir sozinhos")}
+                hint={t("Continuam instalados: você abre quando quiser usar.")}
+              >
+                {groups.suggested.map((item) => row(item, true))}
+              </StartupGroup>
+            )}
+            {groups.optional.length > 0 && (
+              <StartupGroup
+                title={t("Você decide")}
+                hint={t("Deixe ligados só os que usa logo que o PC liga.")}
+              >
+                {groups.optional.map((item) => row(item))}
+              </StartupGroup>
+            )}
+            {groups.keep.length > 0 && (
+              <StartupGroup
+                title={t("Melhor deixar como está")}
+                hint={t("Fazem parte do Windows, do hardware ou valem para todos os usuários.")}
+              >
+                {groups.keep.map((item) => row(item))}
+              </StartupGroup>
+            )}
+            {groups.off.length > 0 && (
+              <StartupGroup title={t("Não abrem mais sozinhos")}>
+                {groups.off.map((item) => row(item))}
+              </StartupGroup>
+            )}
+          </div>
         )}
       </ResourceView>
 
+      {boots && <BootTimesPanel data={boots} />}
+
       <ConfirmModal
         open={confirmBulk}
-        title={t("Desativar os programas pesados?")}
-        confirmLabel={t("Desativar na inicialização")}
+        title={t("Parar de abrir estes programas?")}
+        confirmLabel={t("Não abrir mais")}
         onConfirm={() => void disableSuggested()}
         onCancel={() => setConfirmBulk(false)}
       >
         <p>
-          {t("Vamos desativar")}{" "}
-          {tn(suggestedIds.length, "{n} programa que atrasa", "{n} programas que atrasam")}{" "}
           {t(
-            "a inicialização. Eles deixam de abrir com o Windows — você ainda pode abri-los quando quiser.",
+            "{list} deixam de abrir com o Windows. Continuam instalados, e dá para voltar atrás.",
+            {
+              list: groups.suggested.map((i) => i.name).join(", "),
+            },
           )}
         </p>
       </ConfirmModal>
     </div>
+  );
+}
+
+function StartupGroup({
+  title,
+  hint,
+  children,
+}: {
+  title: string;
+  hint?: string;
+  children: ReactNode;
+}) {
+  return (
+    <Panel>
+      <div>
+        <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
+        {hint && <p className="mt-0.5 text-sm text-muted-foreground">{hint}</p>}
+      </div>
+      <ul aria-label={title} className="divide-y divide-border/60">
+        {children}
+      </ul>
+    </Panel>
+  );
+}
+
+function StartupRow({
+  item,
+  maxMem,
+  suggested,
+  busy,
+  locked,
+  onToggle,
+}: {
+  item: StartupItem;
+  /** O que mais usa memória na lista: o tamanho cheio da barra. */
+  maxMem: number;
+  suggested: boolean;
+  busy: boolean;
+  locked: boolean;
+  onToggle: (enabled: boolean) => void;
+}) {
+  const name = item.name || t("Programa sem nome");
+  const system = isSystemItem(item);
+  const mem = item.enabled && item.running ? (item.memMb ?? 0) : 0;
+  return (
+    <li className="flex items-center gap-x-4 gap-y-2 py-3 first:pt-0 last:pb-0">
+      <StartupAppIcon src={item.iconDataUrl} name={name} size={36} />
+      <div className="min-w-0 flex-1">
+        <h3 className="truncate font-medium">{name}</h3>
+        {item.enabled && item.recommendationReason && (
+          <p className="text-sm text-muted-foreground">{item.recommendationReason}</p>
+        )}
+      </div>
+      {mem > 0 ? (
+        <div
+          className="hidden w-36 shrink-0 @2xl/main:block"
+          title={t("Memória que o programa usa agora neste PC")}
+        >
+          <p className="text-right text-sm tabular-nums">
+            {t("{size} de memória", {
+              size: mem < 1024 ? `${Math.round(mem)} MB` : formatBytes(mem * 1024 ** 2),
+            })}
+          </p>
+          <div aria-hidden className="mt-1.5 h-2 overflow-hidden rounded-full bg-foreground/10">
+            <div
+              className="h-full rounded-full bg-data-2"
+              style={{ width: `${Math.max(3, (mem / maxMem) * 100)}%` }}
+            />
+          </div>
+        </div>
+      ) : (
+        item.enabled &&
+        impactText(item) && (
+          <StatusBadge
+            tone="neutral"
+            className="hidden shrink-0 @2xl/main:inline-flex"
+            title={t("Fama do programa: não foi medido neste PC")}
+          >
+            {impactText(item)}
+          </StatusBadge>
+        )
+      )}
+      {busy ? (
+        <Loader2 aria-hidden className="size-5 shrink-0 animate-spin text-muted-foreground" />
+      ) : suggested ? (
+        <Button
+          type="button"
+          size="sm"
+          variant="secondary"
+          className="shrink-0 rounded-full"
+          disabled={locked}
+          aria-label={t("Não abrir mais {name}", { name })}
+          onClick={() => onToggle(false)}
+        >
+          {t("Não abrir mais")}
+        </Button>
+      ) : system ? (
+        <span className="shrink-0 text-xs text-muted-foreground">
+          {t("Precisa de administrador")}
+        </span>
+      ) : (
+        <Switch
+          checked={item.enabled}
+          disabled={locked}
+          onCheckedChange={onToggle}
+          aria-label={t("{name} abre com o Windows", { name })}
+        />
+      )}
+    </li>
   );
 }

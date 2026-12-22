@@ -11,7 +11,7 @@ const PAGES: [link: string, heading: string][] = [
   ["Configurações", "Configurações"],
   ["Início", "Início"],
 ];
-const TOOLS = ["Reparo", "Redes", "Sistema", "Monitoramento", "Agendamento", "Logs"];
+const TOOLS = ["Reparo", "Internet", "Sistema", "Monitoramento", "Agendamento", "Logs"];
 
 test("a barra lateral leva a todas as páginas", async ({ page }) => {
   await openRoute(page, "/");
@@ -82,4 +82,54 @@ test("tema e layout prontos mudam cores e layout e continuam depois de reabrir",
   await expect(html).toHaveAttribute("data-density", "compact");
   await page.getByRole("button", { name: "Restaurar aparência padrão" }).click();
   await expect(html).not.toHaveAttribute("data-accent", /.+/);
+});
+
+test("busca do topo acha uma ferramenta e abre pronta para usar", async ({ page }) => {
+  await openRoute(page, "/");
+  await page.keyboard.press("Control+k");
+  const dialog = page.getByRole("dialog", { name: "Buscar no WinCare" });
+  await dialog.getByRole("combobox").fill("danificado");
+  await expect(dialog.getByRole("option").first()).toContainText(
+    "Ver se o Windows está danificado",
+  );
+  await page.keyboard.press("Enter");
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("heading", { level: 1, name: "Ferramentas" })).toBeVisible();
+  await expect(
+    page
+      .getByRole("region", { name: "Você procurou por" })
+      .getByRole("button", { name: "Executar Ver se o Windows está danificado" }),
+  ).toBeVisible();
+});
+
+test("Admin Console tem menu próprio, nada escolhido, e o Home volta ao normal", async ({
+  page,
+}) => {
+  await openRoute(page, "/");
+  const banner = page.getByRole("banner");
+  const nav = page.getByRole("navigation").first();
+  await banner.getByRole("button", { name: "Trocar de modo" }).click();
+  await banner.getByRole("link", { name: /^WinCare Admin Console/ }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Comandos" })).toBeVisible();
+  await expect(page.getByText("Escolha um comando")).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Limpeza" })).toHaveCount(0);
+  await nav.getByRole("link", { name: "Logs" }).click();
+  await expect(nav.getByRole("link", { name: "Comandos" })).toBeVisible();
+  await banner.getByRole("button", { name: "Trocar de modo" }).click();
+  await banner
+    .getByRole("link", { name: /^WinCare Home/ })
+    .last()
+    .click();
+  await expect(nav.getByRole("link", { name: "Limpeza" })).toBeVisible();
+});
+
+test("sino mostra os avisos e zera o contador ao abrir", async ({ page }) => {
+  await openRoute(page, "/");
+  const banner = page.getByRole("banner");
+  await banner.getByRole("button", { name: /^Notificações: \d+ novas?$/ }).click();
+  const panel = banner.getByRole("region", { name: "Notificações" });
+  await expect(panel.getByRole("link").first()).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(panel).toBeHidden();
+  await expect(banner.getByRole("button", { name: "Notificações", exact: true })).toBeVisible();
 });

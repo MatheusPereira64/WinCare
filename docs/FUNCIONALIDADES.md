@@ -15,7 +15,7 @@ Inventário das telas e ferramentas do aplicativo. Para instalar e rodar o app, 
 
 ## Como cada ferramenta funciona
 
-Toda ação do catálogo (Reparo, Limpeza, Disco, Sistema, Redes) tem:
+Toda ação do catálogo (Reparo, Limpeza, Disco, Sistema, Internet) tem:
 
 - Nome e descrição em português
 - Nível de risco: **Seguro**, **Atenção** ou **Avançado**
@@ -45,9 +45,15 @@ Visão geral do PC, atualizada a cada poucos segundos.
 - Hostname, sistema e build
 - **Recomendações:** motor único para o app todo — espaço por unidade, SMART, Defender, temperatura, memória, inicialização pesada ou com programas novos, Windows Update atrasado, temporários, CPU, queda de saúde, PC sem reiniciar e manutenção sem agendamento. Cada uma pode ser **adiada por 1 ou 7 dias** ou **ignorada** (com “Desfazer”); as escondidas ficam em “Adiadas e ignoradas”, no fim da lista, com “Restaurar”. Regras completas em [design-system.md](design-system.md#5-recomendações)
 
+### Em todas as telas
+
+- **Topo:** é a própria barra da janela (arrastar, minimizar, maximizar e fechar), com busca (Ctrl + K), botão para resolver um problema, notificações (os mesmos avisos de “O que resolver” e versão nova do WinCare) e a troca entre **WinCare Home** e **WinCare Admin Console**
+- **Rodapé:** memória, processador e disco agora, com as leituras que o app já faz
+- **WinCare Admin Console (`/console`):** menu próprio, todos os comandos com a linha exata de cada um, Sistema, Monitoramento, Logs, Reparo, Internet e Agendamento. As confirmações e os pontos de restauração continuam valendo
+
 ### 2. Ferramentas (`/ferramentas`)
 
-Para quando algo específico não funciona. Leva a Reparo, Redes, Sistema, Monitoramento, Agendamento e Logs; dentro delas, o topo da janela tem o caminho de volta.
+Para quando algo específico não funciona. Leva a Reparo, Internet, Sistema, Monitoramento, Agendamento e Logs; dentro delas, o topo da janela tem o caminho de volta.
 
 - **Diagnóstico por sintoma:** “PC lento”, “jogo travando”, “esquenta”, “sem espaço”, “demora para ligar”, “internet ruim”
 - Ferramentas **favoritas**
@@ -148,7 +154,9 @@ Bateria, dispositivos com problema, atalhos das consoles do Windows e energia.
 | Desligar em 1 hora          | `shutdown /s /t 3600`                         | Avançado |
 | Cancelar desligamento       | `shutdown /a`                                 | Seguro   |
 
-### 9. Redes (`/redes`)
+### 9. Internet (`/redes`)
+
+No topo, a velocidade medida e para que ela serve (filmes, jogos, chamadas e envio de arquivos), calculado só a partir do último teste. Em **Está com problema?**, a pessoa escolhe o que está acontecendo e vê os passos em ordem.
 
 Ferramentas agrupadas pelo problema (“A internet está lenta ou cai”, “A internet parou de funcionar”, “O Wi‑Fi está ruim”). Os testes mais técnicos ficam em **Avançado**.
 
@@ -298,6 +306,7 @@ No WinCare em Electron a janela travava ao abrir uma aba por dois motivos (as re
 | **Alt + 1 … 8**             | Abre as páginas na ordem da barra lateral (Início … Histórico)                                            |
 | **Alt + 0**                 | Abre as Configurações                                                                                     |
 | **?** ou **F1**             | Mostra a lista de atalhos (também no botão de teclado da barra superior e em Exibir → Atalhos de teclado) |
+| **Ctrl + K**                | Abre a busca de telas, ferramentas e configurações                                                        |
 | **Ctrl + B**                | Recolhe / expande a barra lateral (em janela estreita, abre por cima do conteúdo)                         |
 | **Ctrl + +** / **Ctrl + −** | Aumenta / diminui o zoom da interface (app desktop; também Ctrl + roda do mouse)                          |
 | **Ctrl + 0**                | Volta o zoom para 100%                                                                                    |
@@ -331,6 +340,7 @@ No WinCare em Electron a janela travava ao abrir uma aba por dois motivos (as re
 | Rota             | Tela                                                     |
 | ---------------- | -------------------------------------------------------- |
 | `/`              | Início                                                   |
+| `/console`       | WinCare Admin Console: todos os comandos                 |
 | `/ferramentas`   | Ferramentas (leva às telas abaixo que não estão no menu) |
 | `/monitoramento` | Monitoramento                                            |
 | `/reparo`        | Reparo                                                   |
@@ -338,7 +348,7 @@ No WinCare em Electron a janela travava ao abrir uma aba por dois motivos (as re
 | `/disco`         | Disco                                                    |
 | `/inicializacao` | Inicialização                                            |
 | `/sistema`       | Sistema                                                  |
-| `/redes`         | Redes                                                    |
+| `/redes`         | Internet                                                 |
 | `/historico`     | Histórico de manutenção (antes e depois)                 |
 | `/logs`          | Logs                                                     |
 | `/configuracoes` | Configurações                                            |

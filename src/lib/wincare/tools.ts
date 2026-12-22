@@ -669,6 +669,7 @@ export const TOOLS: Tool[] = [
 /** Agrupamento visual de cada página; o que não estiver listado cai em "Outras". */
 /** Ferramentas que a tela já mostra num card próprio: ficam fora da lista "Outras". */
 export const SHOWN_ELSEWHERE = new Set([
+  "speedtest", // a tela Internet já mede no topo
   "temp", // está na lista da Limpeza, com tamanho e confirmação
   "shutdown-1",
   "shutdown-5",
@@ -779,7 +780,7 @@ export const TOOL_GROUPS: Partial<
       get hint() {
         return t("Só testam: não alteram nada.");
       },
-      ids: ["speedtest", "ping-google"],
+      ids: ["ping-google", "tracert-google"],
     },
     {
       get label() {
@@ -804,7 +805,7 @@ export const TOOL_GROUPS: Partial<
         return t("Úteis quando o suporte da internet pedir.");
       },
       advanced: true,
-      ids: ["ping-cloudflare", "dns-google", "dns-cloudflare", "tracert-google", "ipconfig-all"],
+      ids: ["ping-cloudflare", "dns-google", "dns-cloudflare", "ipconfig-all"],
     },
   ],
 };

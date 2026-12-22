@@ -430,6 +430,8 @@ fn show_main(app: &AppHandle) {
     );
     let built = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
         .title("WinCare")
+        // O topo do app é a barra da janela (arrastar e botões em WindowControls.tsx).
+        .decorations(false)
         .inner_size(1280.0, 800.0)
         .min_inner_size(900.0, 600.0)
         .initialization_script(&script)

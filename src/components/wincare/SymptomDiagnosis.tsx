@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Stethoscope } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { getNative } from "@/lib/wincare/bridge";
 import { diagnoseSymptom, SYMPTOMS, type Finding } from "@/lib/wincare/intelligence";
 import { handleRovingKeyDown } from "@/lib/wincare/roving";
@@ -67,34 +67,33 @@ export function SymptomDiagnosis({ info }: { info: SystemInfo }) {
       <PanelHeader
         icon={Stethoscope}
         title={t("O que está acontecendo?")}
-        description={t(
-          "Escolha o sintoma. O WinCare cruza CPU, memória, disco, inicialização e os processos reais — não é uma lista genérica.",
-        )}
+        description={t("Escolha o que você percebeu e veja a causa provável neste PC.")}
       />
 
       <div
         role="radiogroup"
         aria-label={t("Sintoma")}
-        className="flex flex-wrap gap-2"
+        className="grid gap-3 @lg/main:grid-cols-2 @4xl/main:grid-cols-3"
         onKeyDown={(e) => handleRovingKeyDown(e)}
       >
         {SYMPTOMS.map((s, index) => (
-          <Button
+          <button
             key={s.id}
             type="button"
-            size="sm"
             role="radio"
             aria-checked={symptom === s.id}
             tabIndex={symptom === s.id || (!symptom && index === 0) ? 0 : -1}
-            variant={symptom === s.id ? "default" : "outline"}
-            className="h-auto rounded-full px-3 py-1.5 text-left text-xs"
+            className={cn(
+              "rounded-xl border p-4 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              symptom === s.id
+                ? "border-primary bg-primary/15"
+                : "border-border/60 bg-card/60 hover:border-primary/50 hover:bg-primary/5",
+            )}
             onClick={() => setSymptom(s.id)}
           >
-            <span>
-              <span className="block font-medium">{s.title}</span>
-              <span className="block font-normal text-[10px] opacity-80">{s.hint}</span>
-            </span>
-          </Button>
+            <span className="block font-medium">{s.title}</span>
+            <span className="mt-0.5 block text-xs text-muted-foreground">{s.hint}</span>
+          </button>
         ))}
       </div>
 

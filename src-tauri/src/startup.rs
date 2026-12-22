@@ -275,6 +275,27 @@ fn icon_for(item: &Value) -> Option<String> {
     None
 }
 
+/** Memória e quantidade de processos de um programa aberto. */
+type Usage = (u64, u32);
+
+/**
+ * Uso de um item entre os processos com o mesmo nome. Opera e Opera GX são os dois
+ * "opera.exe": vale primeiro o que roda da pasta do item. `shared`: outro item da
+ * lista tem o mesmo nome, então sem achar pela pasta não dá para dizer de quem é.
+ */
+fn usage_of(processes: &[(PathBuf, u64)], folders: &[PathBuf], shared: bool) -> Option<Usage> {
+    let sum = |list: Vec<&(PathBuf, u64)>| {
+        (!list.is_empty()).then(|| (list.iter().map(|p| p.1).sum(), list.len() as u32))
+    };
+    let lower = |p: &Path| PathBuf::from(p.to_string_lossy().to_lowercase());
+    let folders: Vec<PathBuf> = folders.iter().map(|f| lower(f)).collect();
+    let own = processes
+        .iter()
+        .filter(|(exe, _)| folders.iter().any(|f| lower(exe).starts_with(f)))
+        .collect();
+    sum(own).or_else(|| (!shared).then(|| sum(processes.iter().collect())).flatten())
+}
+
 /** Lista para a tela: itens + processo aberto, memória e ícone. */
 pub fn list() -> Vec<Value> {
     let mut items = collect();
@@ -282,13 +303,17 @@ pub fn list() -> Vec<Value> {
         return items;
     };
     sys.refresh_processes(ProcessesToUpdate::All, true);
-    let mut by_name: HashMap<String, (u64, u32)> = HashMap::new();
+    let mut by_name: HashMap<String, Vec<(PathBuf, u64)>> = HashMap::new();
     for p in sys.processes().values() {
         let name = p.name().to_string_lossy().to_lowercase();
         let stem = name.strip_suffix(".exe").unwrap_or(&name).to_string();
-        let entry = by_name.entry(stem).or_default();
-        entry.0 += p.memory();
-        entry.1 += 1;
+        let exe = p.exe().map(Path::to_path_buf).unwrap_or_default();
+        by_name.entry(stem).or_default().push((exe, p.memory()));
+    }
+    let mut same_name: HashMap<String, u32> = HashMap::new();
+    for item in &items {
+        let stem = exe_stem(item["command"].as_str().unwrap_or("")).to_lowercase();
+        *same_name.entry(stem).or_default() += 1;
     }
     winshell::com_init();
     for item in &mut items {
@@ -298,7 +323,16 @@ pub fn list() -> Vec<Value> {
         let stem = if stem.is_empty() { name.clone() } else { stem };
         let hit = by_name
             .get(&stem.to_lowercase())
-            .or_else(|| by_name.get(&name.to_lowercase()));
+            .or_else(|| by_name.get(&name.to_lowercase()))
+            .and_then(|processes| {
+                let folders: Vec<PathBuf> = icon_candidates(&command)
+                    .iter()
+                    .filter_map(|file| file.parent().map(Path::to_path_buf))
+                    .filter(|folder| !folder.as_os_str().is_empty())
+                    .collect();
+                let shared = same_name.get(&stem.to_lowercase()).is_some_and(|n| *n > 1);
+                usage_of(processes, &folders, shared)
+            });
         item["processName"] = json!(stem);
         item["running"] = json!(hit.is_some());
         item["memMb"] = json!(hit
@@ -399,6 +433,21 @@ mod tests {
         );
         assert_eq!(exe_stem("C:\\Tools\\setup.exe /run"), "setup");
         assert_eq!(exe_stem("rundll32 foo"), "");
+    }
+
+    #[test]
+    fn memoria_separa_programas_com_o_mesmo_nome() {
+        let p = |s: &str| PathBuf::from(s);
+        let open = [
+            (p("C:\\Apps\\Opera GX\\opera.exe"), 100),
+            (p("C:\\Apps\\Opera GX\\120\\opera.exe"), 50),
+        ];
+        let gx = [p("c:\\apps\\opera gx")];
+        let normal = [p("C:\\Apps\\Opera")];
+        assert_eq!(usage_of(&open, &gx, true), Some((150, 2)));
+        assert_eq!(usage_of(&open, &normal, true), None);
+        // Sozinho na lista: o nome basta, mesmo rodando de outra pasta.
+        assert_eq!(usage_of(&open, &normal, false), Some((150, 2)));
     }
 
     #[test]

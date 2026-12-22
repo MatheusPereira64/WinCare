@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 
 import { recordHealth } from "@/lib/wincare/bridge";
 import { computeHealth, publishHealth } from "@/lib/wincare/health";
+import { publishRecommendations } from "@/lib/wincare/notices";
 import { onPageVisible, pageHidden } from "@/lib/wincare/pageVisibility";
 import { invalidateSystemData } from "@/lib/wincare/systemData";
 import type { SystemInfo } from "@/lib/wincare/types";
@@ -31,12 +32,14 @@ function Collector() {
 
 /** `paused`: janela que some sem o navegador avisar (painel da bandeja). */
 export function HealthPublisher({ info, paused }: { info: SystemInfo; paused?: boolean }) {
-  const { all, ready, unread } = useRecommendations(info);
+  const { all, active, ready, unread } = useRecommendations(info);
   const health = ready ? computeHealth(all, unread) : null;
   const score = health?.score ?? null;
 
   useEffect(() => {
-    if (health) publishHealth(health);
+    if (!health) return;
+    publishHealth(health);
+    publishRecommendations(active);
   });
 
   useEffect(() => {

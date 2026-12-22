@@ -455,7 +455,7 @@ export function diagnoseSymptom(
       id: "dns",
       tone: "ok",
       title: t("Teste a conexão"),
-      detail: t("Em Redes, meça a velocidade e veja se a internet responde."),
+      detail: t("Em Internet, meça a velocidade e veja se a internet responde."),
       href: "/redes",
       action: t("Testar rede"),
     });

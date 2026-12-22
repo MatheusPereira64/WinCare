@@ -9,10 +9,12 @@ import {
   Scripts,
 } from "@tanstack/react-router";
 import { Fragment, useEffect, useRef, type ReactNode } from "react";
-import { Loader2, Moon, SearchX, Shield, ShieldCheck, Sun } from "lucide-react";
+import { Loader2, Moon, SearchX, ShieldCheck, Sun } from "lucide-react";
 import { toast } from "sonner";
 
 import appCss from "../styles.css?url";
+import appLogo from "@/assets/wincare-icon.png";
+import { AppSearch } from "@/components/wincare/AppSearch";
 import { AppSidebar } from "@/components/wincare/AppSidebar";
 import { SidebarProvider, SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
@@ -32,12 +34,19 @@ import { PageLoadingOverlay } from "@/components/wincare/PageLoading";
 import { useContentLoading } from "@/lib/wincare/useContentLoading";
 import { EmptyState, ErrorState } from "@/components/wincare/States";
 import { StatusBadge } from "@/components/wincare/StatusBadge";
+import { hasWindowControls, WindowControls } from "@/components/wincare/WindowControls";
+import { cn } from "@/lib/utils";
+import { StatusBar } from "@/components/wincare/StatusBar";
 import { ZoomController, ZoomIndicator } from "@/components/wincare/ZoomController";
 import { FirstRunWizard } from "@/components/wincare/FirstRunWizard";
 import { TrayBridge } from "@/components/wincare/TrayBridge";
 import { ProgramUpdateWatcher } from "@/components/wincare/ProgramUpdateWatcher";
 import { KeyboardShortcuts, ShortcutsButton } from "@/components/wincare/KeyboardShortcuts";
-import { isToolPage, pageTitle as pageTitleFor } from "@/lib/wincare/navigation";
+import { NoticesMenu, TroubleshootButton, WorkspaceMenu } from "@/components/wincare/TopBarMenus";
+import { publishAppUpdate } from "@/lib/wincare/notices";
+import { clearTargetsOutside } from "@/lib/wincare/appSearch";
+import { syncWorkspace, useWorkspace } from "@/lib/wincare/workspace";
+import { CONSOLE_ITEM, isToolPage, pageTitle as pageTitleFor } from "@/lib/wincare/navigation";
 import { INERT_MARKER } from "@/lib/wincare/useFocusTrap";
 import { initLocale, t, useLocale } from "@/lib/i18n";
 
@@ -135,6 +144,7 @@ function RootShell({ children }: { children: ReactNode }) {
       <>
         <HeadContent />
         {children}
+        <WindowControls />
       </>
     );
   }
@@ -185,6 +195,8 @@ function TopBar() {
   const { native, elevated, restartAsAdmin } = useAdmin();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const pageTitle = pageTitleFor(pathname);
+  const admin = useWorkspace() === "admin";
+  const covered = useCovered();
 
   const handleRestartAsAdmin = async () => {
     const out = await restartAsAdmin();
@@ -206,65 +218,84 @@ function TopBar() {
   return (
     // Container query na própria barra: os selos somem conforme o espaço real
     // (barra lateral aberta, zoom e escala do Windows entram na conta).
-    <header className="@container/topbar sticky top-0 z-[60] flex h-14 shrink-0 items-center gap-2 border-b border-border/50 bg-background/70 px-3 backdrop-blur-md pointer-events-auto sm:gap-3 sm:px-4 short:h-12">
-      <SidebarTrigger className="shrink-0 rounded-lg" />
-      <div className="flex min-w-0 items-center gap-2.5 whitespace-nowrap">
-        <span className="hidden shrink-0 text-sm font-semibold tracking-tight @md/topbar:inline">
-          WinCare
+    <header
+      inert={covered || undefined}
+      {...(covered ? { [INERT_MARKER]: "" } : {})}
+      // Arrasta a janela por qualquer espaço vazio; dois cliques maximizam.
+      data-tauri-drag-region="deep"
+      className={cn(
+        "@container/topbar relative z-[62] flex h-14 shrink-0 items-center gap-2 border-b border-border/60 bg-tint-primary px-3 pointer-events-auto select-none sm:gap-3 sm:px-4 short:h-12",
+        // Lugar dos botões da janela.
+        hasWindowControls() && "pr-36 sm:pr-36",
+      )}
+    >
+      <SidebarTrigger className="shrink-0 rounded-md" />
+      <Link
+        to={admin ? CONSOLE_ITEM.url : "/"}
+        aria-label={admin ? "WinCare Admin Console" : "WinCare Home"}
+        className="flex shrink-0 items-center gap-2.5 rounded-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden"
+      >
+        <img
+          src={appLogo}
+          alt=""
+          width={32}
+          height={32}
+          className="size-8 rounded-lg object-cover short:size-7"
+          draggable={false}
+        />
+        <span className="text-lg font-semibold tracking-tight">WinCare</span>
+        <span className="hidden rounded-full bg-foreground/10 px-2.5 py-0.5 text-[11px] font-semibold tracking-wide @lg/topbar:inline">
+          {admin ? "ADMIN CONSOLE" : "HOME"}
         </span>
-        {pageTitle && (
-          <>
-            <span className="hidden text-muted-foreground/40 @md/topbar:inline" aria-hidden>
-              /
-            </span>
-            {isToolPage(pathname) && (
-              <>
-                <Link
-                  to="/ferramentas"
-                  className="shrink-0 rounded-sm text-sm text-muted-foreground hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden"
-                >
-                  {t("Ferramentas")}
-                </Link>
-                <span className="text-muted-foreground/40" aria-hidden>
-                  /
-                </span>
-              </>
-            )}
-            <span className="truncate text-sm text-muted-foreground">{pageTitle}</span>
-          </>
-        )}
-      </div>
-      <div className="ml-auto flex min-w-0 items-center gap-2">
+      </Link>
+      {!admin && isToolPage(pathname) && (
+        <div className="hidden min-w-0 items-center gap-2 text-sm whitespace-nowrap @md/topbar:flex">
+          <span className="text-muted-foreground/40" aria-hidden>
+            /
+          </span>
+          <Link
+            to="/ferramentas"
+            className="shrink-0 rounded-sm text-muted-foreground hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden"
+          >
+            {t("Ferramentas")}
+          </Link>
+          <span className="hidden text-muted-foreground/40 @5xl/topbar:inline" aria-hidden>
+            /
+          </span>
+          <span className="hidden truncate text-muted-foreground @5xl/topbar:inline">
+            {pageTitle}
+          </span>
+        </div>
+      )}
+      <div className="ml-auto flex min-w-0 items-center gap-1">
         <RunningIndicator />
         {!isNative() && (
-          <StatusBadge tone="primary" dot className="hidden shrink-0 @3xl/topbar:inline-flex">
+          <StatusBadge tone="primary" dot className="mr-2 hidden shrink-0 @5xl/topbar:inline-flex">
             {t("Demonstração")}
           </StatusBadge>
         )}
         {native && elevated === true && (
-          <StatusBadge tone="success" className="hidden shrink-0 @2xl/topbar:inline-flex">
+          <StatusBadge tone="success" className="hidden shrink-0 @5xl/topbar:inline-flex">
             <ShieldCheck aria-hidden className="size-3 shrink-0" /> {t("Administrador")}
-          </StatusBadge>
-        )}
-        {native && elevated === false && (
-          <StatusBadge tone="warning" className="hidden shrink-0 @3xl/topbar:inline-flex">
-            <Shield aria-hidden className="size-3 shrink-0" /> {t("Usuário padrão")}
           </StatusBadge>
         )}
         {native && elevated === false && (
           <Button
             variant="secondary"
             size="sm"
-            className="shrink-0 rounded-full"
+            className="shrink-0 rounded-md"
             title={t("Reabrir como administrador")}
             aria-label={t("Reabrir como administrador")}
             onClick={() => void handleRestartAsAdmin()}
           >
             <ShieldCheck className="size-4" />
-            <span className="hidden @2xl/topbar:inline">{t("Reabrir como admin")}</span>
+            <span className="hidden @6xl/topbar:inline">{t("Reabrir como admin")}</span>
           </Button>
         )}
         <ZoomIndicator />
+        <AppSearch />
+        <TroubleshootButton />
+        <NoticesMenu />
         <ShortcutsButton />
         <Button
           variant="ghost"
@@ -276,6 +307,7 @@ function TopBar() {
         >
           {theme === "dark" ? <Sun /> : <Moon />}
         </Button>
+        <WorkspaceMenu />
       </div>
     </header>
   );
@@ -293,6 +325,10 @@ function StartupUpdateCheck() {
   useEffect(() => {
     void getNative()?.setBackgroundSettings?.({ checkUpdates: autoCheckUpdates });
   }, [autoCheckUpdates]);
+
+  useEffect(() => {
+    publishAppUpdate(info?.updateAvailable ? info.latestVersion : null);
+  }, [info]);
 
   const handleConfirm = () => {
     if (!info?.canAutoUpdate) {
@@ -328,6 +364,8 @@ function RouteUiGuard() {
   const { setOpenMobile, setOpenOverlay } = useSidebar();
 
   useEffect(() => {
+    syncWorkspace(pathname);
+    clearTargetsOutside(pathname);
     setOpenMobile(false);
     setOpenOverlay(false);
     unlockUi();
@@ -365,13 +403,17 @@ function SkipLink() {
   );
 }
 
+/** Barra lateral aberta por cima: o resto fica inerte (teclado e Narrador). */
+function useCovered() {
+  const { isMobile, openMobile, openOverlay } = useSidebar();
+  return isMobile ? openMobile : openOverlay;
+}
+
 function AppContentColumn() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const scrollerRef = useRef<HTMLDivElement>(null);
   const firstRender = useRef(true);
-  const { isMobile, openMobile, openOverlay } = useSidebar();
-  // Barra lateral aberta por cima: o resto fica inerte (teclado e Narrador).
-  const covered = isMobile ? openMobile : openOverlay;
+  const covered = useCovered();
 
   // Quem rola é a área de conteúdo (não a janela): cada página abre no topo,
   // e o foco vai para o título da nova página (depois de a barra devolver o foco).
@@ -387,11 +429,10 @@ function AppContentColumn() {
 
   return (
     <div
-      className="relative z-0 flex h-svh min-w-0 flex-1 flex-col overflow-hidden"
+      className="relative z-0 flex min-w-0 flex-1 flex-col overflow-hidden"
       inert={covered || undefined}
       {...(covered ? { [INERT_MARKER]: "" } : {})}
     >
-      <TopBar />
       <main
         id="conteudo"
         tabIndex={-1}
@@ -462,9 +503,13 @@ function AppRoot() {
           Altura travada na janela: o cabeçalho fica fixo e só o conteúdo rola,
           então o carregamento e os avisos ficam sempre na área visível.
         */}
-        <div className="flex h-svh w-full bg-background">
-          <AppSidebar />
-          <AppContentColumn />
+        <div className="flex h-svh w-full min-w-0 flex-col bg-background">
+          <TopBar />
+          <div className="flex min-h-0 flex-1">
+            <AppSidebar />
+            <AppContentColumn />
+          </div>
+          <StatusBar />
         </div>
         <Toaster containerAriaLabel={t("Notificações")} />
         <StartupUpdateCheck />

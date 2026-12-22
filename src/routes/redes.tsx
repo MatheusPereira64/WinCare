@@ -1,13 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Network } from "lucide-react";
+import { Globe } from "lucide-react";
+import { GuidedTools } from "@/components/wincare/GuidedTools";
 import { NetworkDashboard } from "@/components/wincare/NetworkDashboard";
-import { ToolSection } from "@/components/wincare/ToolSection";
+import { PageHeader } from "@/components/wincare/PageHeader";
 
 import { t } from "@/lib/i18n";
-/**
- * Só ToolSection + tools fixos — sem card de probe com campo de texto.
- * (No Electron, o leading com input travava a UI ao abrir a aba.)
- */
 export const Route = createFileRoute("/redes")({
   head: () => ({
     meta: [
@@ -25,13 +22,23 @@ export const Route = createFileRoute("/redes")({
       },
     ],
   }),
-  component: () => (
-    <ToolSection
-      title={t("Redes")}
-      icon={Network}
-      subtitle={t("Escolha o que está acontecendo com a sua internet.")}
-      categories={["network"]}
-      leading={<NetworkDashboard />}
-    />
-  ),
+  component: InternetPage,
 });
+
+function InternetPage() {
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        icon={Globe}
+        title={t("Internet")}
+        subtitle={t("Veja se a sua internet dá conta do que você faz e resolva problemas.")}
+      />
+      <NetworkDashboard />
+      <GuidedTools
+        category="network"
+        title={t("Está com problema?")}
+        description={t("Escolha o que está acontecendo e siga os passos.")}
+      />
+    </div>
+  );
+}

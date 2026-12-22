@@ -3,10 +3,15 @@ import {
   ArrowDown,
   ArrowUp,
   Cable,
-  Gauge,
-  Loader2,
-  Network,
+  CheckCircle2,
+  CircleAlert,
+  CircleX,
+  Clapperboard,
+  Gamepad2,
+  Gauge as GaugeIcon,
   RefreshCw,
+  Upload,
+  Video,
   Wifi,
   WifiOff,
 } from "lucide-react";
@@ -16,6 +21,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { useRevealOnArrival } from "@/lib/wincare/useRevealOnArrival";
 import { formatAge, formatDecimal, formatRate } from "@/lib/wincare/format";
+import { internetFit, speedHeadline, type Fit, type Speed } from "@/lib/wincare/internetFit";
 import { formatBytes } from "@/lib/wincare/report";
 import {
   networkStatus,
@@ -25,6 +31,8 @@ import {
 } from "@/lib/wincare/systemTools";
 import { useHistory, usePollingStatus } from "@/lib/wincare/useLive";
 import { AreaChart } from "./AreaChart";
+import { Gauge } from "./Gauge";
+import { IconChip } from "./IconChip";
 import { Panel } from "./Panel";
 import { ChartSkeleton } from "./States";
 
@@ -62,15 +70,40 @@ function saveHistory(list: SavedTest[]) {
 const formatMbps = (mbps: number | undefined) =>
   mbps === undefined ? "—" : formatDecimal(mbps, mbps >= 100 ? 0 : 1);
 
-/** Anel do velocímetro: escala logarítmica (10 Mbps a 1 Gbps ocupam o anel todo). */
+const LEVEL = {
+  good: {
+    tint: "bg-tint-success",
+    text: "text-success",
+    icon: CheckCircle2,
+    word: () => t("Dá conta"),
+  },
+  limited: {
+    tint: "bg-tint-warning",
+    text: "text-warning",
+    icon: CircleAlert,
+    word: () => t("Mais ou menos"),
+  },
+  poor: {
+    tint: "bg-tint-danger",
+    text: "text-destructive",
+    icon: CircleX,
+    word: () => t("Difícil"),
+  },
+} as const;
+
+const FIT_ICON = { movies: Clapperboard, games: Gamepad2, calls: Video, upload: Upload } as const;
+const FIT_COLOR: Record<Fit["id"], string> = {
+  movies: "text-data-1",
+  games: "text-data-2",
+  calls: "text-data-3",
+  upload: "text-data-4",
+};
+
+/** Arco do velocímetro: escala logarítmica (10 Mbps a 1 Gbps ocupam o anel todo). */
 const ringFraction = (mbps: number) =>
   Math.max(0.02, Math.min(1, Math.log10(Math.max(1, mbps)) / 3));
 
-/**
- * Rede em dashboard: tipo de conexão, tráfego ao vivo (download e upload com
- * total desde que o PC ligou) e teste de velocidade com comparativo dos
- * últimos testes.
- */
+/** Internet: velocidade medida, para que ela serve e o que passa pela rede agora. */
 export function NetworkDashboard() {
   const { data: net, settled } = usePollingStatus<NetworkStatus>(networkStatus, 2000);
   // Até a 1ª leitura: esqueleto no cartão da conexão e no tráfego.
@@ -113,214 +146,227 @@ export function NetworkDashboard() {
       ? { ok: true, ...history[history.length - 1] }
       : null;
   const adapter = net?.adapter;
-  const ConnIcon = !adapter?.connected ? WifiOff : adapter.kind === "wifi" ? Wifi : Cable;
+  const offline = !!adapter && !adapter.connected;
+  const ConnIcon = offline ? WifiOff : adapter?.kind === "wifi" ? Wifi : Cable;
   const peak = useMemo(() => Math.max(64 * 1024, ...down, ...up), [down, up]);
   const maxTest = Math.max(1, ...history.map((t) => t.downloadMbps));
+  const speed: Speed | null = shown && {
+    latencyMs: shown.latencyMs ?? 0,
+    downloadMbps: shown.downloadMbps ?? 0,
+    uploadMbps: shown.uploadMbps ?? 0,
+  };
+  const verdict = speed && speedHeadline(speed.downloadMbps);
+  const tint = running
+    ? "bg-tint-primary"
+    : offline
+      ? "bg-tint-danger"
+      : verdict
+        ? LEVEL[verdict.level].tint
+        : "bg-card";
 
   return (
-    <Panel variant="hero" padding="lg" className="gap-5">
-      <div className="flex items-center gap-3">
-        <Network aria-hidden className="size-6 text-primary" />
-        <h2 className="text-xl font-semibold tracking-tight">{t("Rede")}</h2>
-      </div>
-
-      <div className="grid gap-5 @5xl/main:grid-cols-2">
-        <div className="space-y-4">
-          {loading ? (
-            <div
-              role="status"
-              aria-live="polite"
-              className="overflow-hidden rounded-2xl border border-border/60 bg-card/70 shadow-sm"
-            >
-              <span className="sr-only">{t("Lendo a conexão…")}</span>
-              <div
-                aria-hidden
-                className="flex items-center gap-3 border-b border-border/50 px-4 py-3"
-              >
-                <Skeleton className="size-6 shrink-0 rounded-md" />
-                <div className="flex-1 space-y-1.5">
-                  <Skeleton className="h-3.5 w-32 rounded-full" />
-                  <Skeleton delay={90} className="h-2.5 w-24 rounded-full" />
-                </div>
-              </div>
-              <div aria-hidden className="space-y-2.5 px-4 py-3">
-                <Skeleton delay={180} className="h-3 w-11/12 rounded-full" />
-                <Skeleton delay={270} className="h-2.5 w-3/5 rounded-full" />
-              </div>
-            </div>
-          ) : (
-            <div
-              className={cn(
-                "overflow-hidden rounded-2xl border border-border/60 bg-card/70 shadow-sm",
-                reveal && "animate-content-in",
-              )}
-            >
-              <div className="flex items-center gap-3 border-b border-border/50 px-4 py-3">
-                <ConnIcon aria-hidden className="size-6 shrink-0 text-muted-foreground" />
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold">{adapter?.name || t("Rede")}</p>
-                  <p className="truncate text-xs text-muted-foreground">
-                    {!adapter
-                      ? t("Lendo a conexão…")
-                      : !adapter.connected
-                        ? t("Sem conexão")
-                        : adapter.kind === "wifi"
-                          ? t("Wi-Fi{v}", { v: adapter.ssid ? ` · ${adapter.ssid}` : "" })
-                          : t("Conexão cabeada")}
-                  </p>
-                </div>
-              </div>
-              <div className="space-y-2 px-4 py-3 text-sm text-muted-foreground">
-                <p>
-                  {adapter?.kind === "ethernet"
-                    ? t("Conectado por cabo: o tráfego até o roteador não passa pelo ar.")
-                    : adapter?.kind === "wifi"
-                      ? t("Conectado sem fio: paredes e distância do roteador afetam a velocidade.")
-                      : t("Nenhum adaptador de rede ativo.")}
-                </p>
-                <p className="text-xs">
-                  {[
-                    adapter?.ip && `IP ${adapter.ip}`,
-                    adapter?.linkSpeed &&
-                      t("link de {linkSpeed}", { linkSpeed: adapter.linkSpeed }),
-                    adapter?.description,
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </p>
-              </div>
-            </div>
-          )}
-
-          <div className="grid gap-3 @md/main:grid-cols-2">
-            <TrafficCard
-              label={t("Download")}
-              icon={ArrowDown}
-              total={net?.totalReceived ?? null}
-              rate={net?.downBps ?? null}
-              values={down}
-              peak={peak}
-              tone="text-success"
-              loading={loading}
-              reveal={reveal}
-            />
-            <TrafficCard
-              label={t("Upload")}
-              icon={ArrowUp}
-              total={net?.totalSent ?? null}
-              rate={net?.upBps ?? null}
-              values={up}
-              peak={peak}
-              tone="text-chart-3"
-              loading={loading}
-              reveal={reveal}
+    <div className="space-y-4">
+      <Panel className={cn("bg-none transition-colors duration-500 @2xl/main:p-8", tint)}>
+        <div className="flex flex-col items-center gap-x-12 gap-y-6 @2xl/main:flex-row">
+          <div className={cn(running && "animate-pulse")}>
+            <Gauge
+              value={speed && !running ? ringFraction(speed.downloadMbps) * 100 : 0}
+              color="var(--data-5)"
+              main={running ? "…" : speed ? formatMbps(speed.downloadMbps) : "—"}
+              detail={t("Mbps para baixar")}
+              label={
+                running
+                  ? t("Medindo a velocidade da internet")
+                  : speed
+                    ? t("{n} Mbps para baixar", { n: formatMbps(speed.downloadMbps) })
+                    : t("Velocidade ainda não medida")
+              }
             />
           </div>
-          <p className="text-xs text-muted-foreground" aria-live="polite">
-            {running
-              ? t(
-                  "O teste de conexão está baixando e enviando dados agora: o pico no gráfico é esse tráfego.",
-                )
-              : t(
-                  "Tráfego real das placas de rede, medido a cada 2 segundos (não é o resultado do teste). Totais desde que o PC ligou.",
-                )}
-          </p>
-        </div>
-
-        <div className="space-y-4">
-          <h3 className="text-lg font-semibold tracking-tight">{t("Teste a sua conexão")}</h3>
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-4">
-            <SpeedRing mbps={shown?.downloadMbps ?? 0} running={running} hasResult={!!shown} />
-            <div className="min-w-0 flex-1 basis-56 space-y-4">
-              <dl className="grid grid-cols-3 gap-3 text-sm">
-                <Metric label={t("Latência")} value={shown ? `${shown.latencyMs} ms` : "—"} />
-                <Metric
-                  label={t("Download")}
-                  value={shown ? `${formatMbps(shown.downloadMbps)} Mbps` : "—"}
-                />
-                <Metric
-                  label={t("Upload")}
-                  value={shown ? `${formatMbps(shown.uploadMbps)} Mbps` : "—"}
-                />
-              </dl>
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                <Button
-                  type="button"
-                  size="lg"
-                  className="rounded-full px-6 font-semibold shadow-md shadow-primary/25 transition-[transform,box-shadow] hover:-translate-y-px hover:shadow-lg hover:shadow-primary/30 active:translate-y-0 active:scale-[0.98] active:shadow-sm disabled:shadow-none"
-                  disabled={running}
-                  onClick={() => void run()}
-                >
-                  {running ? (
-                    <Loader2 className="animate-spin" />
-                  ) : shown ? (
-                    <RefreshCw />
-                  ) : (
-                    <Gauge />
-                  )}
-                  {running ? t("Testando…") : shown ? t("Testar de novo") : t("Iniciar teste")}
-                </Button>
-                {shown && "at" in shown && shown.at && !running && (
-                  <span className="text-xs text-muted-foreground">
-                    {t("Último teste {when}", { when: formatAge(shown.at) })}
-                  </span>
-                )}
-              </div>
-            </div>
-          </div>
-          {last && !last.ok && <p className="text-sm text-destructive">{last.reason}</p>}
-
-          <div className="rounded-2xl border border-border/60 bg-card/70 p-4 shadow-sm">
-            <div className="mb-3 flex items-center justify-between gap-2">
-              <p className="text-sm font-semibold">{t("Comparativo dos últimos testes")}</p>
-              <span className="text-xs text-muted-foreground">{t("Download (Mbps)")}</span>
-            </div>
-            {history.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                {t("Faça um teste: os próximos aparecem aqui para comparar horários e dias.")}
+          <div className="w-full min-w-0 flex-1 space-y-4">
+            <div>
+              <h2 className="text-2xl font-semibold tracking-tight text-balance @xl/main:text-3xl">
+                {running
+                  ? t("Medindo a sua internet…")
+                  : offline
+                    ? t("Este PC está sem internet")
+                    : verdict
+                      ? verdict.title
+                      : t("Qual é a velocidade da sua internet?")}
+              </h2>
+              <p className="mt-1.5 text-base text-muted-foreground" aria-live="polite">
+                {running
+                  ? t("Leva alguns segundos. Baixa e envia cerca de 33 MB.")
+                  : offline
+                    ? t("Veja abaixo o que tentar.")
+                    : speed
+                      ? t("{up} Mbps para enviar · resposta em {ms} ms · medida {when}", {
+                          up: formatMbps(speed.uploadMbps),
+                          ms: speed.latencyMs,
+                          when: formatAge(shown?.at ?? Date.now()),
+                        })
+                      : t("Faça um teste para saber para que ela serve. Usa cerca de 33 MB.")}
               </p>
-            ) : (
-              <ul
-                className="flex h-36 items-end gap-2"
-                aria-label={t("Velocidade de download dos últimos testes")}
-              >
-                {history.map((entry) => (
-                  <li key={entry.at} className="flex min-w-0 flex-1 flex-col items-center gap-1">
-                    <span className="text-[11px] font-semibold tabular-nums">
-                      {Math.round(entry.downloadMbps)}
-                    </span>
-                    <span
-                      className="w-full max-w-10 rounded-t-md bg-gradient-to-t from-primary-solid to-primary-glow"
-                      style={{ height: `${Math.max(6, (entry.downloadMbps / maxTest) * 88)}px` }}
-                      aria-hidden
-                    />
-                    <span className="sr-only">
-                      {t("{downloadMbps} Mbps de download, {uploadMbps} de upload, {at}", {
-                        downloadMbps: Math.round(entry.downloadMbps),
-                        uploadMbps: Math.round(entry.uploadMbps),
-                        at: formatAge(entry.at),
-                      })}
-                    </span>
-                    <span
-                      aria-hidden
-                      className="w-full truncate text-center text-[10px] text-muted-foreground"
-                    >
-                      {new Date(entry.at).toLocaleDateString(intlLocale(), {
-                        day: "2-digit",
-                        month: "2-digit",
-                      })}
-                    </span>
-                  </li>
-                ))}
-              </ul>
+            </div>
+            {last && !last.ok && !running && (
+              <p className="text-sm text-destructive">{last.reason}</p>
+            )}
+            {!running && !offline && (
+              <Button type="button" size="lg" onClick={() => void run()}>
+                {speed ? <RefreshCw /> : <GaugeIcon />}
+                {speed ? t("Testar de novo") : t("Iniciar teste")}
+              </Button>
             )}
           </div>
-          <p className="text-xs text-muted-foreground">
-            {t("Servidor Cloudflare. Cada teste usa cerca de 33 MB de dados.")}
-          </p>
         </div>
-      </div>
-    </Panel>
+      </Panel>
+
+      {speed && !running && !offline && (
+        <ul
+          aria-label={t("Para que a sua internet serve")}
+          className="grid gap-4 @xl/main:grid-cols-2 @4xl/main:grid-cols-4"
+        >
+          {internetFit(speed).map((fit) => {
+            const Icon = FIT_ICON[fit.id];
+            const { icon: Mark, text, word } = LEVEL[fit.level];
+            return (
+              <li key={fit.id}>
+                <Panel padding="sm" className="h-full gap-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <Icon aria-hidden className={cn("size-6", FIT_COLOR[fit.id])} />
+                    <span className={cn("flex items-center gap-1.5 text-sm font-medium", text)}>
+                      <Mark aria-hidden className="size-4.5" /> {word()}
+                    </span>
+                  </div>
+                  <div>
+                    <p className="font-semibold">{fit.title}</p>
+                    <p className="mt-0.5 text-sm text-muted-foreground">{fit.detail}</p>
+                  </div>
+                </Panel>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      <Panel>
+        <div className="flex flex-wrap items-center gap-3">
+          {loading ? (
+            <div role="status" className="flex items-center gap-3">
+              <span className="sr-only">{t("Lendo a conexão…")}</span>
+              <Skeleton aria-hidden className="size-10 rounded-xl" />
+              <Skeleton aria-hidden className="h-4 w-48 rounded-full" />
+            </div>
+          ) : (
+            <>
+              <IconChip icon={ConnIcon} tone={offline ? "danger" : "primary"} />
+              <div className={cn("min-w-0", reveal && "animate-content-in")}>
+                <h2 className="text-lg font-semibold tracking-tight">
+                  {offline || !adapter
+                    ? t("Sem conexão")
+                    : adapter.kind === "wifi"
+                      ? t("Conectado por Wi-Fi{v}", { v: adapter.ssid ? `: ${adapter.ssid}` : "" })
+                      : t("Conectado por cabo")}
+                </h2>
+                <p className="text-sm text-muted-foreground">
+                  {adapter?.kind === "wifi" && adapter.connected
+                    ? t("Paredes e distância do roteador diminuem a velocidade.")
+                    : adapter?.connected
+                      ? t("O jeito mais estável de usar a internet.")
+                      : t("Confira o cabo, o Wi-Fi e o roteador.")}
+                </p>
+              </div>
+            </>
+          )}
+        </div>
+        <div className="grid gap-4 @xl/main:grid-cols-2">
+          <TrafficCard
+            label={t("Baixando agora")}
+            icon={ArrowDown}
+            total={net?.totalReceived ?? null}
+            rate={net?.downBps ?? null}
+            values={down}
+            peak={peak}
+            tone="text-data-1"
+            loading={loading}
+            reveal={reveal}
+          />
+          <TrafficCard
+            label={t("Enviando agora")}
+            icon={ArrowUp}
+            total={net?.totalSent ?? null}
+            rate={net?.upBps ?? null}
+            values={up}
+            peak={peak}
+            tone="text-data-2"
+            loading={loading}
+            reveal={reveal}
+          />
+        </div>
+        {adapter && (
+          <details className="text-sm text-muted-foreground">
+            <summary className="w-fit cursor-pointer select-none hover:text-foreground">
+              {t("Detalhes técnicos")}
+            </summary>
+            <p className="mt-2">
+              {[
+                adapter.name,
+                adapter.ip && `IP ${adapter.ip}`,
+                adapter.linkSpeed && t("link de {linkSpeed}", { linkSpeed: adapter.linkSpeed }),
+                adapter.description,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
+            <p className="mt-1">{t("O teste de velocidade usa um servidor da Cloudflare.")}</p>
+          </details>
+        )}
+      </Panel>
+
+      {history.length > 1 && (
+        <Panel>
+          <div>
+            <h2 className="text-lg font-semibold tracking-tight">{t("Seus últimos testes")}</h2>
+            <p className="mt-0.5 text-sm text-muted-foreground">
+              {t("Velocidade para baixar, em Mbps.")}
+            </p>
+          </div>
+          <ul
+            className="flex h-36 items-end gap-2"
+            aria-label={t("Velocidade de download dos últimos testes")}
+          >
+            {history.map((entry) => (
+              <li key={entry.at} className="flex min-w-0 flex-1 flex-col items-center gap-1">
+                <span aria-hidden className="text-xs font-medium tabular-nums">
+                  {Math.round(entry.downloadMbps)}
+                </span>
+                <span
+                  className="w-full max-w-14 rounded-t-md bg-data-5"
+                  style={{ height: `${Math.max(6, (entry.downloadMbps / maxTest) * 96)}px` }}
+                  aria-hidden
+                />
+                <span className="sr-only">
+                  {t("{downloadMbps} Mbps de download, {uploadMbps} de upload, {at}", {
+                    downloadMbps: Math.round(entry.downloadMbps),
+                    uploadMbps: Math.round(entry.uploadMbps),
+                    at: formatAge(entry.at),
+                  })}
+                </span>
+                <span
+                  aria-hidden
+                  className="w-full truncate text-center text-[11px] text-muted-foreground"
+                >
+                  {new Date(entry.at).toLocaleDateString(intlLocale(), {
+                    day: "2-digit",
+                    month: "2-digit",
+                  })}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      )}
+    </div>
   );
 }
 
@@ -347,9 +393,9 @@ function TrafficCard({
   reveal?: boolean;
 }) {
   return (
-    <div className="rounded-2xl border border-border/60 bg-card/70 p-4 shadow-sm">
-      <p className="flex items-center gap-1.5 text-sm font-semibold">
-        <Icon aria-hidden className={cn("size-4", tone)} /> {label}
+    <div className="rounded-2xl border border-border/60 bg-card/60 p-4">
+      <p className="flex items-center gap-2 text-sm text-muted-foreground">
+        <Icon aria-hidden className={cn("size-4.5", tone)} /> {label}
       </p>
       {loading ? (
         <>
@@ -361,9 +407,15 @@ function TrafficCard({
         </>
       ) : (
         <div className={cn(reveal && "animate-content-in")}>
-          <p className="mt-0.5 flex justify-between text-xs text-muted-foreground tabular-nums">
-            <span>{total === null ? "—" : formatBytes(total)}</span>
-            <span className="font-semibold text-foreground">{formatRate(rate)}</span>
+          <p className="mt-1 flex flex-wrap items-baseline justify-between gap-x-3">
+            <span className="text-2xl font-semibold tracking-tight tabular-nums">
+              {formatRate(rate)}
+            </span>
+            {total !== null && (
+              <span className="text-xs text-muted-foreground tabular-nums">
+                {t("{size} desde que o PC ligou", { size: formatBytes(total) })}
+              </span>
+            )}
           </p>
           <AreaChart
             series={[{ values, className: tone }]}
@@ -373,56 +425,6 @@ function TrafficCard({
           />
         </div>
       )}
-    </div>
-  );
-}
-
-function Metric({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="text-lg font-semibold tabular-nums">{value}</dd>
-    </div>
-  );
-}
-
-/** Anel do último resultado (o número fica ao lado, nas métricas). */
-function SpeedRing({
-  mbps,
-  running,
-  hasResult,
-}: {
-  mbps: number;
-  running: boolean;
-  hasResult: boolean;
-}) {
-  const r = 52;
-  const c = 2 * Math.PI * r;
-  const fraction = hasResult ? ringFraction(mbps) : 0;
-  return (
-    <div className="relative size-32 shrink-0" aria-hidden>
-      <svg viewBox="0 0 120 120" className={cn("size-32 -rotate-90", running && "animate-pulse")}>
-        <circle cx="60" cy="60" r={r} fill="none" stroke="var(--muted)" strokeWidth="10" />
-        <circle
-          cx="60"
-          cy="60"
-          r={r}
-          fill="none"
-          stroke="var(--primary)"
-          strokeWidth="10"
-          strokeLinecap="round"
-          strokeDasharray={c}
-          strokeDashoffset={c - fraction * c}
-          className="transition-[stroke-dashoffset] duration-1000"
-        />
-      </svg>
-      <span className="absolute inset-0 flex items-center justify-center">
-        {running ? (
-          <Loader2 className="size-8 animate-spin text-primary" />
-        ) : (
-          <Gauge className={cn("size-9", hasResult ? "text-primary" : "text-muted-foreground")} />
-        )}
-      </span>
     </div>
   );
 }

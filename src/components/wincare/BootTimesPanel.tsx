@@ -1,12 +1,11 @@
 import { useEffect, useState } from "react";
-import { ArrowDownRight, ArrowUpRight, Timer } from "lucide-react";
+import { History } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { getNative } from "@/lib/wincare/bridge";
-import { formatDecimal } from "@/lib/wincare/format";
 import { Panel, PanelHeader } from "./Panel";
 
-import { intlLocale, t, tn } from "@/lib/i18n";
+import { intlLocale, t } from "@/lib/i18n";
 type BootRecord = {
   ts: number;
   /** Do Windows começar a carregar até o login. */
@@ -49,109 +48,71 @@ function demoBootTimes(now = Date.now()): BootTimes {
   };
 }
 
-const seconds = (ms: number) => `${formatDecimal(ms / 1000, ms < 10_000 ? 1 : 0)} s`;
+/** "38 s" ou "1 min 26 s". */
+export function formatDuration(ms: number) {
+  const total = Math.max(0, Math.round(ms / 1000));
+  if (total < 60) return `${total} s`;
+  const rest = total % 60;
+  return rest ? `${Math.floor(total / 60)} min ${rest} s` : `${total / 60} min`;
+}
+
+export const bootTotalMs = (boot: BootRecord) => boot.logonMs + (boot.readyMs ?? 0);
+
+/** Quanto mudou depois da última mudança (negativo = mais rápido); null sem comparação. */
+export function bootChangeMs({ comparison }: BootTimes) {
+  if (!comparison || comparison.beforeMs === null || comparison.afterMs === null) return null;
+  return comparison.afterMs - comparison.beforeMs;
+}
+
 const shortDate = (ts: number) =>
   new Date(ts).toLocaleDateString(intlLocale(), { day: "2-digit", month: "2-digit" });
 
-/**
- * Tempo para ligar o PC (dos logs do Windows) e o efeito da última mudança na
- * inicialização: média dos boots antes × depois.
- */
-export function BootTimesPanel() {
-  const [data, setData] = useState<BootTimes | null>(null);
-
+/** undefined: lendo; null: o Windows não informou nenhum tempo. */
+export function useBootTimes() {
+  const [data, setData] = useState<BootTimes | null | undefined>(undefined);
   useEffect(() => {
     let alive = true;
     const api = bridge();
     const load = api?.bootTimes
       ? api.bootTimes().catch(() => null)
       : Promise.resolve(api ? null : demoBootTimes());
-    void load.then((d) => alive && setData(d));
+    void load.then((d) => alive && setData(d?.supported && d.boots.length ? d : null));
     return () => {
       alive = false;
     };
   }, []);
+  return data;
+}
 
-  if (!data?.supported || data.boots.length === 0) return null;
-
+/** As últimas vezes que o PC ligou, dos registros do Windows, e o efeito da última mudança. */
+export function BootTimesPanel({ data }: { data: BootTimes }) {
   const boots = [...data.boots].slice(0, 10).reverse(); // mais antigo à esquerda
-  const totals = boots.map((b) => b.logonMs + (b.readyMs ?? 0));
-  const max = Math.max(...totals, 1);
-  const latest = data.boots[0];
-  const cmp = data.comparison;
+  const max = Math.max(...boots.map(bootTotalMs), 1);
   const changeTs = data.lastChange?.ts ?? null;
-  const hasCompare = !!cmp && cmp.beforeMs !== null && cmp.afterMs !== null;
-  const delta = hasCompare ? cmp.afterMs! - cmp.beforeMs! : 0;
-  const better = delta < 0;
+  const cmp = data.comparison;
 
   return (
     <Panel data-wincare-boot-times className="animate-content-in">
       <PanelHeader
-        icon={Timer}
-        size="sm"
-        title={t("Tempo para ligar o PC")}
+        icon={History}
+        title={t("As últimas vezes que o PC ligou")}
         description={
-          <>
-            {t("Último boot: {seconds} até o login", { seconds: seconds(latest.logonMs) })}
-            {latest.readyMs !== null && (
-              <>
-                {" "}
-                {t("e mais {seconds} até os programas de inicialização abrirem", {
-                  seconds: seconds(latest.readyMs),
-                })}
-              </>
-            )}
-            .
-          </>
+          bootChangeMs(data) !== null && cmp
+            ? t("Em média, {before} antes da sua última mudança e {after} depois.", {
+                before: formatDuration(cmp.beforeMs!),
+                after: formatDuration(cmp.afterMs!),
+              })
+            : changeTs
+              ? t("Reinicie o PC algumas vezes para ver o efeito da sua última mudança.")
+              : t("Tire um programa da lista e reinicie: a diferença aparece aqui.")
         }
       />
-
-      {hasCompare ? (
-        <div className="grid gap-3 @xl/main:grid-cols-3">
-          <Stat label={t("Antes da última mudança")} value={seconds(cmp.beforeMs!)} />
-          <Stat label={t("Depois")} value={seconds(cmp.afterMs!)} />
-          <div
-            className={cn(
-              "flex flex-col justify-center rounded-2xl border p-4",
-              better
-                ? "border-success/30 bg-success/10 text-success"
-                : "border-warning/30 bg-warning/10 text-warning",
-            )}
-          >
-            <p className="flex items-center gap-1 text-lg font-semibold tabular-nums">
-              {better ? <ArrowDownRight className="size-4" /> : <ArrowUpRight className="size-4" />}
-              {seconds(Math.abs(delta))} {better ? t("mais rápido") : t("mais lento")}
-            </p>
-            <p className="text-xs text-foreground/70">
-              {t("Média de {plural} antes × {plural2} depois", {
-                plural: tn(cmp.beforeCount, "{n} boot", "{n} boots"),
-                plural2: tn(cmp.afterCount, "{n} boot", "{n} boots"),
-              })}
-              {data.lastChange?.subject && (
-                <> {t("(mudança: {subject})", { subject: data.lastChange.subject })}</>
-              )}
-              .
-            </p>
-          </div>
-        </div>
-      ) : (
-        <p className="text-sm text-muted-foreground">
-          {changeTs
-            ? t(
-                "Reinicie o PC algumas vezes para comparar o tempo antes e depois da sua última mudança.",
-              )
-            : t(
-                "Desative um programa abaixo e reinicie: o WinCare mostra aqui quanto o PC ficou mais rápido.",
-              )}
-        </p>
-      )}
-
       <div>
         <div
-          className="flex h-28 items-end gap-1.5"
+          className="flex h-36 items-end gap-2"
           role="img"
-          aria-label={t("Tempo dos últimos {length} boots, do mais antigo ao mais recente", {
-            length: boots.length,
+          aria-label={t("Tempo para ligar, do mais antigo ao mais recente: {list}", {
+            list: boots.map((b) => formatDuration(bootTotalMs(b))).join(", "),
           })}
         >
           {boots.map((b, i) => {
@@ -161,59 +122,55 @@ export function BootTimesPanel() {
               <div
                 key={b.ts}
                 className={cn(
-                  "flex h-full flex-1 flex-col justify-end",
-                  isChange && "border-l-2 border-dashed border-primary/60 pl-1",
+                  "flex h-full flex-1 flex-col items-center justify-end",
+                  isChange && "border-l-2 border-dashed border-foreground/40 pl-2",
                 )}
-                title={t("{shortDate}: {seconds} até o login{v}", {
-                  shortDate: shortDate(b.ts),
-                  seconds: seconds(b.logonMs),
-                  v:
-                    b.readyMs !== null
-                      ? t(" + {seconds} de programas", { seconds: seconds(b.readyMs) })
-                      : "",
-                })}
+                title={`${shortDate(b.ts)}: ${formatDuration(bootTotalMs(b))}`}
               >
+                <span className="mb-1 text-[11px] font-medium whitespace-nowrap tabular-nums">
+                  {Math.round(bootTotalMs(b) / 1000)} s
+                </span>
                 <div
-                  className="rounded-t-md bg-primary"
-                  style={{ height: `${((b.readyMs ?? 0) / max) * 100}%` }}
+                  className="w-full max-w-14 rounded-t-md bg-data-2"
+                  style={{ height: `${((b.readyMs ?? 0) / max) * 80}%` }}
                 />
-                <div className="bg-primary/35" style={{ height: `${(b.logonMs / max) * 100}%` }} />
+                <div
+                  className={cn(
+                    "mt-0.5 w-full max-w-14 bg-data-1",
+                    b.readyMs === null && "rounded-t-md",
+                  )}
+                  style={{ height: `${(b.logonMs / max) * 80}%` }}
+                />
               </div>
             );
           })}
         </div>
-        <div className="mt-1 flex gap-1.5 text-[10px] text-muted-foreground tabular-nums">
+        <div
+          aria-hidden
+          className="mt-1.5 flex gap-2 text-[11px] text-muted-foreground tabular-nums"
+        >
           {boots.map((b) => (
             <span key={b.ts} className="flex-1 truncate text-center">
               {shortDate(b.ts)}
             </span>
           ))}
         </div>
-        <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-          <span className="flex items-center gap-1.5">
-            <span aria-hidden className="size-2.5 rounded-sm bg-primary/35" /> {t("Até o login")}
+        <p className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted-foreground">
+          <span className="flex items-center gap-2">
+            <span aria-hidden className="size-2.5 rounded-[3px] bg-data-1" /> {t("Windows")}
           </span>
-          <span className="flex items-center gap-1.5">
-            <span aria-hidden className="size-2.5 rounded-sm bg-primary" />{" "}
-            {t("Programas de inicialização")}
+          <span className="flex items-center gap-2">
+            <span aria-hidden className="size-2.5 rounded-[3px] bg-data-2" />{" "}
+            {t("Programas que abrem sozinhos")}
           </span>
           {changeTs !== null && (
-            <span className="flex items-center gap-1.5">
-              <span aria-hidden className="h-3 border-l-2 border-dashed border-primary/60" />{" "}
+            <span className="flex items-center gap-2">
+              <span aria-hidden className="h-3.5 border-l-2 border-dashed border-foreground/40" />{" "}
               {t("Sua última mudança")}
             </span>
           )}
         </p>
       </div>
     </Panel>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-2xl border border-border/60 bg-card/60 p-4">
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="mt-1 text-2xl font-semibold tabular-nums">{value}</p>
-    </div>
   );
 }

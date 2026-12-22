@@ -28,7 +28,7 @@ interface ToolGroup {
   tools: Tool[];
 }
 
-function groupTools(tools: Tool[], categories: ToolCategory[]): ToolGroup[] {
+export function groupTools(tools: Tool[], categories: ToolCategory[]): ToolGroup[] {
   const groups: ToolGroup[] = [];
   const placed = new Set<string>();
   for (const category of categories) {
@@ -135,7 +135,7 @@ export function ToolSection({
   );
 }
 
-function ToolGrid({ group }: { group: ToolGroup }) {
+export function ToolGrid({ group }: { group: ToolGroup }) {
   return group.compact ? (
     <div className="grid gap-3 @lg/main:grid-cols-2 @4xl/main:grid-cols-3 @6xl/main:grid-cols-4">
       {group.tools.map((tool) => (

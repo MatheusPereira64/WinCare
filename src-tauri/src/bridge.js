@@ -52,6 +52,16 @@
       return invoke("set_locale", { locale: value });
     },
     getAppVersion: () => invoke("app_version"),
+    // A janela principal não tem a barra do Windows: os botões ficam no topo do app.
+    windowControls:
+      window.__TAURI_INTERNALS__.metadata?.currentWindow?.label === "main"
+        ? {
+            minimize: () => invoke("plugin:window|minimize"),
+            toggleMaximize: () => invoke("plugin:window|toggle_maximize"),
+            close: () => invoke("plugin:window|close"),
+            isMaximized: () => invoke("plugin:window|is_maximized"),
+          }
+        : undefined,
     systemInfo: () => invoke("system_info"),
     disks: () => invoke("disks"),
     topProcesses: () => invoke("top_processes"),

@@ -22,6 +22,15 @@ function markFirstSystemAttemptDone() {
 let nativeInfoCache: SystemInfo | null = null;
 let nativeDisksCache: DiskDrive[] | null = null;
 
+/** A leitura mais nova, de qualquer tela: quem só mostra não precisa ler de novo. */
+let latestInfo: SystemInfo | null = null;
+const latestListeners = new Set<() => void>();
+
+function publishLatest(info: SystemInfo) {
+  latestInfo = info;
+  latestListeners.forEach((listener) => listener());
+}
+
 const NATIVE_PLACEHOLDER: SystemInfo = {
   hostname: "…",
   get osName() {
@@ -81,6 +90,7 @@ export function useSystemInfo(pollMs = 3000) {
           if (!alive) return;
           nativeInfoCache = data;
           markFirstSystemAttemptDone();
+          publishLatest(data);
           setInfo(data);
         } catch {
           // Mantém o último valor real ou o placeholder — nunca volta ao mock.
@@ -94,8 +104,8 @@ export function useSystemInfo(pollMs = 3000) {
 
       // Somente modo demonstração (browser sem bridge).
       if (!alive) return;
-      setInfo((prev) => {
-        const base = prev.simulated ? prev : SIMULATED_SYSTEM;
+      const demo = ((): SystemInfo => {
+        const base = latestInfo?.simulated ? latestInfo : SIMULATED_SYSTEM;
         const jitter = (v: number, amp: number) =>
           Math.max(3, Math.min(99, Math.round(v + (Math.random() - 0.5) * amp)));
         const cpuUsage = jitter(base.cpuUsage, 14);
@@ -131,7 +141,9 @@ export function useSystemInfo(pollMs = 3000) {
               ? jitter(base.gpuMemoryUsage, 8)
               : jitter(25, 8),
         };
-      });
+      })();
+      publishLatest(demo);
+      setInfo(demo);
     };
 
     void tick();
@@ -148,6 +160,20 @@ export function useSystemInfo(pollMs = 3000) {
   }, [pollMs]);
 
   return info;
+}
+
+const subscribeLatest = (listener: () => void) => {
+  latestListeners.add(listener);
+  return () => {
+    latestListeners.delete(listener);
+  };
+};
+const fallbackInfo = initialSystemInfo();
+const readLatest = () => latestInfo ?? fallbackInfo;
+
+/** Acompanha as leituras que o app já faz, sem fazer nenhuma a mais. */
+export function useLatestSystemInfo(): SystemInfo {
+  return useSyncExternalStore(subscribeLatest, readLatest, () => SIMULATED_SYSTEM);
 }
 
 /** Unidades com estado de carga (para telas que mostram carregando/vazio). */

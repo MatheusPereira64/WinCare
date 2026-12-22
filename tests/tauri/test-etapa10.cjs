@@ -243,12 +243,12 @@ const check = (name, ok, detail) => {
     );
     await page.click('a[href$="/ferramentas"]');
     await page.click('main a[href$="/redes"]');
-    await page.waitForFunction((name) => document.body.innerText.includes(name), a.name, {
+    await page.waitForFunction((name) => document.body.textContent.includes(name), a.name, {
       timeout: 30_000,
     });
-    const redes = await page.evaluate(() => document.body.innerText);
+    const redes = await page.evaluate(() => document.body.textContent); // IP fica em "Detalhes técnicos"
     check(
-      "Tela Redes mostra o adaptador",
+      "Tela Internet mostra o adaptador",
       redes.includes(a.ip) && !/Ainda não disponível/.test(redes),
     );
   } finally {

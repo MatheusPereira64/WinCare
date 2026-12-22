@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import {
   CheckCircle2,
   CircleAlert,
@@ -34,6 +34,7 @@ import { CheckboxCard } from "./CheckboxCard";
 import { ChoiceChips } from "./ChoiceChips";
 import { ModalShell } from "./ConfirmModal";
 import { ListPanel, Panel } from "./Panel";
+import { ProgramsOverview } from "./ProgramsOverview";
 import { ProgramUpdates } from "./ProgramUpdates";
 import { EmptyState, LoadingState, ResourceView } from "./States";
 import { StatusBadge } from "./StatusBadge";
@@ -48,6 +49,8 @@ const RECENT_DAYS = 30;
 /** Sem abrir há 3 meses ou mais (pelo registro de uso do Windows): "encostado". */
 const IDLE_DAYS = 90;
 const DAY_MS = 86_400_000;
+/** Quantos parados aparecem no topo; o resto fica na lista. */
+const IDLE_PREVIEW = 6;
 
 const SORT_OPTIONS: { value: SortKey; label: string }[] = [
   {
@@ -86,7 +89,7 @@ const FILTER_OPTIONS: { value: FilterKey; label: string }[] = [
   {
     value: "idle",
     get label() {
-      return t("Encostados");
+      return t("Sem uso há 3 meses");
     },
   },
   {
@@ -118,6 +121,8 @@ const firstLetter = (name: string) => {
 function isIdle(program: InstalledProgram, now: number) {
   return (
     !program.critical &&
+    // Vem com o Windows: não é sugestão, só fica na lista completa.
+    !program.name.startsWith("Microsoft Edge") &&
     typeof program.lastUsedAt === "number" &&
     now - program.lastUsedAt >= IDLE_DAYS * DAY_MS
   );
@@ -128,19 +133,27 @@ function lastUseLabel(program: InstalledProgram) {
   return t("aberto {age}", { age: formatAge(program.lastUsedAt) });
 }
 
-const formatDate = (iso: string | null) =>
-  iso ? new Date(`${iso}T12:00:00`).toLocaleDateString(intlLocale()) : t("Data desconhecida");
+const formatDate = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString(intlLocale());
 
-function ProgramIcon({ program }: { program: InstalledProgram }) {
+function ProgramIcon({ program, large }: { program: InstalledProgram; large?: boolean }) {
+  const size = large ? "size-10" : "size-8";
   if (program.icon) {
     return (
-      <img src={program.icon} alt="" className="size-8 shrink-0 rounded-md" draggable={false} />
+      <img
+        src={program.icon}
+        alt=""
+        className={cn("shrink-0 rounded-md", size)}
+        draggable={false}
+      />
     );
   }
   return (
     <span
       aria-hidden
-      className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/15 text-sm font-semibold text-primary"
+      className={cn(
+        "flex shrink-0 items-center justify-center rounded-lg bg-primary/15 text-sm font-semibold text-primary",
+        size,
+      )}
     >
       {firstLetter(program.name)}
     </span>
@@ -210,32 +223,23 @@ export function ProgramUninstaller() {
     return sorted;
   }, [filtered, letter, sort]);
 
-  const totalBytes = programs.reduce((sum, p) => sum + p.sizeBytes, 0);
-  const idleCount = programs.filter((p) => isIdle(p, openedAt)).length;
+  const idle = useMemo(
+    () => programs.filter((p) => isIdle(p, openedAt)).sort((a, b) => b.sizeBytes - a.sizeBytes),
+    [programs, openedAt],
+  );
+  const listRef = useRef<HTMLHeadingElement>(null);
+  const showIdle = () => {
+    setFilter("idle");
+    setLetter("Todas");
+    listRef.current?.scrollIntoView({ block: "start" });
+  };
 
   return (
     <div className="space-y-6" data-wincare-programs>
       <PageHeader
         icon={PackageX}
         title={t("Programas")}
-        subtitle={t("Desinstale programas e remova o que eles deixaram para trás.")}
-        badges={
-          status === "ready" && (
-            <>
-              <StatusBadge>
-                {t("{length} instalados · {totalBytes}", {
-                  length: programs.length,
-                  totalBytes: formatBytes(totalBytes),
-                })}
-              </StatusBadge>
-              {idleCount > 0 && (
-                <StatusBadge tone="warning" title={t("Sem abrir há 3 meses ou mais")}>
-                  {tn(idleCount, "{n} encostado", "{n} encostados")}
-                </StatusBadge>
-              )}
-            </>
-          )
-        }
+        subtitle={t("Veja o que ocupa espaço e tire o que você não usa.")}
         actions={
           <>
             <Button
@@ -248,22 +252,89 @@ export function ProgramUninstaller() {
             >
               <ExternalLink /> {t("Apps da Store")}
             </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              className="rounded-full"
-              disabled={loading || refreshing}
-              onClick={() => void refresh()}
-            >
-              {loading || refreshing ? <Loader2 className="animate-spin" /> : <RefreshCw />}
-              {t("Atualizar")}
-            </Button>
+            {!loading && (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                className="rounded-full"
+                disabled={refreshing}
+                onClick={() => void refresh()}
+              >
+                {refreshing ? <Loader2 className="animate-spin" /> : <RefreshCw />}
+                {t("Atualizar")}
+              </Button>
+            )}
           </>
         }
       />
 
+      {status !== "error" && (
+        <ProgramsOverview programs={status === "ready" ? programs : null} idle={idle} />
+      )}
+
+      {idle.length > 0 && (
+        <Panel>
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-semibold tracking-tight">
+                {t("Faz tempo que você não abre")}
+              </h2>
+              <p className="mt-0.5 text-sm text-muted-foreground">
+                {t("Pelo registro de uso do Windows. Se não precisa mais, pode tirar.")}
+              </p>
+            </div>
+            {idle.length > IDLE_PREVIEW && (
+              <Button type="button" size="sm" variant="ghost" onClick={showIdle}>
+                {t("Ver todos ({length})", { length: idle.length })}
+              </Button>
+            )}
+          </div>
+          <ul
+            aria-label={t("Faz tempo que você não abre")}
+            className="grid gap-3 @xl/main:grid-cols-2 @4xl/main:grid-cols-3"
+          >
+            {idle.slice(0, IDLE_PREVIEW).map((program) => (
+              <li
+                key={program.id}
+                className="flex items-center gap-3 rounded-2xl border border-border/60 bg-card/60 p-4"
+              >
+                <ProgramIcon program={program} large />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-medium" title={program.name}>
+                    {program.name}
+                  </p>
+                  <p className="text-sm text-muted-foreground">
+                    {program.sizeBytes > 0 && (
+                      <span className="font-medium text-foreground tabular-nums">
+                        {formatBytes(program.sizeBytes)}
+                      </span>
+                    )}
+                    {program.sizeBytes > 0 && " · "}
+                    {lastUseLabel(program)}
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  className="shrink-0 rounded-full"
+                  aria-label={t("Tirar {name}", { name: program.name })}
+                  onClick={() => startQueue([program])}
+                >
+                  {t("Tirar")}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      )}
+
       <ProgramUpdates />
+
+      <h2 ref={listRef} className="scroll-mt-4 text-lg font-semibold tracking-tight">
+        {t("Todos os programas")}
+      </h2>
 
       <Panel padding="sm" className="gap-3">
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
@@ -380,7 +451,7 @@ export function ProgramUninstaller() {
                   <ProgramIcon program={program} />
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="truncate text-sm font-medium" title={program.name}>
+                      <span className="truncate font-medium" title={program.name}>
                         {program.name}
                       </span>
                       {program.critical && (
@@ -393,19 +464,21 @@ export function ProgramUninstaller() {
                       )}
                       {isIdle(program, openedAt) && (
                         <StatusBadge tone="neutral" title={t("Sem abrir há 3 meses ou mais")}>
-                          {t("Encostado")}
+                          {t("Sem uso")}
                         </StatusBadge>
                       )}
                     </div>
-                    <p className="truncate text-xs text-muted-foreground">
-                      {[
-                        program.publisher,
-                        program.version && `v${program.version}`,
-                        formatDate(program.installDate),
-                        lastUseLabel(program),
+                    <p
+                      className="truncate text-sm text-muted-foreground"
+                      title={[
+                        program.version && t("Versão {version}", { version: program.version }),
+                        program.installDate &&
+                          t("instalado em {date}", { date: formatDate(program.installDate) }),
                       ]
                         .filter(Boolean)
                         .join(" · ")}
+                    >
+                      {[program.publisher, lastUseLabel(program)].filter(Boolean).join(" · ")}
                     </p>
                   </div>
                   <span className="hidden w-20 shrink-0 text-right text-sm whitespace-nowrap tabular-nums text-muted-foreground @md/main:block">

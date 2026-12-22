@@ -7,11 +7,12 @@ import {
   HardDrive,
   History,
   House,
-  Network,
+  Globe,
   PackageX,
   Rocket,
   ScrollText,
   Settings,
+  SquareTerminal,
   Wrench,
 } from "lucide-react";
 
@@ -95,6 +96,23 @@ export const NAV_ITEMS: NavItem[] = [
   },
 ];
 
+/** Divisões da barra lateral, na mesma ordem de NAV_ITEMS (e dos atalhos). */
+export const NAV_GROUPS: { label?: string; items: NavItem[] }[] = [
+  { items: NAV_ITEMS.slice(0, 1) },
+  {
+    get label() {
+      return t("Cuidar do PC");
+    },
+    items: NAV_ITEMS.slice(1, 5),
+  },
+  {
+    get label() {
+      return t("Mais recursos");
+    },
+    items: NAV_ITEMS.slice(5),
+  },
+];
+
 /** Fica no rodapé da barra lateral. */
 export const SETTINGS_ITEM: NavItem = {
   get title() {
@@ -119,13 +137,13 @@ export const TOOL_PAGES: (NavItem & { hint: string })[] = [
   },
   {
     get title() {
-      return t("Redes");
+      return t("Internet");
     },
     get hint() {
       return t("A internet caiu, está lenta ou o Wi‑Fi não conecta.");
     },
     url: "/redes",
-    icon: Network,
+    icon: Globe,
   },
   {
     get title() {
@@ -169,7 +187,57 @@ export const TOOL_PAGES: (NavItem & { hint: string })[] = [
   },
 ];
 
-const ALL_PAGES: NavItem[] = [...NAV_ITEMS, SETTINGS_ITEM, ...TOOL_PAGES];
+/** Primeira tela do WinCare Admin Console. */
+export const CONSOLE_ITEM: NavItem = {
+  get title() {
+    return t("Comandos");
+  },
+  url: "/console",
+  icon: SquareTerminal,
+};
+
+const toolPages = (...urls: string[]) => TOOL_PAGES.filter((page) => urls.includes(page.url));
+
+/** Como a página Ferramentas organiza as telas. */
+export const TOOL_PAGE_GROUPS: { label: string; pages: typeof TOOL_PAGES }[] = [
+  {
+    get label() {
+      return t("Resolver problemas");
+    },
+    pages: toolPages("/reparo", "/redes"),
+  },
+  {
+    get label() {
+      return t("Acompanhar o PC");
+    },
+    pages: toolPages("/sistema", "/monitoramento"),
+  },
+  {
+    get label() {
+      return t("Rotina e registros");
+    },
+    pages: toolPages("/agendamento", "/logs"),
+  },
+];
+
+/** Menu do WinCare Admin Console. */
+export const ADMIN_GROUPS: { label?: string; items: NavItem[] }[] = [
+  { items: [CONSOLE_ITEM] },
+  {
+    get label() {
+      return t("Acompanhar o PC");
+    },
+    items: toolPages("/sistema", "/monitoramento", "/logs"),
+  },
+  {
+    get label() {
+      return t("Reparar e automatizar");
+    },
+    items: toolPages("/reparo", "/redes", "/agendamento"),
+  },
+];
+
+const ALL_PAGES: NavItem[] = [...NAV_ITEMS, SETTINGS_ITEM, ...TOOL_PAGES, CONSOLE_ITEM];
 
 /** Todas as rotas que a bandeja e as notificações podem abrir. */
 export const PAGE_URLS = new Set(ALL_PAGES.map((item) => item.url));

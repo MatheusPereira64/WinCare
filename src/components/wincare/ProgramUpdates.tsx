@@ -162,9 +162,9 @@ export function ProgramUpdates() {
           state === "idle"
             ? queue.running
               ? t("Continua mesmo se você sair desta tela ou fechar a janela.")
-              : t("Consulta o catálogo da Microsoft (winget) só quando você clicar em Procurar.")
+              : t("Veja se há versões novas. Só procura quando você clicar.")
             : state === "loading"
-              ? t("Procurando versões novas com o winget…")
+              ? t("Procurando versões novas…")
               : state === "error"
                 ? (REASON_TEXT[reason ?? ""] ?? REASON_TEXT["winget-failed"])
                 : queue.running
@@ -173,7 +173,7 @@ export function ProgramUpdates() {
                     ? t("{plural} versão nova. Atualizar corrige falhas de segurança.", {
                         plural: tn(visible.length, "{n} programa tem", "{n} programas têm"),
                       })
-                    : t("Todos os programas que o winget conhece estão na versão mais nova.")
+                    : t("Os programas que o Windows sabe atualizar estão na versão mais nova.")
         }
         actions={
           <div className="flex flex-wrap gap-2">

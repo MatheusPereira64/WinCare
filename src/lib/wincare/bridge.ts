@@ -124,6 +124,13 @@ export interface NativeBridge {
     options?: RunOptions,
   ) => Promise<RunResult>;
   getAppVersion?: () => Promise<string>;
+  /** Só na janela principal, que não tem a barra do Windows. */
+  windowControls?: {
+    minimize: () => Promise<void>;
+    toggleMaximize: () => Promise<void>;
+    close: () => Promise<void>;
+    isMaximized: () => Promise<boolean>;
+  };
   checkForUpdate?: () => Promise<UpdateInfo>;
   applyUpdate?: () => Promise<ApplyUpdateResult>;
   openReleasePage?: () => Promise<{ ok: boolean; message?: string; info?: UpdateInfo }>;
