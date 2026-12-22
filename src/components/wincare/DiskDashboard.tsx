@@ -1,99 +1,95 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ComponentType, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { Download, HardDrive, HeartPulse, Loader2, RefreshCw, Trash2 } from "lucide-react";
+import { Download, Loader2, Package, RefreshCw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-import { useRevealOnArrival } from "@/lib/wincare/useRevealOnArrival";
 import { getNative } from "@/lib/wincare/bridge";
 import { diskBreakdown, type DiskBreakdown, type DiskCategory } from "@/lib/wincare/explorer";
 import { formatAge, formatDecimal } from "@/lib/wincare/format";
 import { formatBytes } from "@/lib/wincare/report";
 import { invalidateSystemData } from "@/lib/wincare/systemData";
+import { usageTone } from "@/lib/wincare/tone";
 import { useDiskList } from "@/lib/wincare/useSystem";
 import { ChoiceChips } from "./ChoiceChips";
 import { ConfirmModal } from "./ConfirmModal";
+import { Gauge } from "./Gauge";
+import { IconChip } from "./IconChip";
 import { Panel } from "./Panel";
+import { DATA_FILL, DATA_REST, SegmentBar, type Segment } from "./SegmentBar";
 
 import { t } from "@/lib/i18n";
-type Slice = DiskCategory | "other";
 
-/** Cor e nome de cada fatia (tokens do tema: funciona no claro e no escuro). */
-const SLICES: Record<Slice, { label: string; color: string }> = {
-  apps: {
-    get label() {
-      return t("Aplicativos");
-    },
-    color: "var(--chart-1)",
+/**
+ * As partes do disco, em ordem fixa (a cor segue a parte). Pastas parecidas
+ * andam juntas: seis partes dá para ler, dez não.
+ */
+const PARTS: { id: string; label: () => string; from: DiskCategory[] }[] = [
+  { id: "apps", label: () => t("Programas"), from: ["apps"] },
+  { id: "media", label: () => t("Fotos, vídeos e músicas"), from: ["pictures", "videos", "music"] },
+  { id: "system", label: () => t("Windows"), from: ["system"] },
+  { id: "downloads", label: () => t("Downloads"), from: ["downloads"] },
+  {
+    id: "documents",
+    label: () => t("Documentos e Área de Trabalho"),
+    from: ["documents", "desktop"],
   },
-  system: {
-    get label() {
-      return t("Windows");
+  { id: "recycle", label: () => t("Lixeira"), from: ["recycle"] },
+];
+
+function toSegments(data: DiskBreakdown): Segment[] {
+  const parts = PARTS.map((part, i) => {
+    const value = part.from.reduce((n, id) => n + (data.sizes[id] ?? 0), 0);
+    return {
+      id: part.id,
+      label: part.label(),
+      value,
+      text: formatBytes(value),
+      className: DATA_FILL[i] as string,
+    };
+  });
+  const other = data.otherBytes ?? 0;
+  return [
+    ...parts,
+    {
+      id: "other",
+      label: t("Outros"),
+      value: other,
+      text: formatBytes(other),
+      className: DATA_REST,
     },
-    color: "var(--chart-3)",
-  },
-  pictures: {
-    get label() {
-      return t("Imagens");
-    },
-    color: "var(--chart-2)",
-  },
-  videos: {
-    get label() {
-      return t("Vídeos");
-    },
-    color: "oklch(0.68 0.19 22)",
-  },
-  downloads: {
-    get label() {
-      return t("Downloads");
-    },
-    color: "var(--chart-4)",
-  },
-  documents: {
-    get label() {
-      return t("Documentos");
-    },
-    color: "var(--success)",
-  },
-  desktop: {
-    get label() {
-      return t("Área de Trabalho");
-    },
-    color: "oklch(0.74 0.15 330)",
-  },
-  music: {
-    get label() {
-      return t("Músicas");
-    },
-    color: "oklch(0.78 0.12 190)",
-  },
-  recycle: {
-    get label() {
-      return t("Lixeira");
-    },
-    color: "oklch(0.6 0.06 260)",
-  },
-  other: {
-    get label() {
-      return t("Outros");
-    },
-    color: "color-mix(in oklab, var(--muted-foreground) 55%, transparent)",
-  },
-};
+  ].filter((s) => s.value > 0);
+}
 
 const GB = 1024 ** 3;
 const gbText = (bytes: number) => formatDecimal(bytes / GB, bytes >= 100 * GB ? 0 : 1);
 
+const SPACE = {
+  primary: {
+    tint: "bg-tint-data-2",
+    color: "var(--data-2)",
+    title: () => t("Ainda há bom espaço"),
+  },
+  warning: {
+    tint: "bg-tint-warning",
+    color: "var(--warning)",
+    title: () => t("O disco está enchendo"),
+  },
+  danger: {
+    tint: "bg-tint-danger",
+    color: "var(--destructive)",
+    title: () => t("O disco está quase cheio"),
+  },
+} as const;
+
 /**
- * O que está ocupando a unidade: rosca com aplicativos, Windows, pastas do
- * usuário, Lixeira e outros; espaço livre no centro; saúde (SMART), tipo e
- * atalhos para liberar.
+ * Disco: quanto resta, o que ocupa o espaço e onde ganhar mais. Os nomes
+ * técnicos (modelo, tipo, SMART) ficam nos cartões abaixo.
  */
-export function DiskDashboard({ compact = false }: { compact?: boolean }) {
-  const { disks, loading: disksLoading } = useDiskList();
+export function DiskDashboard() {
+  const { disks } = useDiskList();
   const letters = useMemo(
     () => disks.map((d) => d.letter.replace(/[:\\]/g, "").toUpperCase()),
     [disks],
@@ -130,17 +126,7 @@ export function DiskDashboard({ compact = false }: { compact?: boolean }) {
     };
   }, [drive, refresh]);
 
-  const disk = disks.find((d) => d.letter.toUpperCase().startsWith(drive));
-  const slices = useMemo(() => {
-    if (!data) return [];
-    const list = (Object.keys(SLICES) as Slice[])
-      .map((id) => ({
-        id,
-        bytes: id === "other" ? (data.otherBytes ?? 0) : (data.sizes[id as DiskCategory] ?? 0),
-      }))
-      .filter((s) => s.bytes > 0);
-    return list.sort((a, b) => (a.id === "other" ? 1 : b.id === "other" ? -1 : b.bytes - a.bytes));
-  }, [data]);
+  const segments = useMemo(() => (data ? toSegments(data) : []), [data]);
 
   const emptyRecycle = async () => {
     setConfirm(false);
@@ -165,184 +151,183 @@ export function DiskDashboard({ compact = false }: { compact?: boolean }) {
   };
 
   const running = data?.state === "running";
-  // Sem nenhuma fatia ainda (1ª resposta ou medição em andamento): esqueleto.
-  const measuring = !loaded || (running && slices.length === 0);
-  const reveal = useRevealOnArrival(measuring);
+  // Sem nenhuma parte ainda (1ª resposta ou medição em andamento): esqueleto.
+  const measuring = !loaded || (running && segments.length === 0);
   const recycleBytes = data?.sizes.recycle ?? 0;
-  const smartKnown = !!disk?.smart;
-  const smartOk = !disk || !disk.smart || /^ok$/i.test(disk.smart);
+  const downloadBytes = data?.sizes.downloads ?? 0;
+  const appBytes = data?.sizes.apps ?? 0;
+  const usedPct = data ? Math.round((data.usedBytes / Math.max(1, data.totalBytes)) * 100) : 0;
+  const tone = usageTone(usedPct);
+  const space = SPACE[tone === "warning" || tone === "danger" ? tone : "primary"];
+  // Só com todas as pastas medidas dá para dizer qual ocupa mais.
+  const biggest =
+    running && !data?.at
+      ? null
+      : segments
+          .filter((s) => s.id !== "other")
+          .reduce<Segment | null>((max, s) => (!max || s.value > max.value ? s : max), null);
 
   return (
-    <Panel variant={compact ? "default" : "hero"} padding={compact ? "md" : "lg"} className="gap-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <HardDrive aria-hidden className="size-6 text-primary" />
-          <h2 className="text-xl font-semibold tracking-tight">{t("Disco")}</h2>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {letters.length > 1 && (
-            <ChoiceChips
-              label={t("Unidade")}
-              value={drive}
-              options={letters.map((l) => ({ value: l, label: `${l}:` }))}
-              onChange={setDrive}
-            />
-          )}
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            className="rounded-full"
-            disabled={running}
-            onClick={() => setRefresh((n) => n + 1)}
-            title={t("Medir de novo")}
-          >
-            {running ? <Loader2 className="animate-spin" /> : <RefreshCw />}
-            {running ? t("Medindo…") : t("Atualizar")}
-          </Button>
-        </div>
-      </div>
-
-      <div
+    <div className="space-y-4" data-wincare-disk>
+      <Panel
         className={cn(
-          "grid items-center gap-6",
-          !compact && "@3xl/main:grid-cols-[auto_minmax(0,1fr)]",
+          "bg-none transition-colors duration-500 @2xl/main:p-8",
+          data ? space.tint : "bg-card",
         )}
       >
-        <Donut data={data} slices={slices} loading={!loaded} shimmer={measuring} />
-        {measuring ? (
-          <div
-            aria-hidden
-            className={cn("grid gap-x-6 gap-y-3", !compact && "@xl/main:grid-cols-2")}
-          >
-            {Array.from({ length: 6 }, (_, i) => (
-              <div key={i} className="flex items-start gap-2.5">
-                <Skeleton delay={i * 90} className="mt-1 size-3 shrink-0 rounded-full" />
-                <span className="flex-1 space-y-2 py-0.5">
-                  <Skeleton delay={i * 90} className="h-3 w-24 rounded-full" />
-                  <Skeleton delay={i * 90} className="h-4 w-16 rounded-md" />
-                </span>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <ul
-            aria-label={t("O que ocupa a unidade")}
-            className={cn(
-              "grid gap-x-6 gap-y-3",
-              !compact && "@xl/main:grid-cols-2",
-              reveal && "animate-content-in",
-            )}
-          >
-            {slices.map((s) => (
-              <li key={s.id} className="flex items-start gap-2.5">
-                <span
-                  aria-hidden
-                  className="mt-1 size-3 shrink-0 rounded-full"
-                  style={{ background: SLICES[s.id].color }}
+        <div className="flex flex-col items-center gap-x-12 gap-y-6 @2xl/main:flex-row">
+          {data ? (
+            <Gauge
+              value={usedPct}
+              color={space.color}
+              main={`${gbText(data.freeBytes)} GB`}
+              detail={t("livres de {total} GB", { total: gbText(data.totalBytes) })}
+              label={t("{gbText} GB livres de {gbText2} GB", {
+                gbText: gbText(data.freeBytes),
+                gbText2: gbText(data.totalBytes),
+              })}
+            />
+          ) : loaded ? null : (
+            <Skeleton aria-hidden className="h-30 w-56 rounded-t-full" />
+          )}
+          <div className="w-full min-w-0 flex-1 space-y-4">
+            <div>
+              <h2 className="text-2xl font-semibold tracking-tight text-balance @xl/main:text-3xl">
+                {data
+                  ? space.title()
+                  : loaded
+                    ? t("Não deu para medir este disco")
+                    : t("Medindo o disco…")}
+              </h2>
+              {biggest && (
+                <p className="mt-1.5 text-base text-muted-foreground">
+                  {t("O que mais ocupa: {part}, com {size}.", {
+                    part: biggest.label,
+                    size: biggest.text,
+                  })}
+                </p>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {letters.length > 1 && (
+                <ChoiceChips
+                  label={t("Unidade")}
+                  value={drive}
+                  options={letters.map((l) => ({ value: l, label: `${l}:` }))}
+                  onChange={(next) => {
+                    // Os números são da outra unidade: some com eles até medir esta.
+                    setData(null);
+                    setLoaded(false);
+                    setDrive(next);
+                  }}
                 />
-                <span className="min-w-0">
-                  <span className="block text-sm text-muted-foreground">{SLICES[s.id].label}</span>
-                  <span className="block text-base font-semibold tabular-nums">
-                    {formatBytes(s.bytes)}
-                  </span>
-                </span>
-              </li>
-            ))}
-            {!slices.length && (
-              <li className="text-sm text-muted-foreground">
-                {running ? t("Medindo o que ocupa a unidade…") : t("Sem dados ainda.")}
-              </li>
-            )}
-          </ul>
-        )}
-      </div>
-      <p className="-mt-2 text-xs text-muted-foreground" aria-live="polite">
-        {running
-          ? t("Medindo pastas ({done} de {total})… {v}", {
-              done: data?.progress?.done ?? 0,
-              total: data?.progress?.total ?? 9,
-              v: data?.at
-                ? t("Números da medição anterior enquanto isso.")
-                : t("Unidades com muitos jogos podem levar alguns minutos."),
-            })
-          : data?.at
-            ? t(
-                'Medido {at}. "Outros" é o resto do espaço usado (arquivos de programas fora das pastas padrão, jogos em outras pastas, arquivo de paginação).',
-                { at: formatAge(data.at) },
-              )
-            : ""}
-      </p>
-
-      <div className="grid gap-3 @2xl/main:grid-cols-2">
-        <StatusCard
-          icon={HeartPulse}
-          title={t("Saúde")}
-          loading={!disk && disksLoading}
-          value={
-            disk ? (!smartKnown ? t("Sem informação") : smartOk ? t("Boa") : t("Atenção")) : "—"
-          }
-          tone={!smartKnown ? "text-muted-foreground" : smartOk ? "text-success" : "text-warning"}
-          detail={
-            !disk
-              ? t("Lendo o autodiagnóstico da unidade…")
-              : !smartKnown
-                ? t("O Windows não informou o autodiagnóstico (SMART) desta unidade.")
-                : smartOk
-                  ? t("Esta unidade está em boas condições (SMART).")
-                  : t(
-                      "O autodiagnóstico (SMART) informou: {smart}. Faça backup dos seus arquivos.",
-                      { smart: disk.smart },
-                    )
-          }
-        />
-        <StatusCard
-          icon={HardDrive}
-          title={t("Tipo")}
-          loading={!disk && disksLoading}
-          value={disk?.type ?? "—"}
-          detail={
-            disk
-              ? `${disk.model}${typeof disk.temperature === "number" ? t(" · {temperature} °C", { temperature: disk.temperature }) : ""}`
-              : "—"
-          }
-        />
-      </div>
-
-      <div className="space-y-2">
-        <h3 className="text-sm font-semibold">{t("Componentes")}</h3>
-        <div className="grid gap-3 @2xl/main:grid-cols-2">
-          <ComponentCard
-            icon={Trash2}
-            title={t("Lixeira")}
-            bytes={recycleBytes}
-            total={data?.usedBytes ?? 1}
-            action={
+              )}
               <Button
                 type="button"
                 size="sm"
                 variant="ghost"
-                className="h-8 rounded-full text-primary"
-                disabled={!recycleBytes || emptying}
-                onClick={() => setConfirm(true)}
+                className="rounded-full"
+                disabled={running}
+                onClick={() => setRefresh((n) => n + 1)}
               >
-                {emptying ? <Loader2 className="animate-spin" /> : null} {t("Liberar")}
+                {running ? <Loader2 className="animate-spin" /> : <RefreshCw />}
+                {running ? t("Medindo…") : t("Medir de novo")}
               </Button>
-            }
-          />
-          <ComponentCard
-            icon={Download}
-            title={t("Downloads")}
-            bytes={data?.sizes.downloads ?? 0}
-            total={data?.usedBytes ?? 1}
-            action={
-              <Button asChild size="sm" variant="ghost" className="h-8 rounded-full text-primary">
-                <Link to="/limpeza">{t("Revisar")}</Link>
-              </Button>
-            }
-          />
+            </div>
+          </div>
         </div>
-      </div>
+      </Panel>
+
+      <Panel>
+        <h2 className="text-lg font-semibold tracking-tight">{t("O que ocupa o seu disco")}</h2>
+        {measuring ? (
+          <div aria-hidden className="space-y-3">
+            <Skeleton className="h-6 w-full rounded-lg" />
+            <Skeleton delay={90} className="h-4 w-2/3 rounded-md" />
+          </div>
+        ) : segments.length ? (
+          <SegmentBar
+            label={t("O que ocupa a unidade")}
+            segments={segments}
+            total={data?.totalBytes}
+          />
+        ) : (
+          <p className="text-sm text-muted-foreground">{t("Sem dados ainda.")}</p>
+        )}
+        <p className="text-xs text-muted-foreground" aria-live="polite">
+          {running
+            ? t("Medindo pastas ({done} de {total})… {v}", {
+                done: data?.progress?.done ?? 0,
+                total: data?.progress?.total ?? 9,
+                v: data?.at
+                  ? t("Números da medição anterior enquanto isso.")
+                  : t("Unidades com muitos jogos podem levar alguns minutos."),
+              })
+            : data?.at
+              ? t("Medido {at}. O espaço vazio da barra é o que está livre.", {
+                  at: formatAge(data.at),
+                })
+              : ""}
+        </p>
+      </Panel>
+
+      {(recycleBytes > 0 || downloadBytes > 0 || appBytes > 0) && (
+        <Panel>
+          <h2 className="text-lg font-semibold tracking-tight">{t("Onde ganhar espaço")}</h2>
+          <ul className="divide-y divide-border/60">
+            {recycleBytes > 0 && (
+              <GainRow
+                icon={Trash2}
+                color="bg-data-6/15 text-data-6"
+                title={t("Lixeira")}
+                size={formatBytes(recycleBytes)}
+                hint={t("Arquivos que você já apagou")}
+                action={
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    className="rounded-full"
+                    disabled={emptying}
+                    onClick={() => setConfirm(true)}
+                  >
+                    {emptying && <Loader2 className="animate-spin" />}
+                    {t("Esvaziar Lixeira")}
+                  </Button>
+                }
+              />
+            )}
+            {downloadBytes > 0 && (
+              <GainRow
+                icon={Download}
+                color="bg-data-4/15 text-data-4"
+                title={t("Downloads")}
+                size={formatBytes(downloadBytes)}
+                hint={t("Veja os antigos e escolha o que apagar")}
+                action={
+                  <Button asChild size="sm" variant="secondary" className="rounded-full">
+                    <Link to="/limpeza">{t("Escolher")}</Link>
+                  </Button>
+                }
+              />
+            )}
+            {appBytes > 0 && (
+              <GainRow
+                icon={Package}
+                color="bg-data-1/15 text-data-1"
+                title={t("Programas")}
+                size={formatBytes(appBytes)}
+                hint={t("Desinstale os que você não usa")}
+                action={
+                  <Button asChild size="sm" variant="secondary" className="rounded-full">
+                    <Link to="/programas">{t("Ver programas")}</Link>
+                  </Button>
+                }
+              />
+            )}
+          </ul>
+        </Panel>
+      )}
 
       <ConfirmModal
         open={confirm}
@@ -359,173 +344,35 @@ export function DiskDashboard({ compact = false }: { compact?: boolean }) {
           )}
         </p>
       </ConfirmModal>
-    </Panel>
-  );
-}
-
-function Donut({
-  data,
-  slices,
-  loading,
-  shimmer,
-}: {
-  data: DiskBreakdown | null;
-  slices: { id: Slice; bytes: number }[];
-  /** Sem números ainda: o centro também vira esqueleto. */
-  loading?: boolean;
-  /** Anel com brilho no lugar da trilha (medindo, sem fatias). */
-  shimmer?: boolean;
-}) {
-  const r = 70;
-  const c = 2 * Math.PI * r;
-  const total = data?.totalBytes || 1;
-  // Início de cada fatia no anel (soma das anteriores).
-  const segments = slices.map((s, i) => ({
-    ...s,
-    len: (s.bytes / total) * c,
-    start: slices.slice(0, i).reduce((n, p) => n + (p.bytes / total) * c, 0),
-  }));
-  return (
-    <div
-      className="relative mx-auto size-56 shrink-0"
-      role="img"
-      aria-label={
-        data
-          ? t("{gbText} GB livres de {gbText2} GB", {
-              gbText: gbText(data.freeBytes),
-              gbText2: gbText(data.totalBytes),
-            })
-          : t("Lendo a unidade")
-      }
-    >
-      <svg viewBox="0 0 180 180" className="size-56 -rotate-90" aria-hidden>
-        <circle
-          cx="90"
-          cy="90"
-          r={r}
-          fill="none"
-          stroke="var(--muted)"
-          strokeWidth="26"
-          opacity={shimmer ? 0 : 0.7}
-        />
-        {segments.map((s) => (
-          <circle
-            key={s.id}
-            cx="90"
-            cy="90"
-            r={r}
-            fill="none"
-            stroke={SLICES[s.id].color}
-            strokeWidth="26"
-            strokeDasharray={`${Math.max(0, s.len - 1.5)} ${c}`}
-            strokeDashoffset={-s.start}
-            className="transition-[stroke-dasharray] duration-700"
-          />
-        ))}
-      </svg>
-      {shimmer && (
-        // Mesmo anel da rosca (raio 70, traço 26 em 180), com brilho.
-        <Skeleton
-          aria-hidden
-          className="absolute inset-[3.9%] rounded-full"
-          style={{ mask: "radial-gradient(circle closest-side, transparent 68.5%, #000 69%)" }}
-        />
-      )}
-      {loading ? (
-        <div
-          aria-hidden
-          className="absolute inset-0 flex flex-col items-center justify-center gap-2"
-        >
-          <Skeleton className="h-7 w-20 rounded-md" />
-          <Skeleton delay={90} className="h-2.5 w-14 rounded-full" />
-          <Skeleton delay={180} className="h-2.5 w-16 rounded-full" />
-        </div>
-      ) : (
-        <div className="animate-content-in absolute inset-0 flex flex-col items-center justify-center text-center">
-          <p className="text-3xl font-semibold tracking-tight tabular-nums">
-            {data ? gbText(data.freeBytes) : "—"}
-            <span className="ml-1 text-sm font-medium text-muted-foreground">GB</span>
-          </p>
-          <p className="text-xs text-muted-foreground">
-            {t("de {total} GB", { total: data ? gbText(data.totalBytes) : "—" })}
-            <br />
-            {t("disponíveis")}
-          </p>
-        </div>
-      )}
     </div>
   );
 }
 
-function StatusCard({
-  icon: Icon,
+function GainRow({
+  icon,
+  color,
   title,
-  value,
-  tone,
-  detail,
-  loading,
-}: {
-  icon: typeof HardDrive;
-  title: string;
-  value: string;
-  tone?: string;
-  detail: string;
-  /** Unidade ainda não lida: valor e frase viram esqueleto. */
-  loading?: boolean;
-}) {
-  return (
-    <div className="overflow-hidden rounded-2xl border border-border/60 bg-card/70 shadow-sm">
-      <div className="flex items-center gap-2.5 border-b border-border/50 px-4 py-3">
-        <Icon aria-hidden className="size-4.5 text-muted-foreground" />
-        <span className="flex-1 text-sm font-semibold">{title}</span>
-        {loading ? (
-          <Skeleton aria-hidden className="h-4 w-12 rounded-md" />
-        ) : (
-          <span className={cn("text-sm font-semibold", tone)}>{value}</span>
-        )}
-      </div>
-      {loading ? (
-        <div className="flex h-11 items-center px-4" role="status">
-          <span className="sr-only">{detail}</span>
-          <Skeleton aria-hidden delay={90} className="h-2.5 w-3/4 rounded-full" />
-        </div>
-      ) : (
-        <p className="px-4 py-3 text-sm text-muted-foreground">{detail}</p>
-      )}
-    </div>
-  );
-}
-
-function ComponentCard({
-  icon: Icon,
-  title,
-  bytes,
-  total,
+  size,
+  hint,
   action,
 }: {
-  icon: typeof HardDrive;
+  icon: ComponentType<{ className?: string }>;
+  color: string;
   title: string;
-  bytes: number;
-  total: number;
+  size: string;
+  hint: string;
   action: ReactNode;
 }) {
   return (
-    <div className="space-y-2 rounded-2xl border border-border/60 bg-card/70 p-4 shadow-sm">
-      <p className="flex items-center gap-2 text-sm font-semibold">
-        <Icon aria-hidden className="size-4.5 text-muted-foreground" /> {title}
-      </p>
-      <div className="h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden>
-        <div
-          className="h-full rounded-full bg-primary"
-          style={{ width: `${Math.max(1, Math.min(100, (bytes / Math.max(1, total)) * 100))}%` }}
-        />
+    <li className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3 first:pt-0 last:pb-0">
+      <IconChip icon={icon} className={color} />
+      <div className="min-w-0 flex-1 basis-48">
+        <p className="font-medium">
+          {title} <span className="ml-1 tabular-nums">{size}</span>
+        </p>
+        <p className="text-sm text-muted-foreground">{hint}</p>
       </div>
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-xs text-muted-foreground">
-          {t("Em uso: {bytes}", { bytes: formatBytes(bytes) })}
-        </span>
-        {action}
-      </div>
-    </div>
+      {action}
+    </li>
   );
 }

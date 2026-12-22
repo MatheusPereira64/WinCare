@@ -216,6 +216,8 @@ export interface CleanerItem {
   sizeBytes: number;
   fileCount: number;
   samples: CleanerSample[];
+  /** Ícone de verdade do app (PNG data URL), quando o Windows informa. */
+  icon?: string | null;
   /** O navegador/app está aberto agora. */
   running: boolean;
 }

@@ -9,7 +9,10 @@ test("limpeza de navegadores entra no histórico", async ({ page }) => {
   await openRoute(page, "/limpeza");
   // Nada vem marcado: o botão só liga depois da escolha.
   await expect(page.getByRole("button", { name: "Limpar selecionados" })).toBeDisabled();
-  await page.getByRole("button", { name: "Selecionar todos os caches e temporários" }).click();
+  await page
+    .locator("[data-wincare-cleaner]")
+    .getByRole("button", { name: "Selecionar todos" })
+    .click();
   const clean = page.getByRole("button", { name: /^Limpar \d/ });
   await clean.click();
   // A limpeza sempre confirma, listando o que será apagado.

@@ -526,6 +526,54 @@ fn env_var(name: &str) -> Option<String> {
     std::env::var(name).ok().filter(|v| !v.is_empty())
 }
 
+/** Onde o Windows diz que o programa está (o mesmo que "Executar" usa). */
+fn registered_exe(process: &str) -> Option<PathBuf> {
+    use winreg::enums::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE};
+    use winreg::RegKey;
+    let key = format!("SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\{process}");
+    [HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE]
+        .into_iter()
+        .find_map(|hive| {
+            let value: String = RegKey::predef(hive)
+                .open_subkey(&key)
+                .ok()?
+                .get_value("")
+                .ok()?;
+            let path = PathBuf::from(value.trim().trim_matches('"'));
+            path.is_file().then_some(path)
+        })
+}
+
+/** (id, base, caminho) dos apps que não se registram em "App Paths". */
+const KNOWN_EXES: &[(&str, &str, &str)] = &[
+    ("discord", "LOCALAPPDATA", "Discord\\app.ico"),
+    ("slack", "LOCALAPPDATA", "slack\\slack.exe"),
+    (
+        "vscode",
+        "LOCALAPPDATA",
+        "Programs\\Microsoft VS Code\\Code.exe",
+    ),
+    ("vscode", "ProgramFiles", "Microsoft VS Code\\Code.exe"),
+    ("spotify", "APPDATA", "Spotify\\Spotify.exe"),
+    ("steam", "ProgramFiles(x86)", "Steam\\steam.exe"),
+    ("opera", "LOCALAPPDATA", "Programs\\Opera\\opera.exe"),
+    ("opera-gx", "LOCALAPPDATA", "Programs\\Opera GX\\opera.exe"),
+];
+
+fn app_exe(target: &Target, env: &dyn Fn(&str) -> Option<String>) -> Option<PathBuf> {
+    KNOWN_EXES
+        .iter()
+        .filter(|(id, _, _)| *id == target.app_id)
+        .filter_map(|(_, base, rel)| Some(Path::new(&env(base)?).join(rel)))
+        .find(|p| p.is_file())
+        // Opera e Opera GX têm o mesmo processo: o registro não diz qual é qual.
+        .or_else(|| {
+            (!target.process.is_empty() && !target.app_id.starts_with("opera"))
+                .then(|| registered_exe(&target.process))
+                .flatten()
+        })
+}
+
 pub fn scan() -> Value {
     let running = running_processes();
     let mut items = Vec::new();
@@ -556,6 +604,7 @@ pub fn scan() -> Value {
             "fileCount": m.files,
             "samples": m.samples.iter().map(|(p, s)| json!({ "path": p.to_string_lossy(), "sizeBytes": s })).collect::<Vec<_>>(),
             "running": running.contains(&target.process),
+            "icon": app_exe(&target, &env_var).and_then(|p| crate::winshell::file_icon(&p)),
         }));
         next.insert(target.id.clone(), target);
     }

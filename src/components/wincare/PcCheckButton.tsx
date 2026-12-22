@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
-import { Loader2, ScanSearch } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { CheckCircle2, Circle, Loader2, ScanSearch } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import { pcCheckProgress, runPcCheck, usePcCheck } from "@/lib/wincare/pcCheck";
+import { pcCheckList, pcCheckProgress, runPcCheck, usePcCheck } from "@/lib/wincare/pcCheck";
 import { useStore } from "@/lib/wincare/store";
+import { cn } from "@/lib/utils";
 
 import { intlLocale, t } from "@/lib/i18n";
 function formatWhen(ts: number) {
@@ -15,8 +16,12 @@ function formatWhen(ts: number) {
   return t("{day} às {time}", { day, time });
 }
 
-/** A ação principal do Início: só lê, nunca altera o PC. */
-export function PcCheckButton() {
+/**
+ * A ação principal do Início: só lê, nunca altera o PC. Com a tela carregando
+ * (`loading`) ou a verificação rodando, o título já diz isso: o botão some.
+ */
+export function PcCheckButton({ loading = false }: { loading?: boolean }) {
+  const statusRef = useRef<HTMLParagraphElement>(null);
   const check = usePcCheck();
   const lastCheckupAt = useStore((s) => s.lastCheckupAt);
   const running = check.phase !== "idle";
@@ -39,13 +44,54 @@ export function PcCheckButton() {
       : [];
 
   return (
-    <div className="space-y-2" data-wincare-pc-check>
+    <div className="space-y-3" data-wincare-pc-check>
+      {running && (
+        <ul
+          aria-label={t("O que está sendo verificado")}
+          className="grid max-w-xl gap-x-6 gap-y-2 @sm/hero:grid-cols-2"
+        >
+          {pcCheckList(check, now).map((item) => (
+            <li
+              key={item.label}
+              className={cn(
+                "flex items-center gap-2 text-sm",
+                item.state === "waiting" && "text-muted-foreground",
+              )}
+            >
+              {item.state === "done" ? (
+                <CheckCircle2 aria-hidden className="animate-content-in size-4.5 text-success" />
+              ) : item.state === "active" ? (
+                <Loader2 aria-hidden className="size-4.5 animate-spin text-primary" />
+              ) : (
+                <Circle aria-hidden className="size-4.5 opacity-50" />
+              )}
+              {item.label}
+              {item.state === "done" && <span className="sr-only">{t("Verificado")}</span>}
+            </li>
+          ))}
+        </ul>
+      )}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <Button type="button" size="lg" disabled={running} onClick={() => void runPcCheck()}>
-          {running ? <Loader2 className="animate-spin" /> : <ScanSearch />}
-          {running ? t("Verificando…") : t("Verificar meu PC")}
-        </Button>
-        <p role="status" className="min-w-0 flex-1 basis-48 text-xs text-muted-foreground">
+        {!running && !loading && (
+          <Button
+            type="button"
+            size="lg"
+            onClick={() => {
+              // O botão some: o foco do teclado vai para o andamento.
+              statusRef.current?.focus();
+              void runPcCheck();
+            }}
+          >
+            <ScanSearch />
+            {t("Verificar meu PC")}
+          </Button>
+        )}
+        <p
+          ref={statusRef}
+          tabIndex={-1}
+          role="status"
+          className="min-w-0 flex-1 basis-48 text-sm text-muted-foreground outline-none"
+        >
           {running
             ? progress.label
             : check.finishedAt

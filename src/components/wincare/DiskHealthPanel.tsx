@@ -166,7 +166,9 @@ export function DiskHealthPanel() {
               )
             : worst === "warn"
               ? t("Um disco merece atenção. Veja os detalhes abaixo.")
-              : t("Autodiagnóstico dos discos instalados (SMART), lido do Windows.")
+              : worst === "unknown"
+                ? t("O Windows não informou a saúde de algum disco.")
+                : t("Nenhum disco dá sinal de falha.")
         }
         actions={
           !data.hasDetails && (

@@ -58,6 +58,18 @@
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
+  --color-tint-primary: var(--tint-primary);
+  --color-tint-success: var(--tint-success);
+  --color-tint-warning: var(--tint-warning);
+  --color-tint-danger: var(--tint-danger);
+  --color-tint-data-1: var(--tint-data-1);
+  --color-tint-data-2: var(--tint-data-2);
+  --color-data-1: var(--data-1);
+  --color-data-2: var(--data-2);
+  --color-data-3: var(--data-3);
+  --color-data-4: var(--data-4);
+  --color-data-5: var(--data-5);
+  --color-data-6: var(--data-6);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-primary: var(--sidebar-primary);
@@ -135,6 +147,21 @@
   --chart-3: oklch(0.68 0.17 300);
   --chart-4: oklch(0.8 0.15 82);
   --chart-5: oklch(0.72 0.17 158);
+  /* Cores de "o que é cada parte" nos gráficos. A ordem importa: vizinhas se
+     distinguem também para daltônicos, nos dois temas. Não trocar de lugar. */
+  --data-1: oklch(0.66 0.12 185);
+  --data-2: oklch(0.62 0.17 290);
+  --data-3: oklch(0.7 0.14 75);
+  --data-4: oklch(0.62 0.2 350);
+  --data-5: oklch(0.62 0.16 250);
+  --data-6: oklch(0.64 0.18 25);
+  /* Fundo do painel principal de cada tela, na cor do estado ou do assunto. */
+  --tint-primary: oklch(calc(0.26 + var(--sl)) calc(0.05 * var(--ac)) var(--h));
+  --tint-success: oklch(calc(0.26 + var(--sl)) 0.045 160);
+  --tint-warning: oklch(calc(0.25 + var(--sl)) 0.03 75);
+  --tint-danger: oklch(calc(0.26 + var(--sl)) 0.06 22);
+  --tint-data-1: oklch(calc(0.26 + var(--sl)) 0.035 190);
+  --tint-data-2: oklch(calc(0.26 + var(--sl)) 0.055 288);
 
   --sidebar: oklch(calc(0.165 + var(--sl)) calc(0.022 * var(--sc)) var(--sh));
   --sidebar-foreground: oklch(0.9 calc(0.008 * var(--sc)) var(--sh));
@@ -180,6 +207,18 @@
 :root.light {
   /* "Meia-noite" só escurece o tema escuro. */
   --sl: 0;
+  --data-1: oklch(0.6 0.11 185);
+  --data-2: oklch(0.53 0.19 290);
+  --data-3: oklch(0.66 0.14 70);
+  --data-4: oklch(0.55 0.2 350);
+  --data-5: oklch(0.55 0.17 250);
+  --data-6: oklch(0.6 0.2 25);
+  --tint-primary: oklch(0.95 calc(0.035 * var(--ac)) var(--h));
+  --tint-success: oklch(0.95 0.04 160);
+  --tint-warning: oklch(0.95 0.05 85);
+  --tint-danger: oklch(0.95 0.035 22);
+  --tint-data-1: oklch(0.95 0.035 190);
+  --tint-data-2: oklch(0.95 0.035 290);
   --background: oklch(0.95 calc(0.01 * var(--sc)) var(--sh));
   --foreground: oklch(0.2 calc(0.02 * var(--sc)) var(--sh));
   --card: oklch(1 0 0);
@@ -385,6 +424,11 @@
   border-radius: var(--radius-xl);
   border: 1px solid color-mix(in oklab, var(--color-border) 60%, transparent);
   background-color: color-mix(in oklab, var(--color-background) 40%, transparent);
+}
+
+/* Arco do anel da nota enquanto o PC é verificado. */
+@utility animate-ring-spin {
+  animation: spin 1.2s linear infinite;
 }
 
 @utility glow-ring {

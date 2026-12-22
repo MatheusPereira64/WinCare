@@ -233,13 +233,13 @@ export function SlowCauseItem({
         done && "opacity-70",
       )}
     >
-      <IconChip icon={Gauge} tone={IMPACT[cause.impact].tone} size="sm" />
+      <IconChip icon={Gauge} tone={IMPACT[cause.impact].tone} />
       <div className="min-w-0 flex-1 basis-56 space-y-1">
         <div className="flex flex-wrap items-center gap-2">
           <p className="text-sm font-medium">{cause.title}</p>
           <StatusBadge tone={IMPACT[cause.impact].tone}>{IMPACT[cause.impact].label}</StatusBadge>
         </div>
-        <p className="text-xs leading-relaxed text-muted-foreground">{cause.detail}</p>
+        <p className="text-sm text-muted-foreground">{cause.detail}</p>
       </div>
       <div className="ml-auto shrink-0">{action}</div>
     </li>

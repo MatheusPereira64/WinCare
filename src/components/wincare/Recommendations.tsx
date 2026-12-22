@@ -1,11 +1,20 @@
 import { useId, useRef, useState, type ComponentType } from "react";
 import { Link } from "@tanstack/react-router";
 import {
+  BatteryWarning,
   BellOff,
   CircleAlert,
+  Cpu,
   ExternalLink,
+  HardDrive,
   Lightbulb,
+  MemoryStick,
+  RefreshCw,
+  Rocket,
   RotateCcw,
+  ShieldAlert,
+  Thermometer,
+  Trash2,
   TriangleAlert,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -32,6 +41,30 @@ const SEVERITY_META: Record<
   warning: { icon: TriangleAlert, tone: "warning" },
   tip: { icon: Lightbulb, tone: "primary" },
 };
+
+/** O ícone diz do que se trata; a cor e o selo dizem a gravidade. */
+function subjectIcon(rec: Recommendation) {
+  if (rec.id === "smart" || rec.id.startsWith("disk-")) return HardDrive;
+  if (rec.id.startsWith("boot-")) return Rocket;
+  switch (rec.id) {
+    case "defender":
+      return ShieldAlert;
+    case "windows-update":
+      return RefreshCw;
+    case "temp-files":
+      return Trash2;
+    case "battery-worn":
+      return BatteryWarning;
+    case "ram-high":
+      return MemoryStick;
+    case "cpu-load":
+      return Cpu;
+    case "thermals":
+      return Thermometer;
+    default:
+      return SEVERITY_META[rec.severity].icon;
+  }
+}
 
 const DAY_MS = 86_400_000;
 
@@ -91,13 +124,13 @@ export function RecommendationItem({
       ref={itemRef}
       className="flex flex-wrap items-start gap-x-3 gap-y-2 py-3 first:pt-0 last:pb-0"
     >
-      <IconChip icon={meta.icon} tone={meta.tone} size="sm" />
+      <IconChip icon={subjectIcon(rec)} tone={meta.tone} />
       <div className="min-w-0 flex-1 basis-56">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <p className="text-sm font-medium">{rec.title}</p>
           <StatusBadge tone={meta.tone}>{SEVERITY_LABEL[rec.severity]}</StatusBadge>
         </div>
-        <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{rec.detail}</p>
+        <p className="mt-0.5 text-sm text-muted-foreground">{rec.detail}</p>
         {choosing && (
           <div
             id={optionsId}

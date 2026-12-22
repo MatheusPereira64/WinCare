@@ -98,13 +98,20 @@ export function ProblemsPanel({ info }: { info: SystemInfo }) {
       )}
 
       {check.slow?.ok && check.slow.summary && (
-        <p className="text-xs text-muted-foreground">
-          {causes.length === 0 && `${t("Nada deixando o PC lento agora.")} `}
-          {t("Medido por {durationSec} s: {summaryText}.", {
-            durationSec: Math.round(check.slow.summary.durationSec),
-            summaryText: slowSummaryText(check.slow.summary),
-          })}
-        </p>
+        <div className="space-y-1 text-sm text-muted-foreground">
+          {causes.length === 0 && <p>{t("Nada deixando o PC lento agora.")}</p>}
+          <details>
+            <summary className="w-fit cursor-pointer select-none">
+              {t("Números da verificação")}
+            </summary>
+            <p className="mt-1 text-xs">
+              {t("Medido por {durationSec} s: {summaryText}.", {
+                durationSec: Math.round(check.slow.summary.durationSec),
+                summaryText: slowSummaryText(check.slow.summary),
+              })}
+            </p>
+          </details>
+        </div>
       )}
 
       {hidden.length > 0 && <HiddenRecommendations items={hidden} />}

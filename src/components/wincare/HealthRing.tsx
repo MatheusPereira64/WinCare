@@ -1,88 +1,117 @@
+import { useEffect } from "react";
+import { ScanSearch } from "lucide-react";
+
 import { Skeleton } from "@/components/ui/skeleton";
+import { useCountUp } from "@/lib/wincare/useCountUp";
+
 import { t } from "@/lib/i18n";
+
+/** Última nota mostrada: voltar ao Início não repete a animação. */
+let lastShown = 0;
+
+/** A cor da nota é a mesma do painel do Início. */
+export function healthTone(score: number) {
+  return score >= 80 ? "success" : score >= 55 ? "warning" : "danger";
+}
+
+const STROKE_COLOR = {
+  success: "var(--success)",
+  warning: "var(--warning)",
+  danger: "var(--destructive)",
+} as const;
+
 export function HealthRing({
   value,
-  size = 160,
+  size = 184,
   loading,
+  busy,
 }: {
   value: number;
   size?: number;
   loading?: boolean;
+  /** Verificando o PC: o anel gira e a nota some até o resultado. */
+  busy?: boolean;
 }) {
-  const stroke = 11;
+  const stroke = 14;
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
   const clamped = Math.min(100, Math.max(0, value));
-  const offset = loading ? c : c - (clamped / 100) * c;
-  const tone =
-    clamped >= 80 ? "var(--success)" : clamped >= 55 ? "var(--warning)" : "var(--destructive)";
-  const gradientId = "wincare-health-gradient";
+  const hidden = loading || busy;
+  const shown = useCountUp(hidden ? 0 : clamped, hidden ? 0 : lastShown);
+  const inner = ((r - stroke / 2) / (size / 2)) * 100;
+
+  useEffect(() => {
+    lastShown = hidden ? 0 : clamped;
+  }, [hidden, clamped]);
 
   return (
     <div
-      className="relative"
+      className="relative shrink-0"
       style={{ width: size, height: size }}
       role="img"
       aria-label={
-        loading
-          ? t("Saúde geral: carregando")
-          : t("Saúde geral: {clamped}%", { clamped: Math.round(clamped) })
+        busy
+          ? t("Saúde geral: verificando")
+          : loading
+            ? t("Saúde geral: carregando")
+            : t("Saúde geral: {clamped}%", { clamped: Math.round(clamped) })
       }
     >
-      <svg width={size} height={size} className="-rotate-90 overflow-visible" aria-hidden>
-        <defs>
-          <linearGradient id={gradientId} x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor={tone} />
-            <stop offset="100%" stopColor="var(--primary-glow)" />
-          </linearGradient>
-        </defs>
+      <svg
+        width={size}
+        height={size}
+        className={busy ? "animate-ring-spin" : undefined}
+        aria-hidden
+      >
         <circle
           cx={size / 2}
           cy={size / 2}
           r={r}
           fill="none"
-          stroke="var(--muted)"
-          strokeOpacity={0.55}
+          stroke="var(--foreground)"
+          strokeOpacity={0.1}
           strokeWidth={stroke}
         />
-        <circle
-          cx={size / 2}
-          cy={size / 2}
-          r={r}
-          fill="none"
-          stroke={`url(#${gradientId})`}
-          strokeWidth={stroke}
-          strokeLinecap="round"
-          strokeDasharray={c}
-          strokeDashoffset={offset}
-          style={{
-            transition: "stroke-dashoffset 700ms cubic-bezier(0.22,1,0.36,1)",
-            filter: `drop-shadow(0 0 10px color-mix(in oklab, ${tone} 55%, transparent))`,
-          }}
-        />
+        {!loading && (busy || shown > 0) && (
+          <circle
+            cx={size / 2}
+            cy={size / 2}
+            r={r}
+            fill="none"
+            stroke={busy ? "var(--primary)" : STROKE_COLOR[healthTone(clamped)]}
+            strokeWidth={stroke}
+            strokeLinecap="round"
+            strokeDasharray={c}
+            strokeDashoffset={c * (1 - (busy ? 28 : shown) / 100)}
+            transform={`rotate(-90 ${size / 2} ${size / 2})`}
+          />
+        )}
       </svg>
-      {loading && (
+      {loading && !busy && (
         // Brilho no próprio anel enquanto a 1ª leitura não chega.
         <Skeleton
           aria-hidden
           className="absolute inset-0 rounded-full"
           style={{
-            mask: `radial-gradient(circle closest-side, transparent ${((r - stroke / 2) / (size / 2)) * 100}%, #000 ${((r - stroke / 2) / (size / 2)) * 100 + 0.5}%)`,
+            mask: `radial-gradient(circle closest-side, transparent ${inner}%, #000 ${inner + 0.5}%)`,
           }}
         />
       )}
       <div className="absolute inset-0 flex flex-col items-center justify-center" aria-hidden>
-        {loading ? (
-          <span className="flex h-10 items-center">
-            <Skeleton className="h-8 w-16 rounded-lg" />
+        {busy ? (
+          <ScanSearch className="size-10 text-primary" />
+        ) : loading ? (
+          <span className="flex h-14 items-center">
+            <Skeleton className="h-10 w-20 rounded-lg" />
           </span>
         ) : (
-          <span className="animate-content-in text-4xl font-semibold tracking-tight tabular-nums">
-            {Math.round(clamped)}
-            <span className="text-xl text-muted-foreground">%</span>
+          <span className="text-6xl leading-none font-semibold tracking-tight tabular-nums">
+            {Math.round(shown)}
           </span>
         )}
-        <span className="text-xs text-muted-foreground">{t("Saúde geral")}</span>
+        <span className="mt-1.5 text-sm text-muted-foreground">
+          {busy ? t("Verificando…") : t("Saúde do PC")}
+        </span>
       </div>
     </div>
   );

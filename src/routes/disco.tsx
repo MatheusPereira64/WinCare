@@ -47,9 +47,7 @@ function DiskPage() {
         <PageHeader
           icon={HardDrive}
           title={t("Disco")}
-          subtitle={t(
-            "Integridade das unidades instaladas, espaço disponível e pastas que mais ocupam.",
-          )}
+          subtitle={t("Quanto espaço resta, o que está ocupando e se os discos estão saudáveis.")}
         />
 
         <DiskDashboard />
@@ -67,64 +65,73 @@ function DiskPage() {
             )}
           />
         ) : (
-          <div className={cn("grid gap-4 @4xl/main:grid-cols-2", reveal && "animate-content-in")}>
-            {disks.map((disk) => {
-              const used = Math.round(((disk.totalGb - disk.freeGb) / disk.totalGb) * 100);
-              return (
-                <Panel key={disk.letter}>
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex min-w-0 items-center gap-3">
-                      <IconChip icon={HardDrive} />
-                      <div className="min-w-0">
-                        <p
-                          className="truncate font-semibold"
-                          title={`${disk.letter} — ${disk.model}`}
-                        >
-                          {disk.letter} — {disk.model}
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                          {disk.type ?? t("Tipo não informado")}
-                        </p>
+          <details className={cn(reveal && "animate-content-in")}>
+            <summary className="w-fit cursor-pointer text-sm text-muted-foreground select-none hover:text-foreground">
+              {t("Detalhes técnicos")}
+            </summary>
+            <div className="mt-3 grid gap-4 @3xl/main:grid-cols-2">
+              {disks.map((disk) => {
+                const used = Math.round(((disk.totalGb - disk.freeGb) / disk.totalGb) * 100);
+                return (
+                  <Panel key={disk.letter}>
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <IconChip icon={HardDrive} />
+                        <div className="min-w-0">
+                          <p
+                            className="truncate font-semibold"
+                            title={`${disk.letter} — ${disk.model}`}
+                          >
+                            {disk.letter} — {disk.model}
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            {disk.type ?? t("Tipo não informado")}
+                          </p>
+                        </div>
                       </div>
+                      <StatusBadge
+                        tone={!disk.smart ? "neutral" : disk.smart === "OK" ? "success" : "danger"}
+                        className="shrink-0"
+                        title={t("Autodiagnóstico do disco (SMART)")}
+                      >
+                        {!disk.smart
+                          ? t("Sem informação")
+                          : disk.smart === "OK"
+                            ? t("Saudável")
+                            : t("Atenção")}
+                      </StatusBadge>
                     </div>
-                    <StatusBadge
-                      tone={!disk.smart ? "neutral" : disk.smart === "OK" ? "success" : "danger"}
-                      className="shrink-0"
-                      title={t("Autodiagnóstico do disco (SMART)")}
-                    >
-                      {disk.smart ? `SMART ${disk.smart}` : t("SMART sem informação")}
-                    </StatusBadge>
-                  </div>
 
-                  <Progress
-                    value={used}
-                    className="h-2"
-                    aria-label={t("Uso da unidade {letter}", { letter: disk.letter })}
-                    aria-valuetext={t("{used}% usado, {freeGb} GB livres de {totalGb} GB", {
-                      used,
-                      freeGb: disk.freeGb,
-                      totalGb: disk.totalGb,
-                    })}
-                  />
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
-                    <span>
-                      {t("{freeGb} GB livres de {totalGb} GB ({used}% usado)", {
+                    <Progress
+                      value={used}
+                      className="h-2.5"
+                      aria-label={t("Uso da unidade {letter}", { letter: disk.letter })}
+                      aria-valuetext={t("{used}% usado, {freeGb} GB livres de {totalGb} GB", {
+                        used,
                         freeGb: disk.freeGb,
                         totalGb: disk.totalGb,
-                        used,
                       })}
-                    </span>
-                    {typeof disk.temperature === "number" && (
-                      <span className="flex items-center gap-1">
-                        <Thermometer aria-hidden className="size-4" />{" "}
-                        {t("{temperature} °C", { temperature: disk.temperature })}
+                    />
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
+                      <span>
+                        {t("{freeGb} GB livres de {totalGb} GB ({used}% usado)", {
+                          freeGb: disk.freeGb,
+                          totalGb: disk.totalGb,
+                          used,
+                        })}
                       </span>
-                    )}
-                  </div>
-                </Panel>
-              );
-            })}
-          </div>
+                      {typeof disk.temperature === "number" && (
+                        <span className="flex items-center gap-1">
+                          <Thermometer aria-hidden className="size-4" />{" "}
+                          {t("{temperature} °C", { temperature: disk.temperature })}
+                        </span>
+                      )}
+                    </div>
+                  </Panel>
+                );
+              })}
+            </div>
+          </details>
         )}
       </section>
 

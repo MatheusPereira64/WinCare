@@ -99,6 +99,33 @@ export function pcCheckProgress(s: PcCheckState, now: number) {
   };
 }
 
+/** A lista que a tela vai marcando. `from`: segundo da medição; `step`: leitura. */
+const CHECKLIST: { label: () => string; from?: number; step?: number }[] = [
+  { label: () => t("Processador"), from: 0 },
+  { label: () => t("Memória"), from: 4 },
+  { label: () => t("Discos"), from: 8 },
+  { label: () => t("Temperatura e atualizações"), from: 11 },
+  { label: () => t("Inicialização"), step: 0 },
+  { label: () => t("Espaço e arquivos temporários"), step: 3 },
+];
+
+/** Cada item da verificação: feito, em andamento ou esperando. */
+export function pcCheckList(s: PcCheckState, now: number) {
+  const elapsed = Math.max(0, (now - s.startedAt) / 1000);
+  const active = CHECKLIST.reduce((last, item, i) => {
+    const reached =
+      s.phase === "reading"
+        ? item.step === undefined || s.step >= item.step
+        : item.from !== undefined && elapsed >= item.from;
+    return reached ? i : last;
+  }, 0);
+  return CHECKLIST.map((item, i) => ({
+    label: item.label(),
+    state:
+      i < active ? ("done" as const) : i === active ? ("active" as const) : ("waiting" as const),
+  }));
+}
+
 /** Roda a verificação (ignora o pedido se já houver uma em andamento). */
 export async function runPcCheck({ focusResults = false } = {}) {
   if (focusResults) set({ focusRequest: Date.now() });
