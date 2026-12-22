@@ -36,7 +36,8 @@ test("card da bateria (página inteira do card)", async ({ page }) => {
 
 test("diálogo de confirmação com ponto de restauração", async ({ page }) => {
   await openRoute(page, "/reparo");
-  await settle(page, 1000);
+  // Tela parada antes do clique: senão o Playwright rola a página para tentar de novo.
+  await settle(page, 3000);
   await page.getByRole("button", { name: "Executar Reparar o Windows pela internet" }).click();
   await settle(page, 500);
   await expect(page.getByRole("dialog")).toBeVisible();

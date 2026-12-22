@@ -97,7 +97,7 @@ export function PreferenceSwitches({ keys }: { keys: PreferenceKey[] }) {
       tone: "success",
       label: t("Ponto de restauração antes de ações avançadas"),
       description: t(
-        "Cria um ponto antes de DISM RestoreHealth, chkdsk /f e resets de rede. Se falhar, a ação não é executada sem você confirmar.",
+        "Cria um ponto antes dos reparos maiores do Windows, do disco e da rede. Se falhar, a ação não é executada sem você confirmar.",
       ),
       checked: autoRestorePoint,
       onCheckedChange: actions.setAutoRestorePoint,

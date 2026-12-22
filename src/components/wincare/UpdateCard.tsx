@@ -55,7 +55,7 @@ export function UpdateCard() {
 
       <p className="text-sm text-muted-foreground">
         {t(
-          "O WinCare consulta as versões publicadas no GitHub e, no app instalado, baixa o ZIP e substitui os arquivos sozinho ao reiniciar.",
+          "O WinCare consulta as versões publicadas no GitHub, baixa a nova, confere o arquivo e troca sozinho ao reiniciar.",
         )}
       </p>
 

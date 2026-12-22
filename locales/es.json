@@ -3075,5 +3075,7 @@
   "Conexões restauradas. Reinicie o PC.": "Conexiones restauradas. Reinicia el PC.",
   "Rede restaurada. Reinicie o PC.": "Red restaurada. Reinicia el PC.",
   "Há arquivos danificados. Use “Reparar o Windows pela internet”.": "Hay archivos dañados. Usa “Reparar Windows por internet”.",
-  "Resposta do Windows": "Respuesta de Windows"
+  "Resposta do Windows": "Respuesta de Windows",
+  "Cria um ponto antes dos reparos maiores do Windows, do disco e da rede. Se falhar, a ação não é executada sem você confirmar.": "Crea un punto antes de las reparaciones mayores de Windows, del disco y de la red. Si falla, la acción no se ejecuta sin que confirmes.",
+  "O WinCare consulta as versões publicadas no GitHub, baixa a nova, confere o arquivo e troca sozinho ao reiniciar.": "WinCare consulta las versiones publicadas en GitHub, descarga la nueva, comprueba el archivo y la cambia solo al reiniciar."
 }
