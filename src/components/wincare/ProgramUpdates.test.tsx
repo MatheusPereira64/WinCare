@@ -84,6 +84,7 @@ describe("ProgramUpdates (fila no processo principal)", { timeout: 20_000 }, () 
     const { api, emit } = installNative();
     const { ProgramUpdates } = await loadComponents();
     render(<ProgramUpdates />);
+    await userEvent.click(screen.getByRole("button", { name: "Procurar" }));
     await screen.findByRole("list", { name: "Atualizações disponíveis" }, WAIT);
 
     await user.click(screen.getByRole("button", { name: "Atualizar todos" }));
@@ -149,10 +150,21 @@ describe("ProgramUpdates (fila no processo principal)", { timeout: 20_000 }, () 
     expect(api.programUpdateDismiss).toHaveBeenCalledOnce();
   });
 
+  it("abrir a tela não consulta a internet: só o clique em Procurar", async () => {
+    const { api } = installNative();
+    const { ProgramUpdates } = await loadComponents();
+    render(<ProgramUpdates />);
+    await act(async () => {});
+    expect(api.programUpdates).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Procurar" }));
+    expect(api.programUpdates).toHaveBeenCalledOnce();
+  });
+
   it("sair da tela não perde a fila: ao voltar, o andamento continua lá", async () => {
     const { emit } = installNative();
     const { ProgramUpdates } = await loadComponents();
     const first = render(<ProgramUpdates />);
+    await userEvent.click(screen.getByRole("button", { name: "Procurar" }));
     await screen.findByRole("list", { name: "Atualizações disponíveis" }, WAIT);
     first.unmount(); // foi para outra tela
     emit({
@@ -246,6 +258,7 @@ describe("ProgramUpdates (fila no processo principal)", { timeout: 20_000 }, () 
     });
     const { ProgramUpdates } = await loadComponents();
     render(<ProgramUpdates />);
+    await userEvent.click(screen.getByRole("button", { name: "Procurar" }));
     await screen.findByRole("list", { name: "Atualizações disponíveis" }, WAIT);
     expect(
       screen.getByText("2 programas não puderam ser lidos e não serão atualizados por aqui."),

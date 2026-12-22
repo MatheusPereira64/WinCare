@@ -182,7 +182,7 @@ export const TOOLS: Tool[] = [
     },
     get description() {
       return t(
-        "Remove o conteúdo de %temp% e da pasta Temp do Windows. Arquivos em uso são mantidos.",
+        "Remove temporários com mais de 24 horas. Arquivos recentes ou em uso são mantidos.",
       );
     },
     command:
@@ -190,6 +190,7 @@ export const TOOLS: Tool[] = [
     commandPreview: "powershell … remove o conteúdo de %TEMP% e %WINDIR%\\Temp",
     category: "cleanup",
     risk: "safe",
+    requiresConfirmation: true,
     estimate: 9000,
     timeoutMs: 180000,
   },
@@ -672,6 +673,7 @@ export const TOOLS: Tool[] = [
 /** Agrupamento visual de cada página; o que não estiver listado cai em "Outras". */
 /** Ferramentas que a tela já mostra num card próprio: ficam fora da lista "Outras". */
 export const SHOWN_ELSEWHERE = new Set([
+  "temp", // está na lista da Limpeza, com tamanho e confirmação
   "shutdown-1",
   "shutdown-5",
   "shutdown-15",

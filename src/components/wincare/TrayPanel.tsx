@@ -61,6 +61,8 @@ import {
 import type { BackgroundState } from "@/lib/wincare/types";
 import { useHistory, usePolling } from "@/lib/wincare/useLive";
 import { useDiskList, useSystemInfo } from "@/lib/wincare/useSystem";
+import { useHealth } from "@/lib/wincare/health";
+import { HealthPublisher } from "./HealthCollector";
 import { uptimeText } from "@/lib/wincare/systemText";
 import { AreaChart } from "./AreaChart";
 import { ConfirmModal } from "./ConfirmModal";
@@ -174,16 +176,18 @@ function Bar({ value, tone = "bg-primary" }: { value: number; tone?: string }) {
 }
 
 /** Anel compacto da saúde (o HealthRing grande não cabe no cabeçalho do painel). */
-function MiniRing({ value }: { value: number }) {
+function MiniRing({ value }: { value: number | null }) {
   const r = 20;
   const c = 2 * Math.PI * r;
-  const v = Math.min(100, Math.max(0, value));
+  const v = Math.min(100, Math.max(0, value ?? 0));
   const tone = v >= 80 ? "var(--success)" : v >= 55 ? "var(--warning)" : "var(--destructive)";
   return (
     <div
       className="relative size-14 shrink-0"
       role="img"
-      aria-label={t("Saúde geral: {v}%", { v: Math.round(v) })}
+      aria-label={
+        value === null ? t("Saúde geral: carregando") : t("Saúde geral: {v}%", { v: Math.round(v) })
+      }
     >
       <svg viewBox="0 0 48 48" className="size-14 -rotate-90" aria-hidden>
         <circle cx="24" cy="24" r={r} fill="none" stroke="var(--muted)" strokeWidth="5" />
@@ -201,14 +205,14 @@ function MiniRing({ value }: { value: number }) {
         />
       </svg>
       <span className="absolute inset-0 flex items-center justify-center text-sm font-semibold tabular-nums">
-        {Math.round(v)}
+        {value === null ? "—" : Math.round(v)}
       </span>
     </div>
   );
 }
 
-const healthLabel = (h: number) =>
-  h >= 80 ? t("Boa") : h >= 55 ? t("Regular") : t("Precisa de atenção");
+const healthLabel = (h: number | null) =>
+  h === null ? "…" : h >= 80 ? t("Boa") : h >= 55 ? t("Regular") : t("Precisa de atenção");
 
 /* ------------------------------ Tamanho ------------------------------ */
 
@@ -353,6 +357,7 @@ export function TrayPanel() {
   const [visible, setVisible] = useState(true);
   const [detail, setDetail] = useState<Detail>(null);
   const info = useSystemInfo(visible ? 2000 : 60_000);
+  const health = useHealth()?.score ?? info.health;
   const { disks } = useDiskList();
   const battery = useBattery();
   const net = usePolling<NetworkStatus>(networkStatus, 2000, visible);
@@ -423,6 +428,7 @@ export function TrayPanel() {
       data-narrow={narrow || undefined}
       className="group/panel flex h-svh w-full items-stretch justify-end gap-3.5 p-0 text-foreground select-none"
     >
+      <HealthPublisher info={info} paused={!visible} />
       {detail && (
         <section
           aria-label={t("Detalhes")}
@@ -609,11 +615,11 @@ export function TrayPanel() {
         <header className="flex items-start justify-between gap-3 bg-gradient-to-b from-primary/20 via-primary/5 to-transparent px-5 pt-5 pb-3 group-data-[narrow]/panel:px-4 group-data-[short]/panel:pt-4 group-data-[short]/panel:pb-2">
           <div className="min-w-0">
             <h1 className="text-xl font-semibold tracking-tight group-data-[narrow]/panel:text-lg">
-              {t("Saúde do PC:")} <span className="text-primary">{healthLabel(info.health)}</span>
+              {t("Saúde do PC:")} <span className="text-primary">{healthLabel(health)}</span>
             </h1>
             <p className="truncate text-sm text-muted-foreground">{info.hostname}</p>
           </div>
-          <MiniRing value={info.health} />
+          <MiniRing value={health} />
         </header>
 
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 pb-3">

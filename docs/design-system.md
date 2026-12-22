@@ -177,7 +177,7 @@ const resource = useResource(loadPrograms, {
 
 Um motor (`src/lib/wincare/recommendations.ts`), um hook (`useRecommendations`) e um componente (`RecommendationsPanel`).
 
-- **Dashboard:** `variant="compact"` — até 4 itens, detalhe em 2 linhas, atalho “Ver todas”. Ao abrir o app (uma vez por sessão, se “Avisar sobre problemas ao abrir” estiver ligado) avisa quantos itens críticos/de atenção existem.
+- **Dashboard:** `variant="compact"` — até 4 itens, detalhe em 2 linhas, atalho “Ver todas”.
 - **Inteligência:** `variant="full"` — todos os itens, selo de severidade em texto e a seção **Adiadas e ignoradas** com “Restaurar”.
 
 ### Regras
@@ -191,7 +191,7 @@ Só afirma o que foi medido: se uma leitura não chegou (agendamentos, inicializ
 | `smart`               | crítico                            | Algum disco com SMART diferente de OK                                   | Ver discos                                                |
 | `defender`            | crítico                            | Proteção em tempo real desligada                                        | Abrir Segurança do Windows                                |
 | `thermals`            | crítico                            | CPU ou GPU ≥ 85 °C                                                      | Ver sensores                                              |
-| `ram-high`            | crítico                            | Memória ≥ 85%                                                           | Otimizar memória                                          |
+| `ram-high`            | crítico                            | Memória ≥ 85%                                                           | Ver o que está usando                                     |
 | `boot-heavy`          | crítico                            | Inicialização pesada                                                    | Revisar inicialização                                     |
 | `boot-apps`           | atenção                            | Programas sugeridos para sair da inicialização                          | Revisar inicialização                                     |
 | `windows-update`      | atenção                            | Última atualização há ≥ 45 dias                                         | Abrir Windows Update                                      |

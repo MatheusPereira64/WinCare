@@ -12,14 +12,16 @@ vi.mock("sonner", () => ({
 describe("BrowserCleaner (demonstração)", () => {
   it("analisa e mostra o total encontrado por aplicativo", async () => {
     render(<BrowserCleaner />);
-    expect(await screen.findByText(/encontrados em 5 aplicativos/)).toBeInTheDocument();
+    expect(await screen.findByText(/encontrados · 0 B selecionados/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Google Chrome/ })).toBeInTheDocument();
   });
 
   it("limpar pede confirmação listando o que será apagado e conclui", async () => {
     render(<BrowserCleaner />);
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Selecionar todos os caches e temporários" }),
+    );
     const clean = await screen.findByRole("button", { name: /^Limpar \d/ });
-    await waitFor(() => expect(clean).toBeEnabled());
     await userEvent.click(clean);
     const dialog = await screen.findByRole("dialog", { name: /^Limpar .+\?$/ });
     expect(within(dialog).getAllByRole("listitem").length).toBeGreaterThan(0);
@@ -36,8 +38,34 @@ describe("BrowserCleaner (demonstração)", () => {
     );
   });
 
-  it("cookies e histórico vêm desmarcados", async () => {
+  it("nada vem marcado, e cookies e histórico ficam fora de Selecionar todos", async () => {
     render(<BrowserCleaner />);
-    await screen.findByText(/Cookies e histórico ficam desmarcados/);
+    await screen.findByText(/0 B selecionados/);
+    expect(screen.getByRole("button", { name: "Limpar selecionados" })).toBeDisabled();
+    for (const box of screen.getAllByRole("checkbox")) expect(box).not.toBeChecked();
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Selecionar todos os caches e temporários" }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: /Google Chrome/ }));
+    const group = screen.getByRole("group", { name: "Itens de Google Chrome" });
+    for (const box of within(group).getAllByRole("checkbox", { name: /Cookies|Histórico/ }))
+      expect(box).not.toBeChecked();
+    for (const box of within(group).getAllByRole("checkbox", { name: /Cache/ }))
+      expect(box).toBeChecked();
+
+    await userEvent.click(screen.getByRole("button", { name: "Desmarcar caches e temporários" }));
+    expect(screen.getByRole("button", { name: "Limpar selecionados" })).toBeDisabled();
+  });
+
+  it("os temporários estão na lista e podem ser marcados sozinhos", async () => {
+    render(<BrowserCleaner />);
+    await userEvent.click(
+      await screen.findByRole("checkbox", { name: "Selecionar Arquivos temporários" }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: /^Limpar \d/ }));
+    const dialog = await screen.findByRole("dialog", { name: /^Limpar .+\?$/ });
+    expect(within(dialog).getAllByRole("listitem")).toHaveLength(1);
+    expect(dialog).toHaveTextContent("Arquivos temporários");
   });
 });

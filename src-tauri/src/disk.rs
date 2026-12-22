@@ -466,9 +466,15 @@ pub fn usage(downloads: Option<PathBuf>) -> Value {
                 } else {
                     path.as_deref().map(folder_size).unwrap_or(0)
                 };
+                // Temporários recentes ficam: quanto a limpeza libera de verdade.
+                let cleanable = path.as_ref().filter(|_| id.starts_with("temp-")).map(|p| {
+                    cleaner::measure_older(std::slice::from_ref(p), 0, Some(cleaner::temp_cutoff()))
+                        .size
+                });
                 json!({
                     "id": id,
                     "label": label,
+                    "cleanableBytes": cleanable,
                     "path": if id == "recycle" { "RecycleBin".to_string() } else {
                         path.map(|p| p.to_string_lossy().into_owned()).unwrap_or_default()
                     },
@@ -494,7 +500,8 @@ pub fn clear_folder(id: &str) -> Value {
     let Some(path) = clearable_path(id) else {
         return json!({ "ok": false, "reason": t("Esta pasta não pode ser limpa automaticamente.") });
     };
-    let removed = cleaner::remove_contents(&[path]);
+    let cutoff = id.starts_with("temp-").then(cleaner::temp_cutoff);
+    let removed = cleaner::remove_paths(&[path], cutoff, false);
     json!({ "ok": true, "freedBytes": removed.freed })
 }
 

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Loader2, MemoryStick, Shield, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 
@@ -8,6 +8,7 @@ import { getNative, isNative, type MemoryOptimizeResult } from "@/lib/wincare/br
 import { useAdmin } from "@/lib/wincare/useAdmin";
 import { isSystemInfoLoading, useSystemInfo } from "@/lib/wincare/useSystem";
 import { cn } from "@/lib/utils";
+import { listProcesses, type ProcessInfo } from "@/lib/wincare/systemTools";
 import { useRevealOnArrival } from "@/lib/wincare/useRevealOnArrival";
 import { formatDecimal, formatGb } from "@/lib/wincare/format";
 import { TONE_TEXT, usageTone } from "@/lib/wincare/tone";
@@ -51,7 +52,28 @@ function simulateOptimize(usedPct: number, totalGb: number): Promise<MemoryOptim
   });
 }
 
-export function MemoryOptimizerCard({ compact = false }: { compact?: boolean }) {
+/** Abaixo disto o Windows administra sozinho: otimizar não deixa o PC mais rápido. */
+const NEARLY_FULL = 85;
+
+/** Processo que mais ocupa memória, lido só quando ela está quase cheia. */
+function useTopMemory(enabled: boolean) {
+  const [top, setTop] = useState<ProcessInfo | null>(null);
+  useEffect(() => {
+    if (!enabled) return setTop(null);
+    let alive = true;
+    listProcesses()
+      .then((list) => {
+        if (alive) setTop([...list].sort((a, b) => b.memMb - a.memMb)[0] ?? null);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [enabled]);
+  return top;
+}
+
+export function MemoryOptimizerCard() {
   const info = useSystemInfo(2500);
   const loading = isSystemInfoLoading(info);
   const reveal = useRevealOnArrival(loading);
@@ -68,11 +90,16 @@ export function MemoryOptimizerCard({ compact = false }: { compact?: boolean }) 
 
   const tone = TONE_TEXT[usageTone(usedPct)];
 
-  const hint = useMemo(() => {
-    if (!native) return t("Demonstração — no app desktop isso libera memória de verdade.");
-    if (!elevated) return t("Como administrador, também limpa a lista de espera do Windows.");
-    return t("Reduz a memória reservada pelos processos e a lista de espera. Não fecha programas.");
-  }, [elevated, native]);
+  const nearlyFull = !loading && usedPct >= NEARLY_FULL;
+  const top = useTopMemory(nearlyFull);
+  const hint = nearlyFull
+    ? top
+      ? t(
+          "Quase cheia. Quem mais usa é {name} ({size}): fechar esse programa ajuda mais do que otimizar.",
+          { name: top.name, size: formatGbFromMb(top.memMb) },
+        )
+      : t("Quase cheia. Feche os programas que não está usando.")
+    : t("Há memória livre: não precisa otimizar. O Windows já cuida disso sozinho.");
 
   const run = async () => {
     if (busy) return;
@@ -103,11 +130,11 @@ export function MemoryOptimizerCard({ compact = false }: { compact?: boolean }) 
   };
 
   return (
-    <Panel padding={compact ? "sm" : "md"} className={compact ? "gap-3" : undefined}>
+    <Panel>
       <PanelHeader
         icon={MemoryStick}
         size="sm"
-        title={t("Otimizar memória")}
+        title={t("Memória")}
         badges={
           native &&
           elevated && (
@@ -141,6 +168,7 @@ export function MemoryOptimizerCard({ compact = false }: { compact?: boolean }) 
         )}
         <Button
           type="button"
+          variant={nearlyFull ? "default" : "secondary"}
           className="rounded-full px-5"
           disabled={busy}
           onClick={() => void run()}

@@ -147,6 +147,7 @@
     programUpdateRestore: (id) => invoke("program_update_restore", { id: String(id || "") }),
     onProgramUpdateQueue: on("programUpdateQueue"),
     // Etapa 8: Histórico e Agendamento (src/history.rs, src/scheduler.rs).
+    recordHealth: (score) => invoke("record_health", { score: Number(score) }),
     maintenanceHistory: () => invoke("maintenance_history"),
     clearMaintenanceHistory: () => invoke("clear_maintenance_history"),
     onHistoryChanged: on("historyChanged"),

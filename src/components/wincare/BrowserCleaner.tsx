@@ -7,6 +7,7 @@ import {
   Loader2,
   PartyPopper,
   RefreshCw,
+  MonitorCog,
   Sparkles,
   Trash2,
 } from "lucide-react";
@@ -29,6 +30,15 @@ import { StatusBadge } from "./StatusBadge";
 
 import { t, tn, intlLocale } from "@/lib/i18n";
 const CATEGORY: Record<CleanerCategory, { label: string; hint: string; risky: boolean }> = {
+  temp: {
+    get label() {
+      return t("Temporários do Windows e dos programas");
+    },
+    get hint() {
+      return t("Só arquivos com mais de 24 horas. O que estiver em uso é mantido.");
+    },
+    risky: false,
+  },
   cache: {
     get label() {
       return t("Cache");
@@ -88,8 +98,10 @@ function groupByApp(items: CleanerItem[]): AppGroup[] {
   return [...groups.values()].sort((a, b) => b.sizeBytes - a.sizeBytes);
 }
 
-const defaultSelection = (items: CleanerItem[]) =>
-  new Set(items.filter((i) => i.category === "cache").map((i) => i.id));
+/* Dá para marcar em grupo sem perder nada: caches e temporários voltam sozinhos. */
+const isSafe = (item: CleanerItem) => !CATEGORY[item.category].risky;
+
+const GROUP_ICON = { browser: Globe, app: AppWindow, system: MonitorCog };
 
 async function scan() {
   const out = await scanCleaner();
@@ -101,7 +113,8 @@ export function BrowserCleaner() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const resource = useResource(scan, {
     errorMessage: t("Não foi possível analisar os navegadores e aplicativos."),
-    onLoad: (list) => setSelected(defaultSelection(list)),
+    // Nada vem marcado: só o que a pessoa escolher.
+    onLoad: () => setSelected(new Set()),
   });
   const { reload: refresh, refreshing, status } = resource;
   const items = useMemo(() => resource.data ?? [], [resource.data]);
@@ -117,6 +130,20 @@ export function BrowserCleaner() {
   );
   const selectedBytes = selectedItems.reduce((sum, i) => sum + i.sizeBytes, 0);
   const totalBytes = items.reduce((sum, i) => sum + i.sizeBytes, 0);
+
+  const safeItems = items.filter(isSafe);
+  const allSafe = safeItems.length > 0 && safeItems.every((i) => selected.has(i.id));
+
+  const toggleMany = (list: CleanerItem[], checked: boolean) => {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      for (const item of list) {
+        if (checked) next.add(item.id);
+        else next.delete(item.id);
+      }
+      return next;
+    });
+  };
 
   const toggle = (id: string, checked: boolean) => {
     setSelected((prev) => {
@@ -164,7 +191,7 @@ export function BrowserCleaner() {
     <Panel variant="hero" padding="lg" data-wincare-cleaner>
       <PanelHeader
         icon={Sparkles}
-        title={t("Navegadores e aplicativos")}
+        title={t("Arquivos que podem sair")}
         description={t(
           "Veja exatamente o que será apagado antes de limpar. Senhas, favoritos e extensões nunca são tocados.",
         )}
@@ -190,7 +217,9 @@ export function BrowserCleaner() {
               {cleaning ? <Loader2 className="animate-spin" /> : <Trash2 />}
               {cleaning
                 ? t("Limpando…")
-                : t("Limpar {selectedBytes}", { selectedBytes: formatBytes(selectedBytes) })}
+                : selectedItems.length === 0
+                  ? t("Limpar selecionados")
+                  : t("Limpar {selectedBytes}", { selectedBytes: formatBytes(selectedBytes) })}
             </Button>
           </>
         }
@@ -216,58 +245,89 @@ export function BrowserCleaner() {
             />
           ) : (
             <>
-              <p className="text-xs text-muted-foreground">
-                {t(
-                  "{totalBytes} encontrados em {plural}. Cookies e histórico ficam desmarcados até você escolher.",
-                  {
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs text-muted-foreground" aria-live="polite">
+                  {t("{totalBytes} encontrados · {selectedBytes} selecionados", {
                     totalBytes: formatBytes(totalBytes),
-                    plural: tn(groups.length, "{n} aplicativo", "{n} aplicativos"),
-                  },
-                )}
-              </p>
+                    selectedBytes: formatBytes(selectedBytes),
+                  })}
+                </p>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  className="rounded-full"
+                  disabled={busy || safeItems.length === 0}
+                  title={t("Cookies e histórico não entram: marque dentro de cada navegador.")}
+                  onClick={() => toggleMany(safeItems, !allSafe)}
+                >
+                  {allSafe
+                    ? t("Desmarcar caches e temporários")
+                    : t("Selecionar todos os caches e temporários")}
+                </Button>
+              </div>
               <div className="space-y-2">
                 {groups.map((group) => {
                   const open = expanded === group.appId;
-                  const Icon = group.appKind === "browser" ? Globe : AppWindow;
+                  const Icon = GROUP_ICON[group.appKind] ?? AppWindow;
+                  const safe = group.items.filter(isSafe);
+                  const safeOn = safe.filter((i) => selected.has(i.id)).length;
                   const chosen = group.items.filter((i) => selected.has(i.id) && !isLocked(i));
                   return (
                     <div key={group.appId} className="surface-inset overflow-hidden">
-                      <button
-                        type="button"
-                        aria-expanded={open}
-                        aria-controls={`cleaner-group-${group.appId}`}
-                        onClick={() => setExpanded(open ? null : group.appId)}
-                        className="flex w-full items-center gap-3 px-3.5 py-3 text-left transition-colors hover:bg-muted/30 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden focus-visible:ring-inset"
-                      >
-                        <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted/70 text-muted-foreground">
-                          <Icon className="size-4" />
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="flex flex-wrap items-center gap-2">
-                            <span className="text-sm font-medium">{group.appName}</span>
-                            {group.running && (
-                              <StatusBadge tone="warning">{t("Aberto")}</StatusBadge>
+                      <div className="flex items-center">
+                        {safe.length > 0 && (
+                          <Checkbox
+                            checked={
+                              safeOn === safe.length ? true : safeOn > 0 ? "indeterminate" : false
+                            }
+                            disabled={busy}
+                            onCheckedChange={(v) => toggleMany(safe, v === true)}
+                            aria-label={
+                              group.appKind === "system"
+                                ? t("Selecionar {appName}", { appName: group.appName })
+                                : t("Selecionar o cache de {appName}", { appName: group.appName })
+                            }
+                            className="ml-3.5"
+                          />
+                        )}
+                        <button
+                          type="button"
+                          aria-expanded={open}
+                          aria-controls={`cleaner-group-${group.appId}`}
+                          onClick={() => setExpanded(open ? null : group.appId)}
+                          className="flex min-w-0 flex-1 items-center gap-3 px-3.5 py-3 text-left transition-colors hover:bg-muted/30 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden focus-visible:ring-inset"
+                        >
+                          <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted/70 text-muted-foreground">
+                            <Icon className="size-4" />
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="flex flex-wrap items-center gap-2">
+                              <span className="text-sm font-medium">{group.appName}</span>
+                              {group.running && (
+                                <StatusBadge tone="warning">{t("Aberto")}</StatusBadge>
+                              )}
+                            </span>
+                            <span className="block text-xs text-muted-foreground">
+                              {chosen.length
+                                ? chosen
+                                    .map((i) => CATEGORY[i.category].label)
+                                    .filter(unique)
+                                    .join(", ")
+                                : t("Nada selecionado")}
+                            </span>
+                          </span>
+                          <span className="shrink-0 text-sm font-semibold whitespace-nowrap tabular-nums">
+                            {formatBytes(group.sizeBytes)}
+                          </span>
+                          <ChevronDown
+                            className={cn(
+                              "size-4 shrink-0 text-muted-foreground transition-transform",
+                              open && "rotate-180",
                             )}
-                          </span>
-                          <span className="block text-xs text-muted-foreground">
-                            {chosen.length
-                              ? chosen
-                                  .map((i) => CATEGORY[i.category].label)
-                                  .filter(unique)
-                                  .join(", ")
-                              : t("Nada selecionado")}
-                          </span>
-                        </span>
-                        <span className="shrink-0 text-sm font-semibold whitespace-nowrap tabular-nums">
-                          {formatBytes(group.sizeBytes)}
-                        </span>
-                        <ChevronDown
-                          className={cn(
-                            "size-4 shrink-0 text-muted-foreground transition-transform",
-                            open && "rotate-180",
-                          )}
-                        />
-                      </button>
+                          />
+                        </button>
+                      </div>
                       {open && (
                         <div
                           id={`cleaner-group-${group.appId}`}

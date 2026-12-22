@@ -22,6 +22,7 @@ describe("formatBytes", () => {
 describe("buildDiagnosticReport", () => {
   const base = {
     system: SIMULATED_SYSTEM,
+    health: null,
     disks: SIMULATED_DISKS,
     startup: SIMULATED_STARTUP,
   };

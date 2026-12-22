@@ -25,7 +25,6 @@ interface State {
   themeMode: ThemeMode;
   /** Cor de destaque, fundo e layout (Configurações → Aparência). */
   appearance: Appearance;
-  autoCheck: boolean;
   autoCheckUpdates: boolean;
   confirmCritical: boolean;
   autoRestorePoint: boolean;
@@ -52,7 +51,6 @@ const initial: State = {
   theme: "dark",
   themeMode: "dark",
   appearance: DEFAULT_APPEARANCE,
-  autoCheck: true,
   autoCheckUpdates: true,
   confirmCritical: true,
   autoRestorePoint: true,
@@ -148,7 +146,6 @@ function writeState() {
         theme: state.theme,
         themeMode: state.themeMode,
         appearance: state.appearance,
-        autoCheck: state.autoCheck,
         autoCheckUpdates: state.autoCheckUpdates,
         confirmCritical: state.confirmCritical,
         autoRestorePoint: state.autoRestorePoint,
@@ -348,9 +345,6 @@ export const actions = {
       commitTheme("dark");
       if (!state.sidebarOpen) setState({ sidebarOpen: true });
     });
-  },
-  setAutoCheck(autoCheck: boolean) {
-    setState({ autoCheck });
   },
   setAutoCheckUpdates(autoCheckUpdates: boolean) {
     setState({ autoCheckUpdates });

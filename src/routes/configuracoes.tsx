@@ -187,7 +187,7 @@ function SettingsPage() {
 
         <Panel padding="lg" className="gap-5">
           <PanelHeader icon={ShieldAlert} size="sm" title={t("Segurança e avisos")} />
-          <PreferenceSwitches keys={["confirmCritical", "autoRestorePoint", "autoCheck"]} />
+          <PreferenceSwitches keys={["confirmCritical", "autoRestorePoint"]} />
         </Panel>
 
         <BackgroundSettings />

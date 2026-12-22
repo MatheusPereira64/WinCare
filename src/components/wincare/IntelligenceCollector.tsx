@@ -7,6 +7,7 @@ import {
   mergeStartupWatch,
   sampleFromSystem,
 } from "@/lib/wincare/intelligence";
+import { useHealth } from "@/lib/wincare/health";
 import { getIntelState, hydrateIntelligence, intelActions } from "@/lib/wincare/intelligenceStore";
 import type { TopProcess } from "@/lib/wincare/types";
 import { pageHidden } from "@/lib/wincare/pageVisibility";
@@ -23,6 +24,7 @@ const SIM_PROCESSES: TopProcess[] = [
  */
 export function IntelligenceCollector() {
   const info = useSystemInfo(8000);
+  const score = useHealth()?.score ?? null;
   const idleTicks = useRef(0);
   const infoRef = useRef(info);
   infoRef.current = info;
@@ -32,9 +34,9 @@ export function IntelligenceCollector() {
   }, []);
 
   useEffect(() => {
-    if (!info.hostname || info.hostname === "…") return;
-    intelActions.recordSample(sampleFromSystem(info));
-  }, [info.hostname, info.health, info.cpuUsage, info.memoryUsage, info.diskUsage]);
+    if (!info.hostname || info.hostname === "…" || score === null) return;
+    intelActions.recordSample(sampleFromSystem(info, score));
+  }, [info.hostname, score, info.cpuUsage, info.memoryUsage, info.diskUsage]);
 
   useEffect(() => {
     let cancelled = false;

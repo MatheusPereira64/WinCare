@@ -291,7 +291,7 @@ describe("GameSessions (demonstração)", () => {
     ]);
     expect(cards[0]).toHaveTextContent("A última partida teve 14% mais FPS que as anteriores.");
     expect(cards[0]).toHaveTextContent(
-      "Com Modo Jogo: 171 FPS (1 partida) · sem: 150 FPS (2 partidas) · +14%",
+      "Modo Jogo: ainda não dá para comparar. São precisas 3 partidas com e 3 sem (1 com, 2 sem até agora).",
     );
     expect(cards[1]).toHaveTextContent("10% menos FPS");
     const recent = screen.getByRole("list", { name: "Últimas partidas" });

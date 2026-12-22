@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from "react";
 
+import { isNative } from "./bridge";
+import { HEALTH_MODEL } from "./health";
 import {
   seedHealthHistory,
   type GamingSession,
@@ -44,6 +46,9 @@ const initial: IntelState = {
   lastStorageScan: null,
   lastFolderBytes: {},
 };
+
+/** Só a demonstração começa com medições prontas; o app mostra as reais. */
+const firstSamples = () => (isNative() ? [] : seedHealthHistory());
 
 let state: IntelState = { ...initial };
 const listeners = new Set<() => void>();
@@ -94,7 +99,7 @@ export function hydrateIntelligence() {
   try {
     const raw = window.localStorage.getItem(KEY);
     if (!raw) {
-      state = { ...initial, samples: seedHealthHistory() };
+      state = { ...initial, samples: firstSamples() };
       emit();
       return;
     }
@@ -103,8 +108,9 @@ export function hydrateIntelligence() {
       ...initial,
       ...parsed,
       samples: Array.isArray(parsed.samples)
-        ? parsed.samples.slice(-MAX_SAMPLES)
-        : seedHealthHistory(),
+        ? // Notas da conta antiga não se comparam com as de agora.
+          parsed.samples.filter((s) => s.model === HEALTH_MODEL).slice(-MAX_SAMPLES)
+        : firstSamples(),
       snapshots: Array.isArray(parsed.snapshots) ? parsed.snapshots.slice(0, MAX_SNAPSHOTS) : [],
       startupKnown: Array.isArray(parsed.startupKnown) ? parsed.startupKnown : [],
       startupNewIds: Array.isArray(parsed.startupNewIds) ? parsed.startupNewIds : [],
@@ -114,9 +120,9 @@ export function hydrateIntelligence() {
           ? parsed.lastFolderBytes
           : {},
     };
-    if (state.samples.length === 0) state.samples = seedHealthHistory();
+    if (state.samples.length === 0) state.samples = firstSamples();
   } catch {
-    state = { ...initial, samples: seedHealthHistory() };
+    state = { ...initial, samples: firstSamples() };
   }
   listeners.forEach((l) => l());
 }

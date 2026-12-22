@@ -173,6 +173,17 @@ async function main() {
     fs.writeFileSync(path.join(fakeTemp, "sub", "b.tmp"), Buffer.alloc(100_000));
     fs.writeFileSync(path.join(fakeWin, "Temp", "c.tmp"), Buffer.alloc(50_000));
     fs.writeFileSync(path.join(fakeWin, "Prefetch", "APP.EXE-1234.pf"), Buffer.alloc(20_000));
+    // Só sai temporário com mais de 24 h; o recente (instalação aberta) fica.
+    const twoDaysAgo = new Date(Date.now() - 48 * 3_600_000);
+    for (const file of [
+      path.join(fakeTemp, "a.tmp"),
+      path.join(fakeTemp, "sub", "b.tmp"),
+      path.join(fakeTemp, "sub"),
+      path.join(fakeWin, "Temp", "c.tmp"),
+    ]) {
+      fs.utimesSync(file, twoDaysAgo, twoDaysAgo);
+    }
+    fs.writeFileSync(path.join(fakeTemp, "recente.tmp"), Buffer.alloc(10_000));
     const env = { ...process.env, TEMP: fakeTemp, WINDIR: fakeWin };
     const tool = (id) => {
       const out = path.join(root, `${id}.json`);
@@ -184,8 +195,8 @@ async function main() {
     };
     results.elevatedTools = {
       temp: tool("temp"),
-      tempEmpty:
-        fs.readdirSync(fakeTemp).length === 0 &&
+      tempOnlyRecentLeft:
+        fs.readdirSync(fakeTemp).join() === "recente.tmp" &&
         fs.readdirSync(path.join(fakeWin, "Temp")).length === 0,
       prefetch: tool("prefetch"),
       prefetchEmpty: fs.readdirSync(path.join(fakeWin, "Prefetch")).length === 0,
@@ -212,7 +223,7 @@ async function main() {
       r.forgotten.revealUnknownRefused,
     elevatedTools:
       r.elevatedTools.temp.status === 0 &&
-      r.elevatedTools.tempEmpty &&
+      r.elevatedTools.tempOnlyRecentLeft &&
       r.elevatedTools.prefetch.status === 0 &&
       r.elevatedTools.prefetchEmpty &&
       r.elevatedTools.unknown.status === 1 &&

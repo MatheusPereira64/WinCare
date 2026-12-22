@@ -59,7 +59,7 @@ const RULES: Rule[] = [
     advice: "disable",
     impact: "high",
     get reason() {
-      return t("O Discord pesa na inicialização. Abra só quando for usar.");
+      return t("O Discord costuma pesar na inicialização. Abra só quando for usar.");
     },
   },
   {
@@ -67,7 +67,7 @@ const RULES: Rule[] = [
     advice: "disable",
     impact: "high",
     get reason() {
-      return t("A Steam atrasa a inicialização. Abra quando for jogar.");
+      return t("A Steam costuma atrasar a inicialização. Abra quando for jogar.");
     },
   },
   {
@@ -133,7 +133,7 @@ const RULES: Rule[] = [
     advice: "consider",
     impact: "high",
     get reason() {
-      return t("O Teams é pesado. Desative se não atender chamadas assim que ligar o PC.");
+      return t("O Teams costuma pesar. Desative se não atender chamadas assim que ligar o PC.");
     },
   },
   {
@@ -190,7 +190,12 @@ function impactFromRam(memMb: number, running?: boolean): StartupImpact {
 function enrichStartupItem(item: StartupItem): StartupItem {
   const mem = Math.max(0, Math.round(item.memMb ?? 0));
   const rule = RULES.find((r) => r.match.test(haystack(item)));
-  let impact: StartupImpact = rule?.impact ?? impactFromRam(mem, item.running);
+  // Medido neste PC (memória em uso agora) vale mais que a fama do programa.
+  const measured = !!item.running && mem > 0;
+  let impact: StartupImpact =
+    rule?.impact && (!measured || rule.advice === "keep")
+      ? rule.impact
+      : impactFromRam(mem, item.running);
   let advice: StartupAdvice = rule?.advice ?? "consider";
   let reason = rule?.reason ?? "";
 
@@ -225,6 +230,7 @@ function enrichStartupItem(item: StartupItem): StartupItem {
     ...item,
     memMb: mem,
     impact,
+    impactMeasured: measured,
     recommendation: advice,
     recommendationReason: reason,
   };
@@ -260,7 +266,7 @@ export function diagnoseStartup(items: StartupItem[]): StartupDiagnosis {
       ? t("Nenhum programa abre com o Windows. A inicialização deve estar rápida.")
       : load === "heavy"
         ? t(
-            "{length} programas abrem com o Windows, {highImpactEnabled} com impacto alto (cerca de {totalMemMb} MB de memória). Desative os pesados para o PC ligar mais rápido.",
+            "{length} programas abrem com o Windows, {highImpactEnabled} que pesam ou costumam pesar (cerca de {totalMemMb} MB de memória). Desative os pesados para o PC ligar mais rápido.",
             { length: enabled.length, highImpactEnabled, totalMemMb },
           )
         : load === "moderate"
@@ -302,6 +308,14 @@ export function diagnoseStartup(items: StartupItem[]): StartupDiagnosis {
     summary,
     recommendations,
   };
+}
+
+/** Selo da lista: só fala em impacto quando foi medido aqui. */
+export function impactText(item: Pick<StartupItem, "impact" | "impactMeasured">) {
+  if (!item.impact || item.impact === "unknown") return null;
+  if (item.impactMeasured)
+    return t("Impacto {toLowerCase}", { toLowerCase: IMPACT_LABEL[item.impact].toLowerCase() });
+  return item.impact === "low" ? null : t("Costuma pesar");
 }
 
 export const IMPACT_LABEL: Record<StartupImpact, string> = {

@@ -120,8 +120,13 @@ const check = (name, ok, detail) => {
     const page = opened.page;
 
     // 1. Histórico.
-    await sleep(3000); // o Dashboard lê a saúde
-    const first = await page.evaluate(() => window.wincare.maintenanceHistory());
+    // A nota só é gravada quando todas as leituras do Dashboard terminam.
+    let first;
+    for (let i = 0; i < 30; i += 1) {
+      await sleep(1000);
+      first = await page.evaluate(() => window.wincare.maintenanceHistory());
+      if (first.health.length > 0) break;
+    }
     const legacy = first.events.find((e) => e.id === "sched-cleanup-1");
     check(
       "Rotina antiga entra no histórico",

@@ -76,10 +76,18 @@ describe("summarizeGames", () => {
     expect(cs.gameMode).toEqual({
       withFps: 171,
       withoutFps: 150,
-      diffPct: 14,
+      diffPct: null, // 1 partida contra 2 é pouco para concluir
       withN: 1,
       withoutN: 2,
     });
+  });
+
+  it("compara o Modo Jogo só com partidas suficientes dos dois jeitos", () => {
+    const list = [0, 1, 2, 3, 4, 5].map((n) =>
+      session({ id: `${n}`, endedAt: (n + 1) * HOUR, avgFps: n < 3 ? 110 : 100, gameMode: n < 3 }),
+    );
+    expect(summarizeGames(list)[0].gameMode?.diffPct).toBe(10);
+    expect(summarizeGames(list.slice(1))[0].gameMode?.diffPct).toBeNull();
   });
 
   it("queda de FPS aparece negativa e sem comparação quando só há um jeito", () => {

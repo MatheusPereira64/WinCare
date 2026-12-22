@@ -34,7 +34,7 @@ Toda ação do catálogo (Reparo, Limpeza, Disco, Sistema, Redes) tem:
 
 Visão geral do PC, atualizada a cada poucos segundos.
 
-- Anel de **saúde geral (0–100%)**
+- Anel de **saúde geral (0–100%)**: começa em 100 e perde pontos só por problemas que duram (disco com defeito ou cheio, sem antivírus, inicialização pesada, Windows desatualizado, temporários, bateria gasta). Uso momentâneo de processador e memória não conta. Embaixo aparece **o que tirou pontos** e o que não deu para verificar
 - **Por que meu PC está lento agora?** — um botão mede o PC por cerca de 15 segundos (sem administrador) e lista as causas do maior para o menor impacto, cada uma com a ação sugerida:
   - **Programas pesando:** processador e memória por programa, somando todos os processos dele ("Google Chrome está usando 6,1 GB de memória (34 processos)" → **Encerrar tarefa**, com confirmação, fecha o programa inteiro como no Gerenciador de Tarefas). Memória de programa só vira causa quando a memória do PC está apertada (≥ 85% usada, memória comprometida ≥ 90% ou o Windows paginando) ou quando um programa sozinho passa de 35% dela
   - **Memória quase cheia** → Otimizar memória; **disco ocupado** ≥ 70% do tempo, com quem mais lê e grava; **Windows Update**, **antivírus** e **indexação** trabalhando (explica que passa sozinho, sem "Encerrar"); processos do Windows pesados (sem "Encerrar")
@@ -90,14 +90,13 @@ Correção de arquivos do sistema, imagem do Windows e disco.
 
 ### 5. Limpeza (`/limpeza`)
 
-Liberar espaço e caches.
+Uma lista só, por categoria e com tamanho: **arquivos temporários** (só com mais de 24 horas), navegadores e apps. Nada vem marcado; **Selecionar todos os caches e temporários** deixa cookies e histórico de fora. Um total e uma confirmação. Instaladores e downloads antigos ficam em listas próprias, porque vão para a Lixeira.
 
-| Ferramenta                  | O que faz                                               | Risco   | Admin      |
-| --------------------------- | ------------------------------------------------------- | ------- | ---------- |
-| Limpar arquivos temporários | Esvazia `%TEMP%` e `Windows\Temp`                       | Seguro  | Não        |
-| Limpar Prefetch             | Apaga pré-carregamento; o Windows recria com o uso      | Atenção | Sim        |
-| Limpar cache do Windows     | Recria cache de ícones/miniaturas (reinicia o Explorer) | Atenção | Não        |
-| Abrir Limpeza de Disco      | Abre o `cleanmgr` nativo                                | Seguro  | — (atalho) |
+| Ferramenta              | O que faz                                               | Risco   | Admin      |
+| ----------------------- | ------------------------------------------------------- | ------- | ---------- |
+| Limpar Prefetch         | Apaga pré-carregamento; o Windows recria com o uso      | Atenção | Sim        |
+| Limpar cache do Windows | Recria cache de ícones/miniaturas (reinicia o Explorer) | Atenção | Não        |
+| Abrir Limpeza de Disco  | Abre o `cleanmgr` nativo                                | Seguro  | — (atalho) |
 
 ### 6. Disco (`/disco`)
 
@@ -119,7 +118,7 @@ Programas que abrem com o Windows.
 
 - Lista HKCU Run, HKLM Run e pasta Inicializar
 - RAM atual do processo (se estiver rodando) e quantidade de instâncias
-- Impacto **Alto / Médio / Baixo**
+- Impacto **Alto / Médio / Baixo** só quando medido (memória em uso agora); sem medição, **Costuma pesar**
 - **Diagnóstico:** carga Leve / Moderada / Pesada, score, RAM total do boot, itens de impacto alto
 - Recomendações **Desativar / Avaliar / Manter** (ex.: Discord e Steam vs Windows Security)
 - Ativar/desativar item (HKLM exige administrador)
@@ -218,7 +217,7 @@ Preferências neste computador (localStorage).
 
 ### Atualizações de programas (Programas, desktop)
 
-Lista os programas com versão nova pelo `winget upgrade` e atualiza em modo silencioso.
+Lista os programas com versão nova pelo `winget upgrade` e atualiza em modo silencioso. A consulta só acontece ao clicar em **Procurar**.
 
 - **Leitura da tabela do winget pela largura na tela:** o `winget` alinha as colunas contando caracteres largos (chinês, japonês, coreano, emoji) como 2 colunas. O WinCare corta as colunas pela mesma conta, então um programa com nome em chinês não desloca o Id e a versão nem some da lista. Linha que o winget encurtou com "…" (nome ou id longo demais) ou que não dá para ler com segurança **não entra na lista** — atualizar um id cortado seria atualizar o programa errado. Elas aparecem em "N programas não puderam ser lidos", com o nome, para atualizar pelo próprio programa
 - **Ignorar atualização:** "Ignorar" em cada programa pergunta **"Só a versão X"** (volta a aparecer quando sair uma versão mais nova) ou **"Todas as versões"** (some até você desfazer). Ignorados não entram em "Atualizar todos" nem são aceitos pela fila se a tela mandar o id. Ficam em "Ignoradas (n)" com **"Voltar a mostrar"**. Salvo em `%APPDATA%\WinCare\program-updates-ignored.json` (sobrevive a reiniciar o app)

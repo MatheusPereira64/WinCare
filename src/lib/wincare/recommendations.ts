@@ -182,12 +182,13 @@ export function buildRecommendations(input: RecommendationInput): Recommendation
     });
   }
 
-  if (defenderOn(info) === false) {
+  // Com outro antivírus ligado, o Windows desativa o Defender de propósito.
+  if (defenderOn(info) === false && !info.otherAntivirus) {
     push({
       id: "defender",
       severity: "critical",
       title: t("Proteção em tempo real desativada"),
-      detail: t("O Windows Defender não está protegendo o computador agora."),
+      detail: t("O Windows Defender está desligado e nenhum outro antivírus ativo foi encontrado."),
       action: {
         label: t("Abrir Segurança do Windows"),
         command: "start ms-settings:windowsdefender",
@@ -212,10 +213,13 @@ export function buildRecommendations(input: RecommendationInput): Recommendation
       id: "ram-high",
       severity: "critical",
       title: t("Memória quase no limite"),
-      detail: t("{memoryUsage}% da RAM em uso. Otimize a memória ou feche programas pesados.", {
-        memoryUsage: info.memoryUsage,
-      }),
-      action: { label: t("Otimizar memória"), to: "/monitoramento" },
+      detail: t(
+        "{memoryUsage}% da memória em uso. Veja qual programa usa mais e feche o que não precisa.",
+        {
+          memoryUsage: info.memoryUsage,
+        },
+      ),
+      action: { label: t("Ver o que está usando"), to: "/monitoramento" },
     });
   }
 
@@ -261,7 +265,7 @@ export function buildRecommendations(input: RecommendationInput): Recommendation
 
   const temp = folders
     .filter((f) => f.id === "temp-user" || f.id === "temp-win")
-    .reduce((sum, f) => sum + (f.sizeBytes || 0), 0);
+    .reduce((sum, f) => sum + (f.cleanableBytes ?? f.sizeBytes ?? 0), 0);
   if (temp >= TEMP_BYTES) {
     push({
       id: "temp-files",

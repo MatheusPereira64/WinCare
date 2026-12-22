@@ -3,6 +3,7 @@ import { expect, openRoute, test } from "../fixtures";
 test("atualizar todos continua fora de Programas e termina com o resumo", async ({ page }) => {
   await openRoute(page, "/programas");
   const panel = page.locator("[data-wincare-program-updates]");
+  await panel.getByRole("button", { name: "Procurar" }).click();
   /* A lista da demonstração demora um pouco (como o winget). */
   await page.clock.runFor(1_000);
   await panel.getByRole("button", { name: "Atualizar todos" }).click();

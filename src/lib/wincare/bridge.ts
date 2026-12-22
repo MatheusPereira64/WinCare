@@ -183,6 +183,7 @@ export interface NativeBridge {
   ) => Promise<{ ok: boolean; reason?: string }>;
   removeSchedule?: (job: ScheduleJob) => Promise<{ ok: boolean; reason?: string }>;
   runScheduleNow?: (job: ScheduleJob) => Promise<{ ok: boolean; reason?: string }>;
+  recordHealth?: (score: number) => Promise<void>;
   /** Histórico de manutenção gravado pelo processo principal. */
   maintenanceHistory?: () => Promise<MaintenanceHistory>;
   clearMaintenanceHistory?: () => Promise<{ ok: boolean; reason?: string }>;
@@ -510,7 +511,7 @@ export const SIMULATED_SYSTEM: SystemInfo = {
   uptimeSeconds: 2 * 86400 + 6 * 3600 + 14 * 60,
   defenderOn: true,
   lastUpdateAt: "2026-07-24",
-  health: 87,
+  health: 65,
   simulated: true,
   cpuTemperature: 48,
   memoryTemperature: null,
@@ -702,6 +703,26 @@ export const SIMULATED_DISK_USAGE: DiskUsageFolder[] = [
 ];
 
 const SIMULATED_CLEANER: CleanerItem[] = [
+  {
+    id: "windows||temp",
+    appId: "windows",
+    get appName() {
+      return t("Arquivos temporários");
+    },
+    appKind: "system",
+    profile: "",
+    category: "temp",
+    sizeBytes: 3_270_000_000,
+    fileCount: 6_412,
+    running: false,
+    samples: [
+      {
+        path: "C:\\Users\\Usuario\\AppData\\Local\\Temp\\instalador-antigo.tmp",
+        sizeBytes: 612_000_000,
+      },
+      { path: "C:\\Windows\\Temp\\MpCmdRun.log", sizeBytes: 21_400_000 },
+    ],
+  },
   {
     id: "chrome|Pessoal|cache",
     appId: "chrome",
@@ -1041,7 +1062,7 @@ export async function cleanCleaner(ids: string[]): Promise<CleanerResult> {
     recordDemoEvent({
       kind: "cleanup",
       action: "cleaner",
-      title: t("Navegadores e apps limpos"),
+      title: t("Arquivos desnecessários limpos"),
       detail: t("{join}{v} · {removed} arquivos", {
         join: apps.slice(0, 3).join(", "),
         v: apps.length > 3 ? t(" e mais {length}", { length: apps.length - 3 }) : "",
@@ -1188,6 +1209,13 @@ export async function loadMaintenanceHistory(): Promise<MaintenanceHistory> {
   if (native?.maintenanceHistory) return native.maintenanceHistory();
   await sleep(250);
   return getDemoHistory();
+}
+
+/** Guarda a nota de saúde (bandeja e histórico). Falhar não atrapalha a tela. */
+export function recordHealth(score: number) {
+  void getNative()
+    ?.recordHealth?.(score)
+    .catch(() => {});
 }
 
 export async function clearMaintenanceHistory(): Promise<{ ok: boolean; reason?: string }> {

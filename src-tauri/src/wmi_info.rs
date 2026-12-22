@@ -24,6 +24,7 @@ pub struct Extra {
     pub os_name: Option<String>,
     pub build: Option<String>,
     pub defender_on: Option<bool>,
+    pub other_antivirus: bool,
     pub last_update_at: Option<String>,
     pub cpu_temperature: Option<u32>,
     pub gpu_name: Option<String>,
@@ -143,6 +144,7 @@ fn read_slow(cimv2: &WMIConnection, out: &mut Extra) {
                 _ => None,
             })
         });
+    out.other_antivirus = !other_antivirus().is_empty();
     out.last_update_at = query(cimv2, "SELECT InstalledOn FROM Win32_QuickFixEngineering")
         .iter()
         .filter_map(|r| text(r.get("InstalledOn")).and_then(|s| hotfix_date(&s)))
@@ -166,6 +168,24 @@ pub fn defender_on() -> Option<bool> {
         Some(Variant::Bool(b)) => Some(*b),
         _ => None,
     })
+}
+
+/** Antivírus ligados além do Defender (Central de Segurança do Windows). */
+pub fn other_antivirus() -> Vec<String> {
+    let Ok(con) = WMIConnection::with_namespace_path("ROOT\\SecurityCenter2") else {
+        return vec![];
+    };
+    query(
+        &con,
+        "SELECT displayName, productState FROM AntiVirusProduct",
+    )
+    .iter()
+    .filter_map(|r| {
+        let name = text(r.get("displayName"))?;
+        let state = num(r.get("productState")).unwrap_or(0.0) as u64;
+        (state & 0x1000 != 0 && !name.contains("Defender")).then_some(name)
+    })
+    .collect()
 }
 
 /** Data ("AAAA-MM-DD") da atualização do Windows mais recente. */

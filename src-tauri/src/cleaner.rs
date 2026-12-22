@@ -13,6 +13,29 @@ use sysinfo::{ProcessesToUpdate, System};
 use crate::i18n::t;
 
 const SAMPLE_LIMIT: usize = 20;
+/** Temporário mais novo que isto pode ser de uma instalação em andamento: fica. */
+const TEMP_MIN_AGE_MS: u64 = 24 * 60 * 60 * 1000;
+
+/** Só temporários modificados antes deste instante podem ser apagados. */
+pub fn temp_cutoff() -> u64 {
+    crate::forgotten::now_ms().saturating_sub(TEMP_MIN_AGE_MS)
+}
+
+/** %TEMP% e %WINDIR%\Temp. */
+pub fn temp_dirs(env: &dyn Fn(&str) -> Option<String>) -> Vec<PathBuf> {
+    [
+        env("TEMP").map(PathBuf::from),
+        env("WINDIR").map(|w| Path::new(&w).join("Temp")),
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
+}
+
+/** Corte de idade da categoria (só os temporários têm). */
+fn cutoff_for(category: &str) -> Option<u64> {
+    (category == "temp").then(temp_cutoff)
+}
 
 const CHROMIUM_CACHE: &[&str] = &[
     "Cache",
@@ -312,6 +335,13 @@ pub struct Measured {
 
 /** Soma arquivos sem seguir atalhos de pasta (symlinks/junctions). */
 pub fn measure(paths: &[PathBuf], sample_limit: usize) -> Measured {
+    measure_older(paths, sample_limit, None)
+}
+
+/** Como `measure`, mas só conta arquivos modificados até `cutoff_ms`. */
+pub fn measure_older(paths: &[PathBuf], sample_limit: usize, cutoff_ms: Option<u64>) -> Measured {
+    let recent =
+        |meta: &fs::Metadata| cutoff_ms.is_some_and(|c| crate::forgotten::modified_ms(meta) > c);
     let mut m = Measured {
         size: 0,
         files: 0,
@@ -338,7 +368,7 @@ pub fn measure(paths: &[PathBuf], sample_limit: usize) -> Measured {
         }
         if meta.is_dir() {
             stack.push(target.clone());
-        } else {
+        } else if !recent(&meta) {
             add(&mut m, target.clone(), meta.len());
         }
     }
@@ -356,7 +386,9 @@ pub fn measure(paths: &[PathBuf], sample_limit: usize) -> Measured {
             if kind.is_dir() {
                 stack.push(entry.path());
             } else if let Ok(meta) = entry.metadata() {
-                add(&mut m, entry.path(), meta.len());
+                if !recent(&meta) {
+                    add(&mut m, entry.path(), meta.len());
+                }
             }
         }
     }
@@ -396,8 +428,14 @@ pub fn remove_paths(paths: &[PathBuf], cutoff_ms: Option<u64>, dry_run: bool) ->
             }
             let path = entry.path();
             if kind.is_dir() {
+                // Lido antes: apagar o conteúdo muda a data da própria pasta.
+                let recent = opts.0.is_some_and(|c| {
+                    entry
+                        .metadata()
+                        .map_or(true, |m| crate::forgotten::modified_ms(&m) > c)
+                });
                 clear_dir(&path, r, opts);
-                if !opts.1 {
+                if !opts.1 && !recent {
                     let _ = fs::remove_dir(&path);
                 }
             } else {
@@ -466,15 +504,11 @@ pub fn scheduled_cleanup(dry_run: bool) -> Removed {
         total.removed += r.removed;
         total.skipped += r.skipped;
     };
-    let temp: Vec<PathBuf> = [
-        env_var("TEMP").map(PathBuf::from),
-        env_var("WINDIR").map(|w| Path::new(&w).join("Temp")),
-    ]
-    .into_iter()
-    .flatten()
-    .collect();
-    let cutoff = crate::forgotten::now_ms().saturating_sub(24 * 60 * 60 * 1000);
-    merge(remove_paths(&temp, Some(cutoff), dry_run));
+    merge(remove_paths(
+        &temp_dirs(&env_var),
+        Some(temp_cutoff()),
+        dry_run,
+    ));
     let running = running_processes();
     for target in targets(&env_var) {
         if target.category != "cache" || running.contains(&target.process) {
@@ -496,8 +530,18 @@ pub fn scan() -> Value {
     let running = running_processes();
     let mut items = Vec::new();
     let mut next = HashMap::new();
-    for target in targets(&env_var) {
-        let m = measure(&target.paths, SAMPLE_LIMIT);
+    let temp = Target {
+        id: "windows||temp".into(),
+        app_id: "windows".into(),
+        app_name: t("Arquivos temporários"),
+        app_kind: "system",
+        process: String::new(),
+        profile: String::new(),
+        category: "temp",
+        paths: temp_dirs(&env_var),
+    };
+    for target in std::iter::once(temp).chain(targets(&env_var)) {
+        let m = measure_older(&target.paths, SAMPLE_LIMIT, cutoff_for(target.category));
         if m.size == 0 {
             continue;
         }
@@ -521,7 +565,7 @@ pub fn scan() -> Value {
 
 /** Cookies e histórico são bancos SQLite: apagar com o app aberto pode corrompê-los. */
 fn requires_closed_app(category: &str) -> bool {
-    category != "cache"
+    !matches!(category, "cache" | "temp")
 }
 
 pub fn clean(ids: &[String]) -> Value {
@@ -538,7 +582,7 @@ pub fn clean(ids: &[String]) -> Value {
             }
             continue;
         }
-        let r = remove_contents(&target.paths);
+        let r = remove_paths(&target.paths, cutoff_for(target.category), false);
         if r.removed > 0 && !apps.contains(&target.app_name) {
             apps.push(target.app_name.clone());
         }
@@ -591,8 +635,29 @@ mod tests {
             .iter()
             .flat_map(|t| &t.paths)
             .all(|p| !p.ends_with("Login Data") && !p.ends_with("Bookmarks")));
-        assert!(!requires_closed_app("cache") && requires_closed_app("cookies"));
+        assert!(!requires_closed_app("cache") && !requires_closed_app("temp"));
+        assert!(requires_closed_app("cookies") && requires_closed_app("history"));
         let _ = fs::remove_dir_all(local);
+    }
+
+    /** Um instalador aberto agora não pode perder os arquivos dele. */
+    #[test]
+    fn temporario_recente_fica() {
+        let dir = temp_dir("recente");
+        fs::create_dir_all(dir.join("instalador\\vazia")).unwrap();
+        fs::write(dir.join("instalador\\novo.bin"), vec![0u8; 300]).unwrap();
+        let paths = vec![dir.clone()];
+        assert_eq!(measure_older(&paths, 5, Some(temp_cutoff())).files, 0);
+        let r = remove_paths(&paths, Some(temp_cutoff()), false);
+        assert_eq!((r.freed, r.removed, r.skipped), (0, 0, 1));
+        assert!(dir.join("instalador\\novo.bin").exists());
+        assert!(dir.join("instalador\\vazia").exists());
+        // Passado o prazo, entra na conta e sai.
+        let depois = crate::forgotten::now_ms() + 60_000;
+        assert_eq!(measure_older(&paths, 5, Some(depois)).size, 300);
+        assert_eq!(remove_paths(&paths, Some(depois), false).freed, 300);
+        assert!(!dir.join("instalador").exists());
+        let _ = fs::remove_dir_all(dir);
     }
 
     #[test]

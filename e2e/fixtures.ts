@@ -43,7 +43,6 @@ export const test = base.extend<AppOptions>({
             "wincare-state",
             JSON.stringify({
               theme,
-              autoCheck: false,
               autoCheckUpdates: false,
               favorites: ["sfc", "temp"],
               onboardingDone: true,

@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { onBackgroundChanged } from "./bridge";
+import { t } from "@/lib/i18n";
+import { isNative, onBackgroundChanged } from "./bridge";
 import { useIntel } from "./intelligenceStore";
 import { buildRecommendations, partitionRecommendations } from "./recommendations";
 import { useStore } from "./store";
+import { defenderOn, lastUpdateDate } from "./systemText";
 import {
   loadBattery,
   loadDiskHealth,
+  loadDisks,
   loadDiskUsageFolders,
   loadSchedules,
   loadStartupItems,
@@ -41,12 +44,15 @@ export function useRecommendations(info: SystemInfo, { deferMs = 0 }: { deferMs?
   const [schedules, setSchedules] = useState<ScheduleEntry[] | null>(null);
   const [battery, setBattery] = useState<BatteryReport | null>(null);
   const [diskHealth, setDiskHealth] = useState<PhysicalDiskHealth[] | null>(null);
+  // Primeira rodada de leituras completa, e o que falhou nela.
+  const [ready, setReady] = useState(false);
+  const [failed, setFailed] = useState<string[]>([]);
   // Invalidação (checkup, mudança na inicialização, limpeza) = ler de novo na hora.
   const dataVersion = useSystemDataVersion();
 
   useEffect(() => {
     let cancelled = false;
-    const t = window.setTimeout(() => {
+    const timer = window.setTimeout(() => {
       // Cada leitura é independente: se uma falhar, as regras dela só não rodam.
       void loadStartupItems().then(
         (items) => !cancelled && setStartup(items),
@@ -68,10 +74,28 @@ export function useRecommendations(info: SystemInfo, { deferMs = 0 }: { deferMs?
         (out) => !cancelled && setDiskHealth(out?.disks ?? null),
         () => {},
       );
+      const checks: [string, Promise<boolean>][] = [
+        [t("inicialização"), loadStartupItems().then(() => true)],
+        [t("arquivos temporários"), loadDiskUsageFolders().then(() => true)],
+        [t("espaço em disco"), loadDisks().then((rows) => rows.length > 0)],
+        [t("estado dos discos"), loadDiskHealth().then((out) => !!out || !isNative())],
+      ];
+      void Promise.allSettled([...checks.map(([, p]) => p), loadBattery()]).then((results) => {
+        if (cancelled) return;
+        setFailed(
+          checks
+            .filter((_, i) => {
+              const r = results[i];
+              return r.status === "rejected" || !r.value;
+            })
+            .map(([label]) => label),
+        );
+        setReady(true);
+      });
     }, deferMs);
     return () => {
       cancelled = true;
-      window.clearTimeout(t);
+      window.clearTimeout(timer);
     };
   }, [deferMs, dataVersion]);
 
@@ -123,5 +147,16 @@ export function useRecommendations(info: SystemInfo, { deferMs = 0 }: { deferMs?
     [all, dismissed],
   );
 
-  return { active, hidden, loading };
+  const protection = info.otherAntivirus ? true : defenderOn(info);
+  const updated = lastUpdateDate(info);
+  const unread = useMemo(
+    () => [
+      ...failed,
+      ...(protection === null ? [t("antivírus")] : []),
+      ...(updated ? [] : [t("Windows Update")]),
+    ],
+    [failed, protection, updated],
+  );
+
+  return { all, active, hidden, loading, ready: ready && !loading, unread };
 }

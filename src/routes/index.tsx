@@ -4,9 +4,9 @@ import { CircuitBoard, Clock, LayoutDashboard, Monitor, ShieldCheck, Star } from
 import { BatteryStatCard } from "@/components/wincare/BatteryStatCard";
 import { DiagnosticReportCard } from "@/components/wincare/DiagnosticReport";
 import { FullCheckCard } from "@/components/wincare/FullCheckCard";
+import { HealthFactors } from "@/components/wincare/HealthFactors";
 import { HealthRing } from "@/components/wincare/HealthRing";
 import { HistoryHighlights } from "@/components/wincare/HistoryHighlights";
-import { MemoryOptimizerCard } from "@/components/wincare/MemoryOptimizerCard";
 import { PageHeader } from "@/components/wincare/PageHeader";
 import { Panel } from "@/components/wincare/Panel";
 import { QuickActions } from "@/components/wincare/QuickActions";
@@ -18,6 +18,7 @@ import { StatusBadge } from "@/components/wincare/StatusBadge";
 import { ToolCard } from "@/components/wincare/ToolCard";
 import { summarizeBattery } from "@/lib/wincare/battery";
 import { cn } from "@/lib/utils";
+import { HEALTHY_FROM, useHealth } from "@/lib/wincare/health";
 import { useIntel } from "@/lib/wincare/intelligenceStore";
 import { useBatteryReport } from "@/lib/wincare/systemData";
 import { useStore } from "@/lib/wincare/store";
@@ -58,7 +59,8 @@ function Dashboard() {
   const samples = useIntel((s) => s.samples);
 
   const favoriteTools = TOOLS.filter((t) => favorites.includes(t.id));
-  const healthy = info.health >= 80;
+  const health = useHealth();
+  const healthy = !!health && health.score >= HEALTHY_FROM;
 
   return (
     <div className="space-y-6">
@@ -75,14 +77,18 @@ function Dashboard() {
       <Panel variant="hero" className="@2xl/main:p-8">
         {/* Estreito: anel em cima, centralizado; com espaço, lado a lado. */}
         <div className="flex flex-col items-center gap-6 @xl/main:flex-row @xl/main:gap-8">
-          <HealthRing value={info.health} loading={loading} />
+          <HealthRing value={health?.score ?? 0} loading={loading || !health} />
           <div className="@container/hero w-full min-w-0 flex-1 space-y-4">
             <div className="flex flex-wrap items-center gap-2">
               <StatusBadge
-                dot={!loading}
-                tone={loading ? "neutral" : healthy ? "success" : "warning"}
+                dot={!!health}
+                tone={!health ? "neutral" : healthy ? "success" : "warning"}
               >
-                {loading ? t("Lendo…") : healthy ? t("Sistema saudável") : t("Requer atenção")}
+                {!health
+                  ? t("Verificando…")
+                  : healthy
+                    ? t("Sistema saudável")
+                    : t("Requer atenção")}
               </StatusBadge>
               <StatusBadge>
                 <Monitor className="size-3" aria-hidden /> {info.hostname}
@@ -127,6 +133,7 @@ function Dashboard() {
                 hint={t("{diskTotalGb} GB no total", { diskTotalGb: info.diskTotalGb })}
               />
             </div>
+            {health && <HealthFactors health={health} />}
             {samples.length > 3 && (
               <div className="max-w-md text-primary">
                 <p className="text-[11px] text-muted-foreground">{t("Saúde nas últimas horas")}</p>
@@ -143,8 +150,6 @@ function Dashboard() {
       <SlowPcCheck />
 
       <RecommendationsPanel variant="compact" info={info} />
-
-      <MemoryOptimizerCard compact />
 
       {/* Com bateria são quatro cards (2 × 2 ou uma linha); sem, três (o último ocupa a linha em 2 colunas). */}
       <div

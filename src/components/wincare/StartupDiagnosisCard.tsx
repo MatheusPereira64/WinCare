@@ -55,7 +55,7 @@ export function StartupDiagnosisCard({ diagnosis, busyId, onDisable, onDisableSu
         <span className="inline-flex items-center gap-1.5">
           <ShieldAlert aria-hidden className="size-3.5" />
           <span className="tabular-nums text-foreground">{diagnosis.highImpactEnabled}</span>{" "}
-          {t("impacto alto")}
+          {t("pesam ou costumam pesar")}
         </span>
       </div>
 

@@ -48,8 +48,6 @@ const SEVERITY_META: Record<
 const COMPACT_LIMIT = 4;
 const DAY_MS = 86_400_000;
 
-/* Aviso ao abrir o app: uma vez por sessão, não a cada visita ao Dashboard. */
-let startupCheckDone = false;
 /* Resumo do checkup: anunciado uma vez, mesmo que o card monte de novo depois. */
 let announcedCheckupAt = 0;
 
@@ -82,8 +80,6 @@ export function RecommendationsPanel({
     deferMs: variant === "full" ? 400 : 0,
   });
   const reveal = useRevealOnArrival(loading);
-  const autoCheck = useStore((s) => s.autoCheck);
-  const onboardingDone = useStore((s) => s.onboardingDone);
   const lastCheckupAt = useStore((s) => s.lastCheckupAt);
   const checkup = useQuickCheckup();
   const [summary, setSummary] = useState<string | null>(null);
@@ -95,7 +91,6 @@ export function RecommendationsPanel({
   const headingId = useId();
   const compact = variant === "compact";
   const shown = compact ? active.slice(0, COMPACT_LIMIT) : active;
-  const urgent = active.filter((r) => r.severity !== "tip").length;
 
   // Fim do checkup: resumo (na tela, para o Narrador e em um toast). Espera um
   // instante para as leituras novas chegarem às recomendações.
@@ -133,42 +128,6 @@ export function RecommendationsPanel({
     }, 250);
     return () => window.clearTimeout(timer);
   }, [checkup.focusRequest, headingId]);
-
-  useEffect(() => {
-    // Primeira execução: a introdução está na tela; o aviso vem depois, pelo checkup.
-    if (!onboardingDone) return;
-    // Com checkup nesta sessão, o resumo dele substitui este aviso (nada de dois toasts).
-    if (checkup.running || checkup.finishedAt) {
-      startupCheckDone = true;
-      return;
-    }
-    if (!compact || loading || !autoCheck || startupCheckDone) return;
-    startupCheckDone = true;
-    if (urgent === 0) return;
-    toast.warning(
-      urgent === 1
-        ? t("1 item precisa de atenção")
-        : t("{urgent} itens precisam de atenção", { urgent }),
-      {
-        action: {
-          label: t("Ver"),
-          onClick: () => {
-            panelRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
-            focusHeading(headingId);
-          },
-        },
-      },
-    );
-  }, [
-    compact,
-    loading,
-    autoCheck,
-    urgent,
-    headingId,
-    onboardingDone,
-    checkup.running,
-    checkup.finishedAt,
-  ]);
 
   return (
     <Panel ref={panelRef} aria-labelledby={headingId} role="region">

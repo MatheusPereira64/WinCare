@@ -75,9 +75,12 @@ export interface SystemInfo {
   uptimeSeconds?: number;
   /** Proteção em tempo real do Defender (null = não deu para ler). */
   defenderOn?: boolean | null;
+  /** Outro antivírus ligado (o Windows desliga o Defender nesse caso). */
+  otherAntivirus?: boolean;
   /** Última atualização instalada, "AAAA-MM-DD" (null = desconhecida). */
   lastUpdateAt?: string | null;
-  health: number;
+  /** Última nota calculada (health.ts); null antes da primeira. */
+  health: number | null;
   simulated: boolean;
   /** °C via zona térmica ACPI — nem sempre disponível. */
   cpuTemperature?: number | null;
@@ -159,6 +162,8 @@ export interface StartupItem {
   /** PNG em data URL extraído do .exe / .lnk no Windows */
   iconDataUrl?: string;
   impact?: StartupImpact;
+  /** false: impacto típico do programa, não medido neste PC. */
+  impactMeasured?: boolean;
   recommendation?: StartupAdvice;
   recommendationReason?: string;
 }
@@ -181,6 +186,8 @@ export interface DiskUsageFolder {
   label: string;
   path: string;
   sizeBytes: number;
+  /** Pastas Temp: só o que tem mais de 24 h (o resto fica na limpeza). */
+  cleanableBytes?: number | null;
   clearable: boolean;
   hint?: string;
 }
@@ -192,7 +199,7 @@ export interface RestorePointResult {
   createdAt?: string;
 }
 
-export type CleanerCategory = "cache" | "cookies" | "history";
+export type CleanerCategory = "temp" | "cache" | "cookies" | "history";
 
 export interface CleanerSample {
   path: string;
@@ -203,7 +210,7 @@ export interface CleanerItem {
   id: string;
   appId: string;
   appName: string;
-  appKind: "browser" | "app";
+  appKind: "browser" | "app" | "system";
   profile: string;
   category: CleanerCategory;
   sizeBytes: number;

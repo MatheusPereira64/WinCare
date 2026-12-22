@@ -84,7 +84,8 @@ struct SystemInfo {
     uptime_seconds: u64,
     defender_on: Option<bool>,
     last_update_at: Option<String>,
-    health: u32,
+    other_antivirus: bool,
+    health: Option<u32>,
     simulated: bool,
     cpu_temperature: Option<u32>,
     memory_temperature: Option<u32>,
@@ -218,16 +219,6 @@ fn system_info(metrics: State<Metrics>, wmi: State<Arc<wmi_info::WmiCache>>) -> 
         0
     };
     let (disk_usage, disk_total_gb) = c_drive();
-    // Mesma fórmula do Electron (main.cjs (Electron), wincare:systemInfo).
-    let health = (100.0
-        - cpu_usage as f64 * 0.2
-        - memory_usage as f64 * 0.2
-        - (disk_usage as f64 - 70.0).max(0.0) * 1.2
-        - extra.gpu_usage.map_or(0.0, |g| g as f64 * 0.05))
-    .round()
-    .max(0.0) as u32;
-    // Saúde ao longo do tempo (média por dia) para o "antes e depois" do Histórico.
-    history::record_health(health as f64);
     let up = System::uptime().unwrap_or(0);
     SystemInfo {
         hostname: System::host_name().unwrap_or_default(),
@@ -267,7 +258,9 @@ fn system_info(metrics: State<Metrics>, wmi: State<Arc<wmi_info::WmiCache>>) -> 
         uptime_seconds: up,
         defender_on: extra.defender_on,
         last_update_at: extra.last_update_at,
-        health,
+        other_antivirus: extra.other_antivirus,
+        // Calculada pela tela (src/lib/wincare/health.ts), que junta todas as leituras.
+        health: history::last_health(),
         simulated: false,
         cpu_temperature: extra.cpu_temperature,
         memory_temperature: None,
@@ -1144,6 +1137,12 @@ fn program_update_restore(id: String) -> serde_json::Value {
 }
 
 // Etapa 8: Histórico e Agendamento (src/history.rs, src/scheduler.rs).
+/** Nota de saúde calculada pela tela: bandeja e média por dia do Histórico. */
+#[tauri::command]
+async fn record_health(score: f64) {
+    blocking(move || serde_json::Value::Bool(history::record_health(score))).await;
+}
+
 #[tauri::command]
 async fn maintenance_history() -> serde_json::Value {
     blocking(history::public_json).await
@@ -1270,6 +1269,7 @@ fn main() {
             disk_health,
             disk_usage,
             clear_disk_folder,
+            record_health,
             maintenance_history,
             clear_maintenance_history,
             list_schedules,

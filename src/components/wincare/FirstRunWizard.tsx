@@ -315,7 +315,7 @@ function PreferencesStep() {
       </p>
       <div className="text-foreground">
         <PreferenceSwitches
-          keys={["theme", "confirmCritical", "autoRestorePoint", "autoCheck", "autoCheckUpdates"]}
+          keys={["theme", "confirmCritical", "autoRestorePoint", "autoCheckUpdates"]}
         />
       </div>
     </>

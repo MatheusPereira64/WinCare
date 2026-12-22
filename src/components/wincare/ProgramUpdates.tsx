@@ -64,8 +64,8 @@ function statusByProgram(queue: ProgramUpdateQueueState) {
 export function ProgramUpdates() {
   const initial = cachedProgramUpdates();
   const [items, setItems] = useState<ProgramUpdate[]>(initial?.items ?? []);
-  const [state, setState] = useState<"loading" | "ready" | "error" | "hidden">(
-    initial ? "ready" : "loading",
+  const [state, setState] = useState<"idle" | "loading" | "ready" | "error" | "hidden">(
+    initial ? "ready" : "idle",
   );
   const [reason, setReason] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(false);
@@ -122,11 +122,10 @@ export function ProgramUpdates() {
 
   useEffect(() => {
     alive.current = true;
-    if (!cachedProgramUpdates()) void load(false);
     return () => {
       alive.current = false;
     };
-  }, [load]);
+  }, []);
 
   /** Situação de cada programa na fila (o resultado mais recente vale). */
   const statusMap = useMemo(() => statusByProgram(queue), [queue]);
@@ -160,17 +159,21 @@ export function ProgramUpdates() {
         size="sm"
         title={t("Atualizações de programas")}
         description={
-          state === "loading"
-            ? t("Procurando versões novas com o winget…")
-            : state === "error"
-              ? (REASON_TEXT[reason ?? ""] ?? REASON_TEXT["winget-failed"])
-              : queue.running
-                ? t("Continua mesmo se você sair desta tela ou fechar a janela.")
-                : visible.length
-                  ? t("{plural} versão nova. Atualizar corrige falhas de segurança.", {
-                      plural: tn(visible.length, "{n} programa tem", "{n} programas têm"),
-                    })
-                  : t("Todos os programas que o winget conhece estão na versão mais nova.")
+          state === "idle"
+            ? queue.running
+              ? t("Continua mesmo se você sair desta tela ou fechar a janela.")
+              : t("Consulta o catálogo da Microsoft (winget) só quando você clicar em Procurar.")
+            : state === "loading"
+              ? t("Procurando versões novas com o winget…")
+              : state === "error"
+                ? (REASON_TEXT[reason ?? ""] ?? REASON_TEXT["winget-failed"])
+                : queue.running
+                  ? t("Continua mesmo se você sair desta tela ou fechar a janela.")
+                  : visible.length
+                    ? t("{plural} versão nova. Atualizar corrige falhas de segurança.", {
+                        plural: tn(visible.length, "{n} programa tem", "{n} programas têm"),
+                      })
+                    : t("Todos os programas que o winget conhece estão na versão mais nova.")
         }
         actions={
           <div className="flex flex-wrap gap-2">

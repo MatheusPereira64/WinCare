@@ -7,8 +7,10 @@ import { expect, openRoute, test } from "../fixtures";
 
 test("limpeza de navegadores entra no histórico", async ({ page }) => {
   await openRoute(page, "/limpeza");
+  // Nada vem marcado: o botão só liga depois da escolha.
+  await expect(page.getByRole("button", { name: "Limpar selecionados" })).toBeDisabled();
+  await page.getByRole("button", { name: "Selecionar todos os caches e temporários" }).click();
   const clean = page.getByRole("button", { name: /^Limpar \d/ });
-  await expect(clean).toBeEnabled();
   await clean.click();
   // A limpeza sempre confirma, listando o que será apagado.
   const dialog = page.getByRole("dialog", { name: /^Limpar .+\?$/ });
@@ -19,7 +21,7 @@ test("limpeza de navegadores entra no histórico", async ({ page }) => {
 
   await page.getByRole("navigation").first().getByRole("link", { name: "Histórico" }).click();
   await expect(page.getByRole("region", { name: "Linha do tempo" })).toContainText(
-    "Navegadores e apps limpos",
+    "Arquivos desnecessários limpos",
   );
 });
 

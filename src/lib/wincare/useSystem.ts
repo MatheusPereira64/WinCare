@@ -37,7 +37,7 @@ const NATIVE_PLACEHOLDER: SystemInfo = {
   uptime: "—",
   defenderStatus: "—",
   lastUpdate: "—",
-  health: 0,
+  health: null,
   simulated: false,
   cpuTemperature: null,
   memoryTemperature: null,

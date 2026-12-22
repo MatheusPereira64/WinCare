@@ -26,9 +26,9 @@ test.describe("Gamer (jogo de demonstração)", () => {
 
   test("PC pronto para jogar: corrigir um ponto", async ({ page }) => {
     const card = page.locator("[data-wincare-game-readiness]");
-    await expect(card.getByText("3 pontos para ajustar")).toBeVisible();
-    await card.getByRole("button", { name: "Desligar a gravação" }).click();
     await expect(card.getByText("2 pontos para ajustar")).toBeVisible();
+    await card.getByRole("button", { name: "Desligar a gravação" }).click();
+    await expect(card.getByText("1 ponto para ajustar")).toBeVisible();
   });
 
   test("partidas, jogos instalados e ping", async ({ page }) => {

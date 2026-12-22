@@ -11,7 +11,7 @@ import { StartupChangeBanner } from "@/components/wincare/StartupChangeBanner";
 import { StartupDiagnosisCard } from "@/components/wincare/StartupDiagnosisCard";
 import { getNative, isNative, SIMULATED_STARTUP } from "@/lib/wincare/bridge";
 
-import { IMPACT_LABEL, diagnoseStartup, enrichStartupItems } from "@/lib/wincare/startupAdvice";
+import { impactText, diagnoseStartup, enrichStartupItems } from "@/lib/wincare/startupAdvice";
 import { invalidateSystemData } from "@/lib/wincare/systemData";
 import type { Tone } from "@/lib/wincare/tone";
 import type { StartupItem } from "@/lib/wincare/types";
@@ -261,11 +261,16 @@ export function StartupManager() {
                             <h3 className="truncate font-semibold">
                               {item.name || t("Programa sem nome")}
                             </h3>
-                            {item.impact && item.impact !== "unknown" && (
-                              <StatusBadge tone={IMPACT_TONE[item.impact]}>
-                                {t("Impacto {toLowerCase}", {
-                                  toLowerCase: IMPACT_LABEL[item.impact].toLowerCase(),
-                                })}
+                            {item.impact && impactText(item) && (
+                              <StatusBadge
+                                tone={IMPACT_TONE[item.impact]}
+                                title={
+                                  item.impactMeasured
+                                    ? t("Pela memória que usa agora neste PC")
+                                    : t("Fama do programa: não foi medido neste PC")
+                                }
+                              >
+                                {impactText(item)}
                               </StatusBadge>
                             )}
                           </div>

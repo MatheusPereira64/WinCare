@@ -26,6 +26,7 @@ import { useAppUpdater } from "@/lib/wincare/useUpdate";
 import { useActiveRuns } from "@/lib/wincare/runner";
 import type { ToolCategory } from "@/lib/wincare/types";
 import { UpdateAvailableModal } from "@/components/wincare/UpdateAvailableModal";
+import { HealthCollector } from "@/components/wincare/HealthCollector";
 import { IntelligenceCollector } from "@/components/wincare/IntelligenceCollector";
 import { PageLoadingOverlay } from "@/components/wincare/PageLoading";
 import { useContentLoading } from "@/lib/wincare/useContentLoading";
@@ -465,6 +466,7 @@ function AppRoot() {
         </div>
         <Toaster containerAriaLabel={t("Notificações")} />
         <StartupUpdateCheck />
+        <HealthCollector />
         <IntelligenceCollector />
         <ZoomController />
         <KeyboardShortcuts />

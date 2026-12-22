@@ -1,5 +1,5 @@
 import { useId, type ComponentType, type ReactNode } from "react";
-import { Download, History, Moon, ShieldAlert, Sun, Zap } from "lucide-react";
+import { Download, History, Moon, ShieldAlert, Sun } from "lucide-react";
 
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -62,8 +62,7 @@ export function SettingSwitch({
   );
 }
 
-export type PreferenceKey =
-  "theme" | "confirmCritical" | "autoRestorePoint" | "autoCheck" | "autoCheckUpdates";
+export type PreferenceKey = "theme" | "confirmCritical" | "autoRestorePoint" | "autoCheckUpdates";
 
 /**
  * As preferências principais, com o mesmo texto nas Configurações e na
@@ -73,7 +72,6 @@ export function PreferenceSwitches({ keys }: { keys: PreferenceKey[] }) {
   const theme = useStore((s) => s.theme);
   const confirmCritical = useStore((s) => s.confirmCritical);
   const autoRestorePoint = useStore((s) => s.autoRestorePoint);
-  const autoCheck = useStore((s) => s.autoCheck);
   const autoCheckUpdates = useStore((s) => s.autoCheckUpdates);
 
   const rows: Record<PreferenceKey, Parameters<typeof SettingSwitch>[0]> = {
@@ -103,15 +101,6 @@ export function PreferenceSwitches({ keys }: { keys: PreferenceKey[] }) {
       ),
       checked: autoRestorePoint,
       onCheckedChange: actions.setAutoRestorePoint,
-    },
-    autoCheck: {
-      icon: Zap,
-      label: t("Avisar sobre problemas ao abrir"),
-      description: t(
-        "Ao abrir o WinCare, mostra um aviso se algo medido precisar de atenção. Rotinas em horário fixo ficam na página Agendamento.",
-      ),
-      checked: autoCheck,
-      onCheckedChange: actions.setAutoCheck,
     },
     autoCheckUpdates: {
       icon: Download,

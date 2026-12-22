@@ -223,16 +223,24 @@ async function main() {
       APPDATA: fakeRoaming,
     }));
     const fakeScan = await page.evaluate(() => window.wincare.cleanerScan());
+    // Os temporários da varredura são os do PC de verdade: nunca entram aqui
+    // (test-etapa5 testa esses com TEMP e WINDIR de mentira).
+    const fakeItems = fakeScan.items.filter(
+      (i) =>
+        i.category !== "temp" &&
+        i.samples.length > 0 &&
+        i.samples.every((s) => s.path.toLowerCase().startsWith(root.toLowerCase())),
+    );
     const clean = await page.evaluate(
       (ids) => window.wincare.cleanerClean(ids),
-      fakeScan.items.map((i) => i.id),
+      fakeItems.map((i) => i.id),
     );
     const stale = await page.evaluate(() =>
       window.wincare.cleanerClean(["chrome|..\\..|cache", "x"]),
     );
     await browser.close().catch(() => {});
     results.cleanerFakeProfile = {
-      found: fakeScan.items.map((i) => `${i.appName} ${i.profile} ${i.category} ${i.sizeBytes}`),
+      found: fakeItems.map((i) => `${i.appName} ${i.profile} ${i.category} ${i.sizeBytes}`),
       clean,
       unknownIdsIgnored: stale.removed === 0,
       passwordsKept: fs.existsSync(path.join(profile, "Login Data")),

@@ -1,3 +1,4 @@
+import { HEALTH_MODEL } from "./health";
 import { diagnoseStartup, enrichStartupItems } from "./startupAdvice";
 import type { DiskUsageFolder, StartupItem, SystemInfo, TopProcess } from "./types";
 
@@ -7,6 +8,8 @@ export type ProfileId = "balanced" | "gaming" | "work" | "battery";
 
 export interface HealthSample {
   ts: number;
+  /** Versão da conta da nota (HEALTH_MODEL); ausente = conta antiga. */
+  model?: number;
   health: number;
   cpu: number;
   ram: number;
@@ -19,6 +22,8 @@ export interface SystemSnapshot {
   id: string;
   ts: number;
   label: string;
+  /** Versão da conta da nota (HEALTH_MODEL); ausente = conta antiga. */
+  model?: number;
   health: number;
   cpu: number;
   ram: number;
@@ -213,10 +218,11 @@ const GAME_PROCESS_RE =
 
 const OVERLAY_RE = /\b(discord|overwolf|nvidia share|rtss|msi afterburner|steamwebhelper)\b/i;
 
-export function sampleFromSystem(info: SystemInfo): HealthSample {
+export function sampleFromSystem(info: SystemInfo, health: number): HealthSample {
   return {
     ts: Date.now(),
-    health: Math.round(info.health || 0),
+    model: HEALTH_MODEL,
+    health,
     cpu: Math.round(info.cpuUsage || 0),
     ram: Math.round(info.memoryUsage || 0),
     disk: Math.round(info.diskUsage || 0),
@@ -227,6 +233,7 @@ export function sampleFromSystem(info: SystemInfo): HealthSample {
 
 export function snapshotFromState(
   info: SystemInfo,
+  health: number,
   startup: StartupItem[],
   top?: TopProcess[],
   label?: string,
@@ -239,7 +246,8 @@ export function snapshotFromState(
     label:
       label ||
       t("Captura {toLocaleString}", { toLocaleString: new Date().toLocaleString(intlLocale()) }),
-    health: Math.round(info.health || 0),
+    model: HEALTH_MODEL,
+    health,
     cpu: Math.round(info.cpuUsage || 0),
     ram: Math.round(info.memoryUsage || 0),
     disk: Math.round(info.diskUsage || 0),
@@ -509,6 +517,11 @@ export function diagnoseSymptom(
   return findings;
 }
 
+/** A nota da captura; null quando veio da conta antiga, que não se compara. */
+export function snapshotHealth(snap: SystemSnapshot): number | null {
+  return snap.model === HEALTH_MODEL ? snap.health : null;
+}
+
 export function diffSnapshots(a: SystemSnapshot, b: SystemSnapshot) {
   const row = (
     label: string,
@@ -530,7 +543,7 @@ export function diffSnapshots(a: SystemSnapshot, b: SystemSnapshot) {
   };
 
   return [
-    row(t("Saúde"), a.health, b.health, "up"),
+    row(t("Saúde"), snapshotHealth(a) ?? "—", snapshotHealth(b) ?? "—", "up"),
     row("CPU %", a.cpu, b.cpu, "down"),
     row(t("Memória %"), a.ram, b.ram, "down"),
     row(t("Disco %"), a.disk, b.disk, "down"),
@@ -579,7 +592,9 @@ export function seedHealthHistory(now = Date.now()): HealthSample[] {
     const wave = Math.sin(i / 4) * 6;
     out.push({
       ts,
-      health: Math.round(84 + wave),
+      model: HEALTH_MODEL,
+      // Os temporários foram limpos no meio do período.
+      health: i > 10 ? 61 : 65,
       cpu: Math.round(22 + Math.abs(wave) * 2),
       ram: Math.round(44 + wave * 0.6),
       disk: 72,

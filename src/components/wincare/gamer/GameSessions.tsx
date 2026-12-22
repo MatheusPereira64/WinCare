@@ -7,6 +7,7 @@ import { intlLocale, t, tn } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { formatAge } from "@/lib/wincare/format";
 import {
+  MIN_COMPARE,
   bottleneckText,
   clearGamerSessions,
   gamerSessions,
@@ -140,21 +141,30 @@ export function GameSessions({ refreshKey }: { refreshKey?: string | null }) {
                 {g.gameMode && (
                   <p className="mt-1 flex items-center gap-1 text-sm text-muted-foreground">
                     <Zap className="size-4 text-primary" aria-hidden />
-                    {t(
-                      "Com Modo Jogo: {with} FPS ({withN}) · sem: {without} FPS ({withoutN}) · {diff}",
-                      {
-                        with: g.gameMode.withFps,
-                        withN: tn(g.gameMode.withN, "{n} partida", "{n} partidas"),
-                        without: g.gameMode.withoutFps,
-                        withoutN: tn(g.gameMode.withoutN, "{n} partida", "{n} partidas"),
-                        diff:
-                          g.gameMode.diffPct === 0
-                            ? t("sem diferença")
-                            : g.gameMode.diffPct > 0
-                              ? t("+{n}%", { n: g.gameMode.diffPct })
-                              : t("{n}%", { n: g.gameMode.diffPct }),
-                      },
-                    )}
+                    {g.gameMode.diffPct === null
+                      ? t(
+                          "Modo Jogo: ainda não dá para comparar. São precisas {n} partidas com e {n} sem ({withN} com, {withoutN} sem até agora).",
+                          {
+                            n: MIN_COMPARE,
+                            withN: g.gameMode.withN,
+                            withoutN: g.gameMode.withoutN,
+                          },
+                        )
+                      : t(
+                          "Com Modo Jogo: {with} FPS ({withN}) · sem: {without} FPS ({withoutN}) · {diff}",
+                          {
+                            with: g.gameMode.withFps,
+                            withN: tn(g.gameMode.withN, "{n} partida", "{n} partidas"),
+                            without: g.gameMode.withoutFps,
+                            withoutN: tn(g.gameMode.withoutN, "{n} partida", "{n} partidas"),
+                            diff:
+                              g.gameMode.diffPct === 0
+                                ? t("sem diferença")
+                                : g.gameMode.diffPct > 0
+                                  ? t("+{n}%", { n: g.gameMode.diffPct })
+                                  : t("{n}%", { n: g.gameMode.diffPct }),
+                          },
+                        )}
                   </p>
                 )}
               </li>

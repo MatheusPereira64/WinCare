@@ -1,4 +1,5 @@
 import { formatDecimal } from "./format";
+import type { Health } from "./health";
 import { diagnoseStartup, enrichStartupItems, IMPACT_LABEL, LOAD_LABEL } from "./startupAdvice";
 import type { DiskDrive, DiskUsageFolder, RunRecord, StartupItem, SystemInfo } from "./types";
 
@@ -30,12 +31,13 @@ export function formatBytes(bytes: number) {
 
 export function buildDiagnosticReport(input: {
   system: SystemInfo;
+  health: Health | null;
   disks: DiskDrive[];
   startup: StartupItem[];
   diskUsage?: DiskUsageFolder[];
   runs?: RunRecord[];
 }) {
-  const { system, disks, startup, diskUsage = [], runs = [] } = input;
+  const { system, health, disks, startup, diskUsage = [], runs = [] } = input;
   const now = new Date().toLocaleString(intlLocale());
   const startupItems = enrichStartupItems(startup);
   const enabledStartup = startupItems.filter((s) => s.enabled);
@@ -49,7 +51,8 @@ export function buildDiagnosticReport(input: {
     t("  Computador:     {hostname}", { hostname: system.hostname }),
     t("  Sistema:        {osName}", { osName: system.osName }),
     `  Build:          ${system.build}`,
-    t("  Saúde geral:    {health}%", { health: system.health }),
+    t("  Saúde geral:    {health}", { health: health ? `${health.score}%` : "—" }),
+    ...(health?.factors ?? []).map((f) => `                  -${f.points}  ${f.title}`),
     `  CPU:            ${system.cpuUsage}%`,
     t("  Memória:        {memoryUsage}% de {memoryTotalGb} GB", {
       memoryUsage: system.memoryUsage,

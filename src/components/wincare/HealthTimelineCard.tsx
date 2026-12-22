@@ -7,7 +7,13 @@ import { ChoiceChips } from "@/components/wincare/ChoiceChips";
 import { Sparkline } from "@/components/wincare/Sparkline";
 import { Panel, PanelHeader } from "./Panel";
 import { EmptyState } from "./States";
-import { diffSnapshots, snapshotFromState, type HealthSample } from "@/lib/wincare/intelligence";
+import { useHealth } from "@/lib/wincare/health";
+import {
+  diffSnapshots,
+  snapshotFromState,
+  snapshotHealth,
+  type HealthSample,
+} from "@/lib/wincare/intelligence";
 import { intelActions, useIntel } from "@/lib/wincare/intelligenceStore";
 import type { StartupItem, SystemInfo, TopProcess } from "@/lib/wincare/types";
 
@@ -85,6 +91,7 @@ export function SnapshotCompareCard({
   startup: StartupItem[];
   processes: TopProcess[];
 }) {
+  const health = useHealth();
   const snapshots = useIntel((s) => s.snapshots);
   const [leftId, setLeftId] = useState<string | null>(null);
   const [rightId, setRightId] = useState<string | null>(null);
@@ -94,7 +101,8 @@ export function SnapshotCompareCard({
   const rows = useMemo(() => (left && right ? diffSnapshots(left, right) : []), [left, right]);
 
   const capture = () => {
-    const snap = snapshotFromState(info, startup, processes);
+    if (!health) return;
+    const snap = snapshotFromState(info, health.score, startup, processes);
     intelActions.addSnapshot(snap);
     toast.success(t("Captura salva"), { description: snap.label });
   };
@@ -112,7 +120,7 @@ export function SnapshotCompareCard({
             type="button"
             className="rounded-full"
             onClick={capture}
-            disabled={info.hostname === "…"}
+            disabled={info.hostname === "…" || !health}
           >
             <Camera /> {t("Capturar agora")}
           </Button>
@@ -135,8 +143,8 @@ export function SnapshotCompareCard({
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium">{snap.label}</p>
                 <p className="text-xs text-muted-foreground">
-                  {t("Saúde {health}% · memória {ram}% · {startupEnabled} na inicialização", {
-                    health: snap.health,
+                  {t("Saúde {health} · memória {ram}% · {startupEnabled} na inicialização", {
+                    health: ((h) => (h === null ? "—" : `${h}%`))(snapshotHealth(snap)),
                     ram: snap.ram,
                     startupEnabled: snap.startupEnabled,
                   })}

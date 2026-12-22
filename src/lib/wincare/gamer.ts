@@ -568,15 +568,18 @@ export interface GameSummary {
   lastAt: number;
   /** FPS médio da última sessão contra a média das anteriores (%), com 2+ sessões. */
   trendPct: number | null;
-  /** Com Modo Jogo × sem (FPS médio), quando há sessões dos dois jeitos. */
+  /** Com Modo Jogo × sem (FPS médio); `diffPct` só com partidas suficientes dos dois jeitos. */
   gameMode: {
     withFps: number;
     withoutFps: number;
-    diffPct: number;
+    diffPct: number | null;
     withN: number;
     withoutN: number;
   } | null;
 }
+
+/** Partidas de cada jeito para a comparação do Modo Jogo valer alguma coisa. */
+export const MIN_COMPARE = 3;
 
 const weightedFps = (list: GameSession[]) => {
   const minutes = list.reduce((a, s) => a + Math.max(s.minutes, 0.1), 0);
@@ -617,7 +620,10 @@ export function summarizeGames(sessions: GameSession[]): GameSummary[] {
           ? {
               withFps: Math.round(withFps),
               withoutFps: Math.round(withoutFps),
-              diffPct: Math.round(((withFps - withoutFps) / withoutFps) * 100),
+              diffPct:
+                Math.min(withMode.length, withoutMode.length) >= MIN_COMPARE
+                  ? Math.round(((withFps - withoutFps) / withoutFps) * 100)
+                  : null,
               withN: withMode.length,
               withoutN: withoutMode.length,
             }

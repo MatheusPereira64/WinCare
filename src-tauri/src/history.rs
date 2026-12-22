@@ -8,6 +8,7 @@
 // Também aqui: o resumo semanal (weekly-report.cjs (Electron)).
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Mutex;
 
 use serde_json::{json, Map, Value};
@@ -17,6 +18,8 @@ use crate::i18n::{fmt_num, local_day, local_parts, t, tf, tn};
 
 pub const FILE_NAME: &str = "maintenance-history.json";
 const LEGACY_SCHEDULE_FILE: &str = "schedule-history.json";
+/** Versão da conta da nota (HEALTH_MODEL em health.ts): dias de contas diferentes não se comparam. */
+const HEALTH_MODEL: u64 = 2;
 const FORMAT_VERSION: u64 = 1;
 
 pub const MAX_EVENTS: usize = 1500;
@@ -147,7 +150,12 @@ fn sanitize_health_day(raw: &Value) -> Option<Value> {
             .map(|x| x.clamp(0.0, 100.0).round())
             .unwrap_or(avg.round())
     };
-    Some(json!({ "day": day, "avg": avg, "min": bound("min"), "max": bound("max"), "n": n as u64 }))
+    let mut out =
+        json!({ "day": day, "avg": avg, "min": bound("min"), "max": bound("max"), "n": n as u64 });
+    if let Some(model) = raw.get("model").and_then(Value::as_u64) {
+        out["model"] = json!(model);
+    }
+    Some(out)
 }
 
 #[derive(Default)]
@@ -160,6 +168,11 @@ impl Data {
     fn to_json(&self) -> Value {
         json!({ "version": FORMAT_VERSION, "events": self.events, "health": self.health })
     }
+}
+
+/** Dia medido com a conta atual da nota (os antigos ficam no arquivo, sem aparecer). */
+fn current_model(day: &Value) -> bool {
+    day["model"].as_u64() == Some(HEALTH_MODEL)
 }
 
 fn ts_of(e: &Value) -> u64 {
@@ -272,6 +285,8 @@ struct Store {
     on_change: Option<Box<dyn Fn() + Send>>,
 }
 
+/** u32::MAX = a tela ainda não calculou. */
+static LAST_HEALTH: AtomicU32 = AtomicU32::new(u32::MAX);
 static STORE: Mutex<Option<Store>> = Mutex::new(None);
 
 /** Abre o histórico na pasta de dados; `on_change` avisa a tela. */
@@ -327,10 +342,13 @@ impl Store {
 }
 
 fn merge_health(list: &mut Vec<Value>, s: &Pending) {
+    // O dia da troca de conta recomeça: misturar as duas daria um número sem sentido.
+    list.retain(|d| day_of(d) != s.day || current_model(d));
     match list.iter().position(|d| day_of(d) == s.day) {
         None => {
             list.push(json!({
                 "day": s.day,
+                "model": HEALTH_MODEL,
                 "avg": round1(s.sum / s.n as f64),
                 "min": s.min,
                 "max": s.max,
@@ -347,6 +365,7 @@ fn merge_health(list: &mut Vec<Value>, s: &Pending) {
             let n = cn + s.n;
             list[i] = json!({
                 "day": s.day,
+                "model": HEALTH_MODEL,
                 "avg": round1((avg * cn as f64 + s.sum) / n as f64),
                 "min": cur["min"].as_f64().unwrap_or(s.min).min(s.min),
                 "max": cur["max"].as_f64().unwrap_or(s.max).max(s.max),
@@ -390,11 +409,20 @@ pub fn record(input: Value) -> Option<Value> {
     Some(event)
 }
 
+/** Última nota recebida da tela (null antes da primeira). */
+pub fn last_health() -> Option<u32> {
+    match LAST_HEALTH.load(Ordering::Relaxed) {
+        u32::MAX => None,
+        score => Some(score),
+    }
+}
+
 /** Nota de saúde (0–100); vira média, mínimo e máximo por dia. */
 pub fn record_health(score: f64) -> bool {
     if !score.is_finite() || !(0.0..=100.0).contains(&score) {
         return false;
     }
+    LAST_HEALTH.store(score.round() as u32, Ordering::Relaxed);
     let mut guard = STORE.lock().unwrap();
     let Some(store) = guard.as_mut() else {
         return false;
@@ -469,7 +497,7 @@ pub fn public_json() -> Value {
         "ok": true,
         "version": FORMAT_VERSION,
         "events": data.events,
-        "health": data.health,
+        "health": data.health.iter().filter(|d| current_model(d)).collect::<Vec<_>>(),
         "limits": { "maxEvents": MAX_EVENTS, "maxHealthDays": MAX_HEALTH_DAYS },
     })
 }
@@ -601,7 +629,7 @@ pub fn note_cleaner(out: &Value) {
     record(json!({
         "kind": "cleanup",
         "action": "cleaner",
-        "title": t("Navegadores e apps limpos"),
+        "title": t("Arquivos desnecessários limpos"),
         "detail": detail.join(" · "),
         "freedBytes": freed,
         "ok": true,
@@ -787,6 +815,7 @@ fn summarize_range(data: &Data, from: u64, to: u64, day_of_ms: &dyn Fn(u64) -> S
     let health: Vec<f64> = data
         .health
         .iter()
+        .filter(|h| current_model(h))
         .filter(|h| day_of(h) >= from_day.as_str() && day_of(h) <= to_day.as_str())
         .filter_map(|h| h["avg"].as_f64())
         .collect();
@@ -993,8 +1022,9 @@ mod tests {
             ev(now - 10 * DAY, "cleanup", 0, true),
         ];
         data.health = vec![
-            json!({ "day": day(now - 9 * DAY), "avg": 70.0 }),
-            json!({ "day": day(now - 2 * DAY), "avg": 80.0 }),
+            json!({ "day": day(now - 12 * DAY), "avg": 10.0 }), // conta antiga: fica de fora
+            json!({ "day": day(now - 9 * DAY), "avg": 70.0, "model": HEALTH_MODEL }),
+            json!({ "day": day(now - 2 * DAY), "avg": 80.0, "model": HEALTH_MODEL }),
         ];
         let d = weekly_digest_with(&data, now, &day);
         assert_eq!(

@@ -4,6 +4,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { getNative, SIMULATED_DISK_USAGE, SIMULATED_STARTUP } from "@/lib/wincare/bridge";
+import { useHealth } from "@/lib/wincare/health";
 import { buildDiagnosticReport, downloadOrSaveReport } from "@/lib/wincare/report";
 import { useStore } from "@/lib/wincare/store";
 import type { DiskDrive, SystemInfo } from "@/lib/wincare/types";
@@ -17,6 +18,7 @@ interface Props {
 
 export function DiagnosticReportCard({ system, disks }: Props) {
   const runs = useStore((s) => s.runs);
+  const health = useHealth();
   const [busy, setBusy] = useState(false);
 
   const exportReport = async () => {
@@ -32,6 +34,7 @@ export function DiagnosticReportCard({ system, disks }: Props) {
 
       const content = buildDiagnosticReport({
         system,
+        health,
         disks,
         startup: Array.isArray(startup) ? startup : SIMULATED_STARTUP,
         diskUsage: Array.isArray(diskUsage) ? diskUsage : SIMULATED_DISK_USAGE,

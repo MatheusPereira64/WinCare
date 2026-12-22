@@ -19,6 +19,7 @@ import { formatGb } from "@/lib/wincare/format";
 import { useRevealOnArrival } from "@/lib/wincare/useRevealOnArrival";
 import { useStore } from "@/lib/wincare/store";
 import { useChartColors } from "@/lib/wincare/useChartColors";
+import { useHealth } from "@/lib/wincare/health";
 import { isSystemInfoLoading, useDiskList, useSystemInfo } from "@/lib/wincare/useSystem";
 import { uptimeText } from "@/lib/wincare/systemText";
 
@@ -117,6 +118,7 @@ function MonitorPage() {
   );
   const text = palette;
   const info = useSystemInfo(2000);
+  const health = useHealth();
   const loading = isSystemInfoLoading(info);
   // Espaço das unidades relido a cada 30 s (cópias e downloads mudam o livre).
   const { disks, loading: disksLoading } = useDiskList(30_000);
@@ -167,7 +169,7 @@ function MonitorPage() {
                 label: t("Saúde"),
                 color: text.muted,
                 fontSize: "12px",
-                formatter: () => `${Math.round(info.health)}`,
+                formatter: () => `${health?.score ?? "—"}`,
               },
             },
           },
@@ -176,7 +178,7 @@ function MonitorPage() {
         colors: palette.series.slice(0, 3),
         legend: { show: false },
       }),
-    [info.health, mode, text, palette],
+    [health?.score, mode, text, palette],
   );
 
   const areaCpuOptions = useMemo(
@@ -275,8 +277,8 @@ function MonitorPage() {
         <StatCard
           icon={<Activity className="size-4" />}
           label={t("Saúde")}
-          value={`${info.health}`}
-          loading={loading}
+          value={`${health?.score ?? "—"}`}
+          loading={loading || !health}
           hint={t("Ligado há {uptime}", { uptime: uptimeText(info) })}
         />
       </div>

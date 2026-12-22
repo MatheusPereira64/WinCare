@@ -2,7 +2,6 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Brush } from "lucide-react";
 import { BrowserCleaner } from "@/components/wincare/BrowserCleaner";
 import { ForgottenFiles } from "@/components/wincare/ForgottenFiles";
-import { MemoryOptimizerCard } from "@/components/wincare/MemoryOptimizerCard";
 import { ToolSection } from "@/components/wincare/ToolSection";
 import type { ToolCategory } from "@/lib/wincare/types";
 
@@ -14,11 +13,10 @@ function LimpezaPage() {
     <ToolSection
       title={t("Limpeza")}
       icon={Brush}
-      subtitle={t("Libere espaço revisando o que será apagado em navegadores, apps e no sistema.")}
+      subtitle={t("Escolha o que apagar, veja o total e confirme uma vez só.")}
       categories={CLEANUP_CATEGORIES}
       leading={
         <>
-          <MemoryOptimizerCard />
           <BrowserCleaner />
           <ForgottenFiles />
         </>

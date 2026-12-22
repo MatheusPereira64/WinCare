@@ -223,24 +223,6 @@ fn date_ms(iso: &str) -> Option<u64> {
     Some((days_from_civil(y, m, d) * 86_400_000).max(0) as u64)
 }
 
-/** Antivírus ligados além do Defender (Central de Segurança do Windows). */
-fn other_antivirus() -> Vec<String> {
-    let Ok(con) = WMIConnection::with_namespace_path("ROOT\\SecurityCenter2") else {
-        return vec![];
-    };
-    query(
-        &con,
-        "SELECT displayName, productState FROM AntiVirusProduct",
-    )
-    .iter()
-    .filter_map(|r| {
-        let name = text(r.get("displayName"))?;
-        let state = num(r.get("productState")).unwrap_or(0.0) as u64;
-        (state & 0x1000 != 0 && !name.contains("Defender")).then_some(name)
-    })
-    .collect()
-}
-
 /** Discos físicos com o status do Windows (Get-PhysicalDisk, pelo WMI). */
 fn physical_disks() -> Vec<alerts::PhysicalDisk> {
     let Ok(con) = WMIConnection::with_namespace_path("ROOT\\Microsoft\\Windows\\Storage") else {
@@ -447,7 +429,7 @@ impl Readers<'_> {
             }
             "defender" => Reading::Defender(alerts::DefenderReading {
                 realtime: wmi_info::defender_on(),
-                others: other_antivirus(),
+                others: wmi_info::other_antivirus(),
             }),
             "windowsUpdate" => Reading::Update(
                 self.cimv2

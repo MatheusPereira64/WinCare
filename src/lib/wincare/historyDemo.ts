@@ -304,12 +304,12 @@ function build(now: number) {
     });
   }
 
-  // Saúde subindo de ~70 para ~86 ao longo de 95 dias, com dias sem o app aberto.
+  // Saúde subindo de ~49 para ~65 ao longo de 95 dias, com dias sem o app aberto.
   const health: HealthDay[] = [];
   for (let daysAgo = 95; daysAgo >= 0; daysAgo--) {
     if (daysAgo > 0 && random() < 0.22) continue;
-    const trend = 86 - (daysAgo / 95) * 16;
-    const avg = Math.max(40, Math.min(98, trend + (random() - 0.5) * 8));
+    const trend = 65 - (daysAgo / 95) * 16;
+    const avg = Math.max(30, Math.min(98, trend + (random() - 0.5) * 8));
     const spread = 3 + random() * 7;
     health.push({
       day: dayKey(today - daysAgo * DAY + 12 * 3_600_000),

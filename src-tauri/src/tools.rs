@@ -104,13 +104,10 @@ fn env_path(name: &str) -> Option<PathBuf> {
         .map(PathBuf::from)
 }
 
-/** Temporários: conteúdo de %TEMP% e %WINDIR%\Temp (arquivo em uso fica). */
+/** Temporários: %TEMP% e %WINDIR%\Temp com mais de 24 h (recente ou em uso fica). */
 fn clean_temp() -> (i32, String, u64) {
-    let dirs: Vec<PathBuf> = [env_path("TEMP"), env_path("WINDIR").map(|w| w.join("Temp"))]
-        .into_iter()
-        .flatten()
-        .collect();
-    let r = cleaner::remove_contents(&dirs);
+    let dirs = cleaner::temp_dirs(&|name| env_path(name)?.into_os_string().into_string().ok());
+    let r = cleaner::remove_paths(&dirs, Some(cleaner::temp_cutoff()), false);
     let mut text = tf(
         "Temporários limpos: {mb} MB liberados.",
         &[("mb", mb(r.freed))],
@@ -118,7 +115,7 @@ fn clean_temp() -> (i32, String, u64) {
     if r.skipped > 0 {
         text.push(' ');
         text.push_str(&tf(
-            "{skipped} arquivos em uso ficaram.",
+            "{skipped} arquivos recentes ou em uso ficaram.",
             &[("skipped", r.skipped.to_string())],
         ));
     }
