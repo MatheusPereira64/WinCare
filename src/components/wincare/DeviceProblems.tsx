@@ -59,21 +59,21 @@ export function DeviceProblems() {
             </StatusBadge>
           )
         }
-        description={t(
-          "Aparelhos que o Windows marcou com erro no Gerenciador de Dispositivos, com o motivo e o que fazer. Nada é alterado daqui.",
-        )}
+        description={t("Placas e aparelhos que o Windows marcou com erro.")}
         actions={
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            className="rounded-full"
-            disabled={devices.refreshing}
-            onClick={() => void devices.reload()}
-          >
-            <RefreshCw className={devices.refreshing ? "animate-spin" : undefined} />{" "}
-            {t("Verificar")}
-          </Button>
+          devices.status !== "loading" && (
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              className="rounded-full"
+              disabled={devices.refreshing}
+              onClick={() => void devices.reload()}
+            >
+              <RefreshCw className={devices.refreshing ? "animate-spin" : undefined} />{" "}
+              {t("Verificar")}
+            </Button>
+          )
         }
       />
       <ResourceView

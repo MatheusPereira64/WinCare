@@ -67,12 +67,7 @@ export function WeeklyReport({
   const { week, previous } = compareWeeks(history, now);
   return (
     <Panel data-wincare-weekly>
-      <PanelHeader
-        icon={CalendarDays}
-        size="sm"
-        title={t("Esta semana × semana passada")}
-        description={t("Últimos 7 dias comparados com os 7 anteriores.")}
-      />
+      <PanelHeader icon={CalendarDays} size="sm" title={t("Esta semana e a passada")} />
       <dl className="grid gap-3 @2xl/main:grid-cols-4">
         {METRICS.map((m) => {
           const now = m.value(week);

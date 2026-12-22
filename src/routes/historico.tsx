@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useId, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Braces, Brush, FileSpreadsheet, FileText, History, Loader2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -8,8 +8,8 @@ import { ChoiceChips } from "@/components/wincare/ChoiceChips";
 import { ConfirmModal } from "@/components/wincare/ConfirmModal";
 import { HealthTimelineCard, SnapshotCompareCard } from "@/components/wincare/HealthTimelineCard";
 import {
+  HistoryHero,
   HistoryTimeline,
-  HistoryTotals,
   LifetimeLine,
   WeeklyChart,
 } from "@/components/wincare/MaintenanceHistory";
@@ -23,7 +23,6 @@ import {
   saveGeneratedFile,
 } from "@/lib/wincare/bridge";
 import {
-  describeSummary,
   exportFileName,
   historyToCsv,
   historyToJson,
@@ -177,9 +176,7 @@ function HistoryPage() {
       <PageHeader
         icon={History}
         title={t("Histórico")}
-        subtitle={t(
-          "Quanto o WinCare já ajudou este PC: espaço liberado, programas removidos, reparos e a saúde ao longo do tempo.",
-        )}
+        subtitle={t("O que o WinCare já fez por este PC.")}
         actions={
           <>
             <Button
@@ -197,39 +194,7 @@ function HistoryPage() {
               }
             >
               {exporting === "pdf" ? <Loader2 className="animate-spin" /> : <FileText />}
-              PDF
-            </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              disabled={!periodEvents.length || exporting !== null}
-              onClick={() => void exportHistory("csv")}
-              aria-label={t("Exportar os últimos {days} dias em CSV (planilha)", { days })}
-              title={t("Planilha para Excel ou LibreOffice")}
-            >
-              {exporting === "csv" ? <Loader2 className="animate-spin" /> : <FileSpreadsheet />}
-              CSV
-            </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              disabled={!periodEvents.length || exporting !== null}
-              onClick={() => void exportHistory("json")}
-              aria-label={t("Exportar os últimos {days} dias em JSON (com totais e saúde)", {
-                days,
-              })}
-              title={t("Dados completos do período, com totais e saúde diária")}
-            >
-              {exporting === "json" ? <Loader2 className="animate-spin" /> : <Braces />}
-              JSON
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              disabled={!hasAnything}
-              onClick={() => setConfirmClear(true)}
-            >
-              <Trash2 /> {t("Apagar")}
+              {t("Salvar em PDF")}
             </Button>
           </>
         }
@@ -247,7 +212,7 @@ function HistoryPage() {
             icon={History}
             title={t("Nada registrado ainda")}
             description={t(
-              "Quando você limpar o PC, remover um programa ou fizer um reparo — ou quando uma rotina agendada rodar — o resultado aparece aqui. A saúde do PC é registrada enquanto o WinCare fica aberto.",
+              "Limpe o PC, tire um programa ou faça um reparo e o resultado aparece aqui.",
             )}
             action={
               <Button asChild size="sm">
@@ -270,8 +235,50 @@ function HistoryPage() {
         )}
       </ResourceView>
 
-      <HealthTimelineCard samples={samples} />
       <SnapshotCompareCard info={info} />
+
+      <details className="surface-inset px-4 py-3">
+        <summary className="cursor-pointer text-sm font-medium select-none">
+          {t("Detalhes técnicos e dados")}
+        </summary>
+        <div className="mt-4 space-y-4">
+          <HealthTimelineCard samples={samples} />
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={!periodEvents.length || exporting !== null}
+              onClick={() => void exportHistory("csv")}
+              aria-label={t("Exportar os últimos {days} dias em CSV (planilha)", { days })}
+              title={t("Planilha para Excel ou LibreOffice")}
+            >
+              {exporting === "csv" ? <Loader2 className="animate-spin" /> : <FileSpreadsheet />}
+              {t("Planilha (CSV)")}
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={!periodEvents.length || exporting !== null}
+              onClick={() => void exportHistory("json")}
+              aria-label={t("Exportar os últimos {days} dias em JSON (com totais e saúde)", {
+                days,
+              })}
+              title={t("Dados completos do período, com totais e saúde diária")}
+            >
+              {exporting === "json" ? <Loader2 className="animate-spin" /> : <Braces />}
+              {t("Dados completos (JSON)")}
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={!hasAnything}
+              onClick={() => setConfirmClear(true)}
+            >
+              <Trash2 /> {t("Apagar histórico")}
+            </Button>
+          </div>
+        </div>
+      </details>
 
       <ConfirmModal
         open={confirmClear}
@@ -306,39 +313,29 @@ function HistoryContent({
   onFilterChange: (filter: TimelineFilter) => void;
 }) {
   const now = history.loadedAt;
-  const headingId = useId();
   const summary = useMemo(() => summarizePeriod(history, days, now), [history, days, now]);
   const weeks = useMemo(
     () => weeklyBuckets(history, weeksForPeriod(days), now),
     [history, days, now],
   );
   const lifetime = useMemo(() => lifetimeSummary(history), [history]);
-  const sentence = describeSummary(summary);
   const olderExists = history.events.some((e) => e.ts < summary.since);
   const limits = history.limits;
 
   return (
     <div className="space-y-6">
-      <section aria-labelledby={headingId} className="space-y-4">
-        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-          <div className="min-w-0 space-y-1">
-            <h2 id={headingId} className="text-lg font-semibold tracking-tight">
-              {t("Nos últimos {days} dias", { days })}
-            </h2>
-            <p className="text-sm text-muted-foreground">
-              {sentence ? `${sentence}.` : t("Nenhuma limpeza, remoção ou reparo no período.")}
-            </p>
-            {lifetime && <LifetimeLine {...lifetime} />}
-          </div>
+      <HistoryHero
+        summary={summary}
+        lifetime={lifetime && <LifetimeLine {...lifetime} />}
+        controls={
           <ChoiceChips
             label={t("Período")}
             value={days}
             options={PERIOD_OPTIONS}
             onChange={onDaysChange}
           />
-        </div>
-        <HistoryTotals summary={summary} health={history.health} now={now} />
-      </section>
+        }
+      />
 
       <WeeklyReport history={history} now={now} />
 
@@ -354,13 +351,10 @@ function HistoryContent({
           onFilterChange={onFilterChange}
           limitNote={
             limits
-              ? t(
-                  "O histórico fica neste PC e guarda até {maxEvents} registros e {maxHealthDays} dias de saúde; os mais antigos saem primeiro. É separado dos logs.",
-                  {
-                    maxEvents: limits.maxEvents.toLocaleString(intlLocale()),
-                    maxHealthDays: limits.maxHealthDays,
-                  },
-                )
+              ? t("Fica só neste PC: até {maxEvents} registros e {maxHealthDays} dias de saúde.", {
+                  maxEvents: limits.maxEvents.toLocaleString(intlLocale()),
+                  maxHealthDays: limits.maxHealthDays,
+                })
               : undefined
           }
         />

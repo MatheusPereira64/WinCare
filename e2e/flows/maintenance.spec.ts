@@ -52,6 +52,7 @@ test("desinstalar programa e remover sobras", async ({ page }) => {
 
 test("ferramenta segura roda e mostra a saída do comando", async ({ page }) => {
   await openRoute(page, "/reparo");
+  await page.getByRole("radio", { name: "O Windows trava ou mostra erros" }).click();
   // Ferramenta segura (só analisa): roda direto, sem diálogo de confirmação.
   await page.getByRole("button", { name: "Executar Ver se o Windows está danificado" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -67,6 +68,7 @@ test("ferramenta segura roda e mostra a saída do comando", async ({ page }) => 
 
 test("cancelar a confirmação não executa nada", async ({ page }) => {
   await openRoute(page, "/reparo");
+  await page.getByRole("radio", { name: "O Windows trava ou mostra erros" }).click();
   await page.getByRole("button", { name: "Executar Reparar o Windows pela internet" }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();

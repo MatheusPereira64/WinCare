@@ -231,7 +231,7 @@ const check = (name, ok, detail) => {
     // Telas.
     await page.click('a[href$="/ferramentas"]');
     await page.click('main a[href$="/sistema"]');
-    await page.waitForFunction(() => document.body.innerText.includes("Firewall"), null, {
+    await page.waitForFunction(() => document.body.textContent.includes("Firewall"), null, {
       timeout: 60_000,
     });
     await sleep(3000);

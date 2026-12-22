@@ -86,19 +86,15 @@ export function PreferenceSwitches({ keys }: { keys: PreferenceKey[] }) {
       icon: ShieldAlert,
       tone: "warning",
       label: t("Confirmar comandos críticos"),
-      description: t(
-        "Mostra um aviso de risco antes de executar ações de nível Atenção ou Avançado.",
-      ),
+      description: t("Pergunta antes de fazer algo que mexe mais fundo no Windows."),
       checked: confirmCritical,
       onCheckedChange: actions.setConfirmCritical,
     },
     autoRestorePoint: {
       icon: History,
       tone: "success",
-      label: t("Ponto de restauração antes de ações avançadas"),
-      description: t(
-        "Cria um ponto antes dos reparos maiores do Windows, do disco e da rede. Se falhar, a ação não é executada sem você confirmar.",
-      ),
+      label: t("Poder voltar atrás nos reparos"),
+      description: t("Cria um ponto de restauração antes dos reparos maiores."),
       checked: autoRestorePoint,
       onCheckedChange: actions.setAutoRestorePoint,
     },
@@ -106,7 +102,7 @@ export function PreferenceSwitches({ keys }: { keys: PreferenceKey[] }) {
       icon: Download,
       label: t("Verificar atualizações ao abrir"),
       description: t(
-        "Ao abrir o WinCare (e a cada 6 horas com ele aberto, inclusive na bandeja), confere no GitHub se há uma versão mais nova e avisa. É a única consulta automática à internet.",
+        "Confere no GitHub ao abrir e a cada 6 horas. É a única consulta automática à internet.",
       ),
       checked: autoCheckUpdates,
       onCheckedChange: actions.setAutoCheckUpdates,

@@ -34,9 +34,7 @@ export function GameLibrary() {
         icon={Library}
         title={t("Jogos instalados")}
         badges={games && <StatusBadge>{tn(games.length, "{n} jogo", "{n} jogos")}</StatusBadge>}
-        description={t(
-          "Lidos das pastas da Steam, Epic, GOG, Xbox, Battle.net, EA, Ubisoft e Riot. É assim que o WinCare reconhece o jogo aberto.",
-        )}
+        description={t("O WinCare reconhece estes jogos quando você abre.")}
       />
       {error ? (
         <ErrorState onRetry={() => void load()} size="sm" />
@@ -59,8 +57,9 @@ export function GameLibrary() {
           {games.map((g) => (
             <li key={g.id} className="flex items-center justify-between gap-3 py-2 text-sm">
               <span className="min-w-0">
-                <span className="block truncate font-medium">{g.name}</span>
-                <span className="block truncate text-xs text-muted-foreground">{g.installDir}</span>
+                <span className="block truncate font-medium" title={g.installDir}>
+                  {g.name}
+                </span>
               </span>
               <span className="flex shrink-0 items-center gap-2">
                 {g.sizeBytes ? (

@@ -29,18 +29,16 @@ export function GamePing() {
     <Panel data-wincare-game-ping>
       <PanelHeader
         icon={Radio}
-        title={t("Ping dos servidores")}
-        description={t(
-          "Tempo de ida e volta até as regiões onde muitos jogos hospedam partidas. Até 50 ms é ótimo; acima de 120 ms dá para sentir.",
-        )}
+        title={t("Atraso nos jogos online")}
+        description={t("Quanto menor, melhor: até 50 ms é ótimo; acima de 120 ms dá para sentir.")}
         actions={
           <Button onClick={() => void measure()} disabled={busy} variant="outline">
-            {result ? t("Medir de novo") : t("Medir ping")}
+            {result ? t("Medir de novo") : t("Medir o atraso")}
           </Button>
         }
       />
       {busy && !result ? (
-        <LoadingState label={t("Medindo o ping…")} rows={3} />
+        <LoadingState label={t("Medindo o atraso…")} rows={3} />
       ) : result && !result.ok ? (
         <p className="text-sm text-muted-foreground">
           {t("Sem resposta dos servidores. Confira a conexão com a internet.")}

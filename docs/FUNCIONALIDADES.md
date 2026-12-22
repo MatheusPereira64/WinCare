@@ -231,7 +231,7 @@ Lista os programas com versão nova pelo `winget upgrade` e atualiza em modo sil
 
 ### Idiomas
 
-- **Português (Brasil), inglês e espanhol.** Toda a interface, a bandeja, o menu do app, as notificações do Windows, o relatório de diagnóstico e as exportações seguem o idioma escolhido; datas e números também (`1.500` / `1,500`)
+- **Português (Brasil), inglês e espanhol.** Toda a interface, a bandeja, as notificações do Windows, o relatório de diagnóstico e as exportações seguem o idioma escolhido; datas e números também (`1.500` / `1,500`)
 - **Primeira abertura:** o app usa o idioma do Windows (lido pelo app desktop); no modo demonstração, o do navegador. Português de qualquer país → português (Brasil); espanhol de qualquer país → espanhol; qualquer outro idioma → inglês
 - **Trocar:** Configurações → Idioma ou o primeiro passo da introdução. Vale na hora (a tela é redesenhada, sem reiniciar) e fica salvo em `%APPDATA%\WinCare\locale.json` — a escolha vale mais que o idioma do Windows dali em diante
 - **Como funciona:** o texto em português é a chave (`t("Atualizar todos")`, `tn(n, "{n} programa", "{n} programas")`); as traduções ficam em `locales/en.json` e `es.json`, usados pela interface e pelo app em Rust (embutidos no exe). Frase sem tradução aparece em português
@@ -301,19 +301,19 @@ No WinCare em Electron a janela travava ao abrir uma aba por dois motivos (as re
 
 ### Atalhos
 
-| Atalho                      | Ação                                                                                                      |
-| --------------------------- | --------------------------------------------------------------------------------------------------------- |
-| **Alt + 1 … 8**             | Abre as páginas na ordem da barra lateral (Início … Histórico)                                            |
-| **Alt + 0**                 | Abre as Configurações                                                                                     |
-| **?** ou **F1**             | Mostra a lista de atalhos (também no botão de teclado da barra superior e em Exibir → Atalhos de teclado) |
-| **Ctrl + K**                | Abre a busca de telas, ferramentas e configurações                                                        |
-| **Ctrl + B**                | Recolhe / expande a barra lateral (em janela estreita, abre por cima do conteúdo)                         |
-| **Ctrl + +** / **Ctrl + −** | Aumenta / diminui o zoom da interface (app desktop; também Ctrl + roda do mouse)                          |
-| **Ctrl + 0**                | Volta o zoom para 100%                                                                                    |
-| **Alt + T**                 | Vai para as notificações                                                                                  |
-| **Esc**                     | Fecha diálogos e a barra lateral aberta por cima                                                          |
-| **Setas / Home / End**      | Trocam a opção em grupos de escolha (filtros, agendamento, zoom) e nas abas                               |
-| **F12**                     | DevTools (app desktop)                                                                                    |
+| Atalho                      | Ação                                                                              |
+| --------------------------- | --------------------------------------------------------------------------------- |
+| **Alt + 1 … 8**             | Abre as páginas na ordem da barra lateral (Início … Histórico)                    |
+| **Alt + 0**                 | Abre as Configurações                                                             |
+| **?** ou **F1**             | Mostra a lista de atalhos (também no botão de teclado da barra superior)          |
+| **Ctrl + K**                | Abre a busca de telas, ferramentas e configurações                                |
+| **Ctrl + B**                | Recolhe / expande a barra lateral (em janela estreita, abre por cima do conteúdo) |
+| **Ctrl + +** / **Ctrl + −** | Aumenta / diminui o zoom da interface (app desktop; também Ctrl + roda do mouse)  |
+| **Ctrl + 0**                | Volta o zoom para 100%                                                            |
+| **Alt + T**                 | Vai para as notificações                                                          |
+| **Esc**                     | Fecha diálogos e a barra lateral aberta por cima                                  |
+| **Setas / Home / End**      | Trocam a opção em grupos de escolha (filtros, agendamento, zoom) e nas abas       |
+| **F12**                     | DevTools (app desktop)                                                            |
 
 ### Introdução e checkup rápido
 

@@ -160,7 +160,7 @@ export const PROFILE_META: Record<ProfileId, { title: string; detail: string; pl
         return t("Equilibrado");
       },
       get detail() {
-        return t("Uso misto: desempenho e consumo no meio-termo do Windows.");
+        return t("Para o dia a dia.");
       },
       get planHint() {
         return t("Plano Equilibrado");
@@ -171,7 +171,7 @@ export const PROFILE_META: Record<ProfileId, { title: string; detail: string; pl
         return t("Jogos");
       },
       get detail() {
-        return t("Prioriza desempenho: plano de alto desempenho e monitoramento da sessão.");
+        return t("Desempenho no máximo. Gasta mais energia.");
       },
       get planHint() {
         return t("Alto desempenho");
@@ -182,7 +182,7 @@ export const PROFILE_META: Record<ProfileId, { title: string; detail: string; pl
         return t("Trabalho");
       },
       get detail() {
-        return t("Estável para escritório: plano equilibrado e menos distrações de launchers.");
+        return t("Estável, no mesmo plano do Equilibrado.");
       },
       get planHint() {
         return t("Plano Equilibrado");
@@ -193,7 +193,7 @@ export const PROFILE_META: Record<ProfileId, { title: string; detail: string; pl
         return t("Bateria");
       },
       get detail() {
-        return t("Economia de energia para notebook: reduz desempenho em troca de autonomia.");
+        return t("A bateria dura mais e o PC fica um pouco mais lento.");
       },
       get planHint() {
         return t("Economia de energia");

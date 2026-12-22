@@ -1,7 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Wrench } from "lucide-react";
 import { FullCheckCard } from "@/components/wincare/FullCheckCard";
-import { ToolSection } from "@/components/wincare/ToolSection";
+import { AdvancedTools, GuidedTools } from "@/components/wincare/GuidedTools";
+import { PageHeader } from "@/components/wincare/PageHeader";
 
 import { t } from "@/lib/i18n";
 export const Route = createFileRoute("/reparo")({
@@ -21,13 +22,25 @@ export const Route = createFileRoute("/reparo")({
       },
     ],
   }),
-  component: () => (
-    <ToolSection
-      title={t("Reparo")}
-      icon={Wrench}
-      subtitle={t("Escolha o que está acontecendo com o seu PC.")}
-      categories={["repair"]}
-      leading={<FullCheckCard />}
-    />
-  ),
+  component: RepairPage,
 });
+
+function RepairPage() {
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        icon={Wrench}
+        title={t("Reparo")}
+        subtitle={t("Conserte o Windows sem digitar comandos.")}
+      />
+      <GuidedTools
+        hero
+        category="repair"
+        title={t("O que está acontecendo?")}
+        description={t("Escolha o problema e siga os passos.")}
+      />
+      <FullCheckCard />
+      <AdvancedTools category="repair" />
+    </div>
+  );
+}

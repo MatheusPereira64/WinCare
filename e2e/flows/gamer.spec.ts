@@ -11,6 +11,7 @@ test.describe("Gamer (jogo de demonstração)", () => {
     const live = page.locator("[data-wincare-gamer-live]");
     await expect(live.getByRole("heading", { name: "Counter-Strike 2" })).toBeVisible();
     await expect(live.getByTestId("gamer-fps")).toHaveText(/^\d{3}$/);
+    await live.getByText("Detalhes técnicos").click();
     await expect(live.getByRole("img", { name: /Tempo de quadro dos últimos/ })).toBeVisible();
     await expect(live.getByText("Limitado pela placa de vídeo")).toBeVisible();
   });
@@ -39,7 +40,7 @@ test.describe("Gamer (jogo de demonstração)", () => {
     await expect(page.locator("[data-wincare-game-library]").getByText("5 jogos")).toBeVisible();
 
     const ping = page.locator("[data-wincare-game-ping]");
-    await ping.getByRole("button", { name: "Medir ping" }).click();
+    await ping.getByRole("button", { name: "Medir o atraso" }).click();
     await expect(ping.getByRole("listitem").filter({ hasText: "São Paulo" })).toContainText(
       "14 ms",
     );

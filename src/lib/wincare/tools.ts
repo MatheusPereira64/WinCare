@@ -711,7 +711,7 @@ export const TOOL_GROUPS: Partial<
     },
     {
       get label() {
-        return t("Poder voltar atrás");
+        return t("Quero poder voltar atrás");
       },
       get hint() {
         return t("Crie um ponto antes de mudanças grandes e volte atrás se algo der errado.");

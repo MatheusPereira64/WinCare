@@ -1,5 +1,5 @@
 import { useState, useSyncExternalStore } from "react";
-import { Copy, Loader2, ShieldCheck } from "lucide-react";
+import { Copy, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -158,16 +158,18 @@ export function FullCheckCard() {
     <Panel padding="lg">
       <PanelHeader
         icon={ShieldCheck}
-        title={t("Verificação completa")}
+        title={t("Não sabe por onde começar?")}
         description={t(
-          "Não sabe por onde começar? Conserta os arquivos do Windows e confere o disco, tudo em sequência.",
+          "A verificação completa conserta os arquivos do Windows e confere o disco. Pode passar de 1 hora, e dá para continuar usando o PC.",
         )}
         actions={
           <>
-            <Button onClick={() => setConfirming(true)} disabled={running} className="rounded-full">
-              {running ? <Loader2 className="animate-spin" /> : <ShieldCheck />}
-              {running ? t("Verificando…") : t("Iniciar verificação")}
-            </Button>
+            {/* Rodando, o andamento abaixo já diz tudo. */}
+            {!running && (
+              <Button onClick={() => setConfirming(true)} className="rounded-full">
+                <ShieldCheck /> {t("Iniciar verificação")}
+              </Button>
+            )}
             {lines.length > 0 && (
               <Button
                 variant="secondary"

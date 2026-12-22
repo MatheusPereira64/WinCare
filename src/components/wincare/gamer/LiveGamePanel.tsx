@@ -1,14 +1,20 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Cpu, Gamepad2, Gauge, MemoryStick, ShieldAlert, Thermometer, Zap } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { intlLocale, t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { formatDecimal } from "@/lib/wincare/format";
-import { bottleneckText, markGame, storeLabel, type GamerState } from "@/lib/wincare/gamer";
-import { TONE_CALLOUT } from "@/lib/wincare/tone";
-import { Sparkline } from "../Sparkline";
+import { formatAge, formatDecimal } from "@/lib/wincare/format";
+import {
+  bottleneckText,
+  gamerSessions,
+  markGame,
+  storeLabel,
+  type GameSession,
+  type GamerState,
+} from "@/lib/wincare/gamer";
+import { AreaChart } from "../AreaChart";
 import { Panel, PanelHeader } from "../Panel";
 import { EmptyState, LoadingState } from "../States";
 import { StatusBadge } from "../StatusBadge";
@@ -23,6 +29,16 @@ const duration = (seconds: number) => {
 
 const num = (v: number | null | undefined, suffix = "") =>
   v === null || v === undefined ? "—" : `${Math.round(v).toLocaleString(intlLocale())}${suffix}`;
+
+const FEEL = {
+  smooth: { tint: "bg-tint-success", title: () => t("Rodando liso") },
+  fair: { tint: "bg-tint-warning", title: () => t("Dá para jogar") },
+  slow: { tint: "bg-tint-danger", title: () => t("Está travando") },
+} as const;
+
+/** 60 quadros por segundo é liso; abaixo de 30 a imagem engasga. */
+const fpsFeel = (fps: number | null): keyof typeof FEEL | null =>
+  fps === null ? null : fps >= 58 ? "smooth" : fps >= 30 ? "fair" : "slow";
 
 function Metric({
   icon: Icon,
@@ -107,29 +123,30 @@ export function LiveGamePanel({
       }
     };
     return (
-      <Panel padding="lg" data-wincare-gamer-live>
-        <EmptyState
-          icon={Gamepad2}
-          tone="primary"
-          title={t("Nenhum jogo aberto")}
-          description={
-            focus
-              ? t(
-                  "{name} está desenhando {fps} quadros por segundo, mas não parece um jogo (não está em tela cheia nem numa pasta de jogos). Se for um jogo, marque abaixo.",
-                  { name: focus.name, fps: num(focus.fps) },
-                )
-              : t(
-                  "Abra um jogo: o WinCare reconhece sozinho e mostra aqui o FPS, o tempo de quadro e as temperaturas. A partida fica registrada quando você fechar.",
-                )
-          }
-          action={
-            focus ? (
+      <Panel className="bg-tint-data-2 bg-none @2xl/main:p-8" data-wincare-gamer-live>
+        <div className="grid items-center gap-x-12 gap-y-6 @3xl/main:grid-cols-[auto_1fr]">
+          <LastMatch />
+          <div className="min-w-0 space-y-4">
+            <div>
+              <h2 className="text-2xl font-semibold tracking-tight text-balance @xl/main:text-3xl">
+                {t("Nenhum jogo aberto")}
+              </h2>
+              <p className="mt-1.5 text-base text-muted-foreground">
+                {focus
+                  ? t(
+                      "{name} está desenhando {fps} quadros por segundo, mas não parece um jogo. Se for, marque abaixo.",
+                      { name: focus.name, fps: num(focus.fps) },
+                    )
+                  : t("Abra um jogo: o FPS e as temperaturas aparecem aqui sozinhos.")}
+              </p>
+            </div>
+            {focus && (
               <Button onClick={() => void mark()} disabled={marking}>
                 {t("Tratar {name} como jogo", { name: focus.name })}
               </Button>
-            ) : undefined
-          }
-        />
+            )}
+          </div>
+        </div>
       </Panel>
     );
   }
@@ -140,8 +157,17 @@ export function LiveGamePanel({
       ? Math.round((state.gpu.memoryUsedMb / state.gpu.memoryTotalMb) * 100)
       : null;
   const gpuTemp = state.gpu.temperature;
+  const cpuTemp = state.cpu.temperature;
+  const feel = game.idle ? null : fpsFeel(game.sessionAvgFps ?? game.fps);
   return (
-    <Panel padding="lg" variant="hero" data-wincare-gamer-live aria-live="off">
+    <Panel
+      className={cn(
+        "bg-none transition-colors duration-500 @2xl/main:p-8",
+        feel ? FEEL[feel].tint : "bg-tint-data-2",
+      )}
+      data-wincare-gamer-live
+      aria-live="off"
+    >
       <PanelHeader
         icon={Gamepad2}
         media={<GameIcon src={game.icon} size="lg" />}
@@ -159,48 +185,37 @@ export function LiveGamePanel({
             )}
           </>
         }
-        description={game.exe}
       />
 
-      <div className="grid gap-5 @3xl/main:grid-cols-[minmax(0,15rem)_1fr]">
+      <div className="grid items-center gap-x-12 gap-y-5 @3xl/main:grid-cols-[auto_1fr]">
         <div>
-          <p className="text-sm text-muted-foreground">{t("FPS agora")}</p>
-          <p className="text-6xl font-bold tabular-nums tracking-tight" data-testid="gamer-fps">
+          <p
+            className="text-7xl leading-none font-semibold tracking-tight tabular-nums"
+            data-testid="gamer-fps"
+          >
             {num(game.fps)}
           </p>
-          <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
-            <div>
-              <dt className="text-muted-foreground">{t("Média da partida")}</dt>
-              <dd className="font-semibold tabular-nums">{num(game.sessionAvgFps, " FPS")}</dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground">{t("1% low")}</dt>
-              <dd className="font-semibold tabular-nums">{num(game.sessionLow1Fps, " FPS")}</dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground">{t("Tempo de quadro")}</dt>
-              <dd className="font-semibold tabular-nums">
-                {game.avgMs === null ? "—" : `${formatDecimal(game.avgMs, 1)} ms`}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground">{t("Engasgos")}</dt>
-              <dd className="font-semibold tabular-nums">{game.stutters}</dd>
-            </div>
-          </dl>
+          <p className="mt-2 text-sm text-muted-foreground">{t("quadros por segundo (FPS)")}</p>
         </div>
         <div className="min-w-0 space-y-3">
-          <FrameTimeChart values={game.frameTimes} refreshHz={game.refreshHz} />
-          <Sparkline
-            values={game.fpsHistory}
-            label={t("FPS nos últimos minutos")}
-            suffix=" FPS"
-            className="h-10"
+          {feel && (
+            <p className="text-2xl font-semibold tracking-tight @xl/main:text-3xl">
+              {FEEL[feel].title()}
+            </p>
+          )}
+          <AreaChart
+            grid={false}
+            className="h-20"
+            max={60}
+            series={[{ values: game.fpsHistory, className: "text-data-2" }]}
           />
+          <p className="text-sm text-muted-foreground">
+            {t("Média da partida: {fps}", { fps: num(game.sessionAvgFps, " FPS") })}
+          </p>
         </div>
       </div>
 
-      <dl className="grid grid-cols-2 gap-3 @2xl/main:grid-cols-5">
+      <dl className="grid grid-cols-2 gap-3 @2xl/main:grid-cols-4">
         <Metric icon={Gauge} label={t("Uso da GPU")} value={num(state.gpu.usage, "%")} />
         <Metric
           icon={Thermometer}
@@ -212,6 +227,16 @@ export function LiveGamePanel({
               : gpuTemp !== null && gpuTemp >= 80
                 ? "warning"
                 : undefined
+          }
+        />
+        <Metric
+          icon={Cpu}
+          label={t("Processador")}
+          value={num(state.cpu.usage, "%")}
+          hint={
+            game.cpuGame !== null
+              ? t("O jogo usa {n}%", { n: formatDecimal(game.cpuGame, 1) })
+              : undefined
           }
         />
         <Metric
@@ -228,35 +253,80 @@ export function LiveGamePanel({
           }
           tone={vram !== null && vram >= 95 ? "warning" : undefined}
         />
-        <Metric
-          icon={Cpu}
-          label={t("Processador")}
-          value={num(state.cpu.usage, "%")}
-          hint={
-            game.cpuGame !== null
-              ? t("O jogo usa {n}%", { n: formatDecimal(game.cpuGame, 1) })
-              : undefined
-          }
-        />
-        <Metric
-          icon={Thermometer}
-          label={t("Temperatura da CPU")}
-          value={num(state.cpu.temperature, " °C")}
-          hint={
-            state.cpu.temperature === null ? t("Abra o LibreHardwareMonitor para ver") : undefined
-          }
-          tone={
-            state.cpu.temperature !== null && state.cpu.temperature >= 90 ? "danger" : undefined
-          }
-        />
       </dl>
 
       {neck && (
-        <div className={cn("rounded-xl border p-3 text-sm", TONE_CALLOUT.neutral)}>
-          <p className="font-medium text-foreground">{neck.title}</p>
-          <p className="mt-0.5">{neck.detail}</p>
+        <div className="rounded-xl border border-border/60 bg-card/60 p-3 text-sm">
+          <p className="font-medium">{neck.title}</p>
+          <p className="mt-0.5 text-muted-foreground">{neck.detail}</p>
         </div>
       )}
+
+      <details>
+        <summary className="cursor-pointer text-sm text-muted-foreground select-none">
+          {t("Detalhes técnicos")}
+        </summary>
+        <div className="mt-4 space-y-4">
+          <dl className="grid grid-cols-2 gap-3 @2xl/main:grid-cols-4">
+            <Metric
+              icon={Gauge}
+              label={t("1% low")}
+              value={num(game.sessionLow1Fps, " FPS")}
+              hint={t("nos piores momentos")}
+            />
+            <Metric
+              icon={Gauge}
+              label={t("Tempo de quadro")}
+              value={game.avgMs === null ? "—" : `${formatDecimal(game.avgMs, 1)} ms`}
+            />
+            <Metric icon={Gauge} label={t("Engasgos")} value={num(game.stutters)} />
+            <Metric
+              icon={Thermometer}
+              label={t("Temperatura da CPU")}
+              value={num(cpuTemp, " °C")}
+              hint={cpuTemp === null ? t("Abra o LibreHardwareMonitor para ver") : undefined}
+              tone={cpuTemp !== null && cpuTemp >= 90 ? "danger" : undefined}
+            />
+          </dl>
+          <FrameTimeChart values={game.frameTimes} refreshHz={game.refreshHz} />
+          <p className="text-xs break-all text-muted-foreground">{game.exe}</p>
+        </div>
+      </details>
     </Panel>
+  );
+}
+
+/** Número grande sem jogo aberto: o da última partida registrada. */
+function LastMatch() {
+  const [last, setLast] = useState<GameSession | null>(null);
+  useEffect(() => {
+    let alive = true;
+    void gamerSessions()
+      .then((list) => alive && setLast(list[0] ?? null))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
+  if (!last)
+    return (
+      <span
+        aria-hidden
+        className="flex size-24 items-center justify-center rounded-full bg-data-2/15 text-data-2"
+      >
+        <Gamepad2 className="size-12" />
+      </span>
+    );
+  return (
+    <div className="max-w-64">
+      <p className="text-sm text-muted-foreground">{t("Na última partida")}</p>
+      <p className="mt-1 text-6xl leading-none font-semibold tracking-tight tabular-nums">
+        {num(last.avgFps)}
+        <span className="ml-2 text-2xl">{"FPS"}</span>
+      </p>
+      <p className="mt-2 text-sm text-muted-foreground">
+        {last.name} · {formatAge(last.startedAt)}
+      </p>
+    </div>
   );
 }

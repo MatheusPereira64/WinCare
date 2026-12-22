@@ -52,11 +52,8 @@ export function ShortcutSettings() {
     <Panel padding="lg" className="gap-5">
       <PanelHeader
         icon={Link2}
-        size="sm"
         title={t("Atalhos")}
-        description={t(
-          "Abra o WinCare pelo Menu Iniciar ou pela Área de Trabalho. Se você mover a pasta do app, os atalhos se corrigem sozinhos.",
-        )}
+        description={t("Onde o WinCare aparece no Windows.")}
       />
       <div className="space-y-5">
         <SettingSwitch

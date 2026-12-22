@@ -290,9 +290,8 @@ describe("GameSessions (demonstração)", () => {
       "Fortnite",
     ]);
     expect(cards[0]).toHaveTextContent("A última partida teve 14% mais FPS que as anteriores.");
-    expect(cards[0]).toHaveTextContent(
-      "Modo Jogo: ainda não dá para comparar. São precisas 3 partidas com e 3 sem (1 com, 2 sem até agora).",
-    );
+    // Poucas partidas para comparar: não fala do Modo Jogo.
+    expect(cards[0]).not.toHaveTextContent("Modo Jogo");
     expect(cards[1]).toHaveTextContent("10% menos FPS");
     const recent = screen.getByRole("list", { name: "Últimas partidas" });
     expect(recent).toHaveTextContent("A placa de vídeo chegou a 86 °C");

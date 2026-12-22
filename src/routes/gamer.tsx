@@ -36,9 +36,7 @@ function GamerPage() {
     <PageHeader
       icon={Gamepad2}
       title={t("Jogos")}
-      subtitle={t(
-        "FPS e temperaturas enquanto você joga, o histórico das partidas e o Windows pronto para jogar.",
-      )}
+      subtitle={t("Como os seus jogos estão rodando e o que deixar pronto antes de jogar.")}
     />
   );
   if (!gamerSupported()) {
@@ -79,12 +77,12 @@ function GamerLive({ header }: { header: ReactNode }) {
     <div className="space-y-6">
       {header}
       <LiveGamePanel state={state} onState={setState} />
-      <div className="grid gap-6 @4xl/main:grid-cols-2">
+      <div className="grid items-start gap-6 @4xl/main:grid-cols-2">
         <GameModeCard state={state} onState={setState} />
         <GameReadiness />
       </div>
       <GameSessions refreshKey={sessionsKey} />
-      <div className="grid gap-6 @4xl/main:grid-cols-2">
+      <div className="grid items-start gap-6 @4xl/main:grid-cols-2">
         <GameLibrary />
         <div className="space-y-6">
           <GamePing />

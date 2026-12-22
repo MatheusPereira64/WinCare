@@ -215,11 +215,10 @@ export function BackgroundSettings() {
     <Panel padding="lg" className="gap-5" data-wincare-background>
       <PanelHeader
         icon={BellRing}
-        size="sm"
         title={t("Bandeja e alertas")}
         badges={resource.data && statusBadge(resource.data)}
         description={t(
-          "O WinCare pode ficar no canto da barra de tarefas e avisar com uma notificação do Windows quando algo importante acontecer — uma vez por problema, sem repetir a cada minuto.",
+          "O WinCare fica no canto da barra de tarefas e avisa quando algo importante acontece.",
         )}
       />
 
@@ -281,9 +280,7 @@ function BackgroundOptions({
         <SettingSwitch
           icon={Minimize2}
           label={t("Manter na bandeja ao fechar a janela")}
-          description={t(
-            "Fechar a janela deixa o WinCare no canto da barra de tarefas, vigiando os problemas abaixo. Para sair de vez, clique com o botão direito no ícone e escolha Sair.",
-          )}
+          description={t("Para sair de vez, clique com o botão direito no ícone e escolha Sair.")}
           checked={state.closeToTray}
           onCheckedChange={(v) =>
             void onApply(
@@ -295,9 +292,7 @@ function BackgroundOptions({
         <SettingSwitch
           icon={CalendarDays}
           label={t("Resumo semanal de saúde")}
-          description={t(
-            "Toda segunda de manhã, uma notificação com o que foi feito na semana: espaço liberado, manutenções e a saúde média comparada com a semana anterior.",
-          )}
+          description={t("Toda segunda de manhã, o que foi feito na semana.")}
           checked={state.weeklyReport !== false}
           onCheckedChange={(v) => void onApply({ weeklyReport: v })}
         />
@@ -305,9 +300,7 @@ function BackgroundOptions({
           <SettingSwitch
             icon={Power}
             label={t("Abrir com o Windows, minimizado na bandeja")}
-            description={t(
-              "Começa junto com o Windows sem abrir a janela (leve: só o ícone e os alertas). Aberto assim, fechar a janela também o mantém na bandeja.",
-            )}
+            description={t("Só o ícone e os alertas, sem abrir a janela.")}
             checked={state.openAtLogin.enabled}
             onCheckedChange={(v) =>
               void onApply(
@@ -343,9 +336,7 @@ function BackgroundOptions({
         <SettingSwitch
           icon={monitor.enabled ? Bell : BellOff}
           label={t("Avisar sobre problemas importantes")}
-          description={t(
-            "Enquanto o WinCare estiver aberto ou na bandeja. Com a janela em foco não há notificação: o painel de recomendações já mostra.",
-          )}
+          description={t("Enquanto o WinCare estiver aberto ou na bandeja.")}
           checked={monitor.enabled}
           onCheckedChange={(v) => void onApply({ monitorEnabled: v })}
         />
@@ -423,10 +414,7 @@ function BackgroundOptions({
           {!monitor.enabled
             ? t("Nenhuma verificação em segundo plano.")
             : monitor.lastCheckAt
-              ? t(
-                  "Última verificação às {time}. Espaço em disco a cada 5 min, temperatura a cada 3 min, saúde dos discos e antivírus a cada 30 min e Windows Update a cada 6 h.",
-                  { time: time(monitor.lastCheckAt) },
-                )
+              ? t("Última verificação às {time}.", { time: time(monitor.lastCheckAt) })
               : t("A primeira verificação roda alguns segundos depois de abrir o app.")}
         </p>
         <div className="flex flex-wrap gap-2">
@@ -465,11 +453,23 @@ function BackgroundOptions({
           )}
         </div>
       </div>
-      <p className="text-xs text-muted-foreground">
-        {t(
-          "Se o Windows estiver em “Não perturbe”, os avisos vão direto para a central de notificações. Lembretes: disco e antivírus depois de 1 dia, temperatura depois de 2 horas, Windows Update depois de 7 dias — e nunca mais de um aviso a cada 10 minutos.",
-        )}
-      </p>
+      <details>
+        <summary className="cursor-pointer text-sm text-muted-foreground select-none">
+          {t("De quanto em quanto tempo ele confere e avisa")}
+        </summary>
+        <div className="mt-2 space-y-2 text-sm text-muted-foreground">
+          <p>
+            {t(
+              "Confere o espaço em disco a cada 5 min, a temperatura a cada 3 min, os discos e o antivírus a cada 30 min e o Windows Update a cada 6 h.",
+            )}
+          </p>
+          <p>
+            {t(
+              "Repete o aviso de disco e antivírus depois de 1 dia, de temperatura depois de 2 horas e do Windows Update depois de 7 dias. Nunca mais de um a cada 10 minutos.",
+            )}
+          </p>
+        </div>
+      </details>
     </>
   );
 }

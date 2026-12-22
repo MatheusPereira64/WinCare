@@ -103,10 +103,21 @@ const check = (name, ok, detail) => {
     // 1. Tela Reparo pelo botão.
     await page.click('a[href$="/ferramentas"]');
     await page.click('main a[href$="/reparo"]');
+    // Um problema por vez: junta o texto dos passos de cada um.
+    let text = "";
+    for (const problem of [
+      "O Windows trava ou mostra erros",
+      "O Windows não atualiza",
+      "Quero poder voltar atrás",
+      "O disco pode estar com erro",
+    ]) {
+      await page.getByRole("radio", { name: problem }).click({ timeout: 20_000 });
+      await sleep(300);
+      text += await page.evaluate(() => document.body.innerText);
+    }
     await page.waitForSelector('button[aria-label="Executar Procurar erros no disco"]', {
       timeout: 20_000,
     });
-    const text = await page.evaluate(() => document.body.innerText);
     const names = [
       "Consertar arquivos do Windows",
       "Criar ponto de restauração",

@@ -7,7 +7,6 @@ import { intlLocale, t, tn } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { formatAge } from "@/lib/wincare/format";
 import {
-  MIN_COMPARE,
   bottleneckText,
   clearGamerSessions,
   gamerSessions,
@@ -40,6 +39,7 @@ export function GameSessions({ refreshKey }: { refreshKey?: string | null }) {
   const [sessions, setSessions] = useState<GameSession[] | null>(null);
   const [error, setError] = useState(false);
   const [confirm, setConfirm] = useState(false);
+  const [all, setAll] = useState(false);
 
   const load = async () => {
     setError(false);
@@ -72,9 +72,7 @@ export function GameSessions({ refreshKey }: { refreshKey?: string | null }) {
       <PanelHeader
         icon={History}
         title={t("Partidas")}
-        description={t(
-          "Cada vez que você joga, o WinCare guarda o FPS médio, o 1% low, os engasgos e a temperatura máxima. Fica só neste PC.",
-        )}
+        description={t("Como cada jogo tem rodado. Fica só neste PC.")}
         actions={
           sessions?.length ? (
             <Button variant="ghost" size="sm" onClick={() => setConfirm(true)}>
@@ -111,7 +109,7 @@ export function GameSessions({ refreshKey }: { refreshKey?: string | null }) {
                   {tn(g.sessions, "{n} partida", "{n} partidas")} · {minutesText(g.minutes)} ·{" "}
                   {t("última {when}", { when: formatAge(g.lastAt) })}
                 </p>
-                <p className="mt-2 text-2xl font-bold tabular-nums">
+                <p className="mt-3 text-4xl font-semibold tracking-tight tabular-nums">
                   {t("{fps} FPS", { fps: g.avgFps })}
                   <span className="ml-2 text-sm font-normal text-muted-foreground">
                     {t("em média")}
@@ -138,33 +136,24 @@ export function GameSessions({ refreshKey }: { refreshKey?: string | null }) {
                         })}
                   </p>
                 )}
-                {g.gameMode && (
+                {g.gameMode && g.gameMode.diffPct !== null && (
                   <p className="mt-1 flex items-center gap-1 text-sm text-muted-foreground">
                     <Zap className="size-4 text-primary" aria-hidden />
-                    {g.gameMode.diffPct === null
-                      ? t(
-                          "Modo Jogo: ainda não dá para comparar. São precisas {n} partidas com e {n} sem ({withN} com, {withoutN} sem até agora).",
-                          {
-                            n: MIN_COMPARE,
-                            withN: g.gameMode.withN,
-                            withoutN: g.gameMode.withoutN,
-                          },
-                        )
-                      : t(
-                          "Com Modo Jogo: {with} FPS ({withN}) · sem: {without} FPS ({withoutN}) · {diff}",
-                          {
-                            with: g.gameMode.withFps,
-                            withN: tn(g.gameMode.withN, "{n} partida", "{n} partidas"),
-                            without: g.gameMode.withoutFps,
-                            withoutN: tn(g.gameMode.withoutN, "{n} partida", "{n} partidas"),
-                            diff:
-                              g.gameMode.diffPct === 0
-                                ? t("sem diferença")
-                                : g.gameMode.diffPct > 0
-                                  ? t("+{n}%", { n: g.gameMode.diffPct })
-                                  : t("{n}%", { n: g.gameMode.diffPct }),
-                          },
-                        )}
+                    {t(
+                      "Com Modo Jogo: {with} FPS ({withN}) · sem: {without} FPS ({withoutN}) · {diff}",
+                      {
+                        with: g.gameMode.withFps,
+                        withN: tn(g.gameMode.withN, "{n} partida", "{n} partidas"),
+                        without: g.gameMode.withoutFps,
+                        withoutN: tn(g.gameMode.withoutN, "{n} partida", "{n} partidas"),
+                        diff:
+                          g.gameMode.diffPct === 0
+                            ? t("sem diferença")
+                            : g.gameMode.diffPct > 0
+                              ? t("+{n}%", { n: g.gameMode.diffPct })
+                              : t("{n}%", { n: g.gameMode.diffPct }),
+                      },
+                    )}
                   </p>
                 )}
               </li>
@@ -174,7 +163,7 @@ export function GameSessions({ refreshKey }: { refreshKey?: string | null }) {
           <div>
             <h3 className="text-sm font-medium">{t("Últimas partidas")}</h3>
             <ul className="mt-2 divide-y divide-border/60" aria-label={t("Últimas partidas")}>
-              {sessions.slice(0, 12).map((s) => {
+              {sessions.slice(0, all ? 50 : 5).map((s) => {
                 const neck = bottleneckText(s.bottleneck);
                 return (
                   <li key={s.id} className="py-3 first:pt-1">
@@ -192,10 +181,7 @@ export function GameSessions({ refreshKey }: { refreshKey?: string | null }) {
                         )}
                       </p>
                       <p className="text-sm tabular-nums">
-                        {t("{avg} FPS · 1% low {low}", {
-                          avg: Math.round(s.avgFps),
-                          low: Math.round(s.low1Fps),
-                        })}
+                        {t("{fps} FPS", { fps: Math.round(s.avgFps) })}
                         {s.gpuTempMax !== null &&
                           ` · ${t("GPU até {n} °C", { n: Math.round(s.gpuTempMax) })}`}
                       </p>
@@ -214,6 +200,11 @@ export function GameSessions({ refreshKey }: { refreshKey?: string | null }) {
                 );
               })}
             </ul>
+            {!all && sessions.length > 5 && (
+              <Button variant="ghost" size="sm" className="mt-1" onClick={() => setAll(true)}>
+                {t("Ver mais partidas")}
+              </Button>
+            )}
           </div>
         </>
       )}

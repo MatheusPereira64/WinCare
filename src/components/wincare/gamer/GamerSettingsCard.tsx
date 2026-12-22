@@ -30,27 +30,21 @@ export function GamerSettingsCard({
         <SettingSwitch
           icon={Gamepad2}
           label={t("Registrar as partidas sozinho")}
-          description={t(
-            "Mede o FPS de qualquer jogo aberto, mesmo com o WinCare na bandeja. Desligado, mede só com esta aba aberta.",
-          )}
+          description={t("Mesmo com o WinCare minimizado.")}
           checked={s.autoSessions}
           onCheckedChange={(autoSessions) => set({ autoSessions })}
         />
         <SettingSwitch
           icon={MonitorPlay}
           label={t("Mostrar o FPS sobre o jogo")}
-          description={t(
-            "Uma faixa pequena no canto da tela, que não recebe cliques. Aparece em jogos em janela ou tela cheia sem borda; em tela cheia exclusiva o Windows não deixa nada por cima.",
-          )}
+          description={t("No canto da tela. Não aparece em jogos em tela cheia exclusiva.")}
           checked={s.overlay}
           onCheckedChange={(overlay) => set({ overlay })}
         />
         <SettingSwitch
           icon={Bell}
           label={t("Avisar no fim da partida")}
-          description={t(
-            "Uma notificação com o resumo depois que o jogo fecha (nunca durante a partida).",
-          )}
+          description={t("Um resumo depois que o jogo fecha.")}
           checked={s.alerts}
           onCheckedChange={(alerts) => set({ alerts })}
         />

@@ -106,7 +106,7 @@ export function SnapshotCompareCard({ info }: { info: SystemInfo }) {
     setBusy(false);
     const snap = snapshotFromState(info, health.score, startup, processes);
     intelActions.addSnapshot(snap);
-    toast.success(t("Captura salva"), { description: snap.label });
+    toast.success(t("Estado do PC guardado"), { description: snap.label });
   };
 
   return (
@@ -114,9 +114,7 @@ export function SnapshotCompareCard({ info }: { info: SystemInfo }) {
       <PanelHeader
         icon={Camera}
         title={t("Antes e depois")}
-        description={t(
-          "Capture o estado do PC, faça uma limpeza ou mude a inicialização e compare os números.",
-        )}
+        description={t("Guarde como o PC está agora, faça uma limpeza e compare.")}
         actions={
           <Button
             type="button"
@@ -124,7 +122,7 @@ export function SnapshotCompareCard({ info }: { info: SystemInfo }) {
             onClick={() => void capture()}
             disabled={busy || info.hostname === "…" || !health}
           >
-            <Camera /> {t("Capturar agora")}
+            <Camera /> {t("Guardar agora")}
           </Button>
         }
       />
@@ -133,8 +131,8 @@ export function SnapshotCompareCard({ info }: { info: SystemInfo }) {
         <EmptyState
           size="sm"
           icon={Camera}
-          title={t("Nenhuma captura ainda")}
-          description={t("Capture o estado atual antes de uma limpeza para comparar depois.")}
+          title={t("Nada guardado ainda")}
+          description={t("Guarde antes de uma limpeza para ver a diferença depois.")}
         />
       )}
 

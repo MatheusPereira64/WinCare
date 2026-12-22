@@ -35,7 +35,6 @@ export function UpdateCard() {
     <Panel padding="lg">
       <PanelHeader
         icon={Download}
-        size="sm"
         title={t("Atualizações")}
         badges={
           <>
@@ -54,9 +53,7 @@ export function UpdateCard() {
       />
 
       <p className="text-sm text-muted-foreground">
-        {t(
-          "O WinCare consulta as versões publicadas no GitHub, baixa a nova, confere o arquivo e troca sozinho ao reiniciar.",
-        )}
+        {t("O WinCare baixa a versão nova, confere o arquivo e troca sozinho ao reiniciar.")}
       </p>
 
       <PreferenceSwitches keys={["autoCheckUpdates"]} />

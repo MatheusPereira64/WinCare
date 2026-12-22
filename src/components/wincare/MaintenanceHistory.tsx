@@ -3,7 +3,6 @@ import {
   BarChart3,
   Brush,
   CircleAlert,
-  HardDrive,
   HeartPulse,
   ListChecks,
   PackageX,
@@ -26,7 +25,6 @@ import {
   formatTime,
   freedLabel,
   groupByDay,
-  healthInPeriod,
   KIND_META,
   matchesFilter,
   type PeriodSummary,
@@ -35,11 +33,10 @@ import {
 } from "@/lib/wincare/history";
 import { formatBytes } from "@/lib/wincare/report";
 import { TONE_FILL, TONE_TEXT, type Tone } from "@/lib/wincare/tone";
-import type { HealthDay, MaintenanceEvent, MaintenanceKind } from "@/lib/wincare/types";
+import type { MaintenanceEvent, MaintenanceKind } from "@/lib/wincare/types";
 import { ChoiceChips } from "./ChoiceChips";
 import { IconChip } from "./IconChip";
 import { ListPanel, Panel, PanelHeader } from "./Panel";
-import { Sparkline } from "./Sparkline";
 import { EmptyState } from "./States";
 import { StatusBadge } from "./StatusBadge";
 
@@ -57,147 +54,124 @@ const KIND_ICON: Record<MaintenanceKind, ComponentType<{ className?: string }>> 
 const healthTone = (value: number): Tone =>
   value >= 80 ? "success" : value >= 60 ? "warning" : "danger";
 
-/* ------------------------------ Totais ------------------------------ */
+/* ------------------------------ Resultado do período ------------------------------ */
 
-function TotalCard({
-  icon,
-  tone = "primary",
-  label,
+function Count({
+  icon: Icon,
+  color,
   value,
+  label,
   hint,
-  children,
 }: {
   icon: ComponentType<{ className?: string }>;
-  tone?: Tone;
-  label: string;
+  color: string;
   value: ReactNode;
+  label: string;
   hint?: ReactNode;
-  children?: ReactNode;
 }) {
   return (
-    <Panel padding="sm" className="min-w-0 gap-2.5">
-      <div className="flex items-center justify-between gap-3">
-        <h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-          {label}
-        </h3>
-        <IconChip icon={icon} tone={tone} size="sm" />
-      </div>
-      <p className="text-2xl font-semibold tracking-tight tabular-nums">{value}</p>
-      {hint && <div className="text-xs text-muted-foreground">{hint}</div>}
-      {children}
-    </Panel>
+    <div className="rounded-2xl border border-border/60 bg-card/60 p-4">
+      <dt className="flex items-center gap-2 text-sm text-muted-foreground">
+        <Icon aria-hidden className={cn("size-5 shrink-0", color)} />
+        {label}
+      </dt>
+      <dd className="mt-1.5 text-3xl font-semibold tracking-tight tabular-nums">{value}</dd>
+      {hint && <dd className="mt-0.5 text-xs text-muted-foreground">{hint}</dd>}
+    </div>
   );
 }
 
-/** Os quatro números do período: espaço, programas, reparos e saúde (antes → agora). */
-export function HistoryTotals({
+/** O que o WinCare já fez por este PC no período. */
+export function HistoryHero({
   summary,
-  health,
-  now,
+  lifetime,
+  controls,
 }: {
   summary: PeriodSummary;
-  health: HealthDay[];
-  now: number;
+  lifetime?: ReactNode;
+  controls: ReactNode;
 }) {
-  const healthDays = healthInPeriod(health, summary.days, now);
   const h = summary.health;
-  const trendTone: Tone =
-    h?.delta == null ? "neutral" : h.delta > 0 ? "success" : h.delta < 0 ? "danger" : "neutral";
-  const TrendIcon = h?.delta != null && h.delta < 0 ? TrendingDown : TrendingUp;
   const names = summary.programsRemoved;
+  const TrendIcon = (h?.delta ?? 0) < 0 ? TrendingDown : TrendingUp;
 
   return (
-    <div className="grid gap-4 @lg/main:grid-cols-2 @5xl/main:grid-cols-4">
-      <TotalCard
-        icon={HardDrive}
-        tone="success"
-        label={t("Espaço liberado")}
-        value={summary.freedBytes > 0 ? formatBytes(summary.freedBytes) : "0 GB"}
-        hint={
-          <>
-            {summary.cleanups
-              ? t("Em {plural}", { plural: tn(summary.cleanups, "{n} limpeza", "{n} limpezas") })
-              : t("Nenhuma limpeza no período")}
-            {summary.estimatedBytes > 0 && (
-              <>
-                {" "}
-                {t("· inclui ≈ {estimatedBytes} estimados dos programas removidos", {
-                  estimatedBytes: formatBytes(summary.estimatedBytes),
-                })}
-              </>
-            )}
-          </>
-        }
-      />
-      <TotalCard
-        icon={PackageX}
-        label={t("Programas removidos")}
-        value={names.length.toLocaleString(intlLocale())}
-        hint={
-          names.length ? (
-            <span className="line-clamp-2" title={names.join(", ")}>
-              {names.slice(0, 3).join(", ")}
-              {names.length > 3 ? t(" e mais {length}", { length: names.length - 3 }) : ""}
-            </span>
-          ) : (
-            t("Nenhum no período")
-          )
-        }
-      />
-      <TotalCard
-        icon={Wrench}
-        label={t("Reparos feitos")}
-        value={summary.repairs.toLocaleString(intlLocale())}
-        hint={
-          [
-            summary.checks
-              ? `+ ${tn(summary.checks, "{n} verificação", "{n} verificações")}`
-              : null,
-            summary.failed ? tn(summary.failed, "{n} ação falhou", "{n} ações falharam") : null,
-          ]
-            .filter(Boolean)
-            .join(" · ") || t("Nenhum reparo no período")
-        }
-      />
-      <TotalCard
-        icon={HeartPulse}
-        tone={h ? healthTone(h.current) : "neutral"}
-        label={t("Saúde do PC")}
-        value={h ? `${h.current}%` : "—"}
-        hint={
-          !h ? (
-            t("Sem leituras no período. A saúde é registrada enquanto o WinCare está aberto.")
-          ) : h.start == null || h.startDay == null ? (
-            t("Só uma leitura diária no período")
-          ) : (
-            <span className="flex flex-wrap items-center gap-x-1.5">
-              <span>
-                {t("Era {start}% em {startDay}", {
+    <Panel
+      className={cn(
+        "gap-6 bg-none @2xl/main:p-8",
+        summary.freedBytes > 0 ? "bg-tint-data-1" : "bg-tint-primary",
+      )}
+    >
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0">
+          <h2 className="text-base text-muted-foreground">
+            {t("Nos últimos {days} dias, o WinCare liberou", { days: summary.days })}
+          </h2>
+          <p className="mt-1 text-6xl leading-none font-semibold tracking-tight tabular-nums">
+            {summary.estimatedBytes > 0 && "≈ "}
+            {summary.freedBytes > 0 ? formatBytes(summary.freedBytes) : "0 GB"}
+          </p>
+          <div className="mt-3">{lifetime}</div>
+        </div>
+        {controls}
+      </div>
+      <dl className="grid gap-3 @xl/main:grid-cols-2 @4xl/main:grid-cols-4">
+        <Count
+          icon={Brush}
+          color="text-data-1"
+          value={summary.cleanups.toLocaleString(intlLocale())}
+          label={t("Limpezas")}
+        />
+        <Count
+          icon={PackageX}
+          color="text-data-2"
+          value={names.length.toLocaleString(intlLocale())}
+          label={t("Programas removidos")}
+          hint={
+            names.length > 0 && (
+              <span className="line-clamp-1" title={names.join(", ")}>
+                {names.join(", ")}
+              </span>
+            )
+          }
+        />
+        <Count
+          icon={Wrench}
+          color="text-data-3"
+          value={summary.repairs.toLocaleString(intlLocale())}
+          label={t("Reparos feitos")}
+          hint={summary.failed > 0 && tn(summary.failed, "{n} ação falhou", "{n} ações falharam")}
+        />
+        <Count
+          icon={HeartPulse}
+          color={h ? TONE_TEXT[healthTone(h.current)] : "text-muted-foreground"}
+          value={h ? h.current : "—"}
+          label={t("Saúde do PC")}
+          hint={
+            h?.start != null &&
+            h.startDay != null && (
+              <span className="flex flex-wrap items-center gap-x-1.5">
+                {t("Era {start} em {startDay}", {
                   start: h.start,
                   startDay: formatShortDate(h.startDay),
                 })}
+                {!!h.delta && (
+                  <span
+                    className={cn(
+                      "inline-flex items-center gap-1 font-medium",
+                      TONE_TEXT[h.delta > 0 ? "success" : "danger"],
+                    )}
+                  >
+                    <TrendIcon aria-hidden className="size-3.5" />
+                    {formatHealthDelta(h.delta)}
+                  </span>
+                )}
               </span>
-              <span
-                className={cn("inline-flex items-center gap-1 font-medium", TONE_TEXT[trendTone])}
-              >
-                <TrendIcon aria-hidden className="size-3.5" />
-                {formatHealthDelta(h.delta ?? 0)}
-              </span>
-            </span>
-          )
-        }
-      >
-        {healthDays.length > 2 && (
-          <div className={TONE_TEXT[healthTone(h?.current ?? 0)]}>
-            <Sparkline
-              className="h-8"
-              values={healthDays.map((d) => Math.round(d.avg))}
-              label={t("Saúde média por dia")}
-            />
-          </div>
-        )}
-      </TotalCard>
-    </div>
+            )
+          }
+        />
+      </dl>
+    </Panel>
   );
 }
 
@@ -288,9 +262,7 @@ export function WeeklyChart({ weeks }: { weeks: WeekBucket[] }) {
         icon={BarChart3}
         title={t("Semana a semana")}
         titleId={titleId}
-        description={t("Últimas {length} semanas (de segunda a domingo).", {
-          length: weeks.length,
-        })}
+        description={t("Últimas {length} semanas.", { length: weeks.length })}
         actions={
           // Botão de alternar: o nome fica fixo e o estado vem de aria-pressed.
           <Button

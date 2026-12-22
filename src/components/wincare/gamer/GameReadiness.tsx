@@ -133,6 +133,41 @@ export function GameReadiness() {
     toast.success(t("Nova taxa mantida."));
   };
 
+  const renderItem = (item: ReadinessItem) => {
+    const Icon =
+      item.status === "ok" ? CheckCircle2 : item.status === "warn" ? TriangleAlert : Info;
+    return (
+      <li key={item.id} className="flex flex-wrap items-start gap-3 py-3 first:pt-0 last:pb-0">
+        <Icon
+          className={cn(
+            "mt-0.5 size-4 shrink-0",
+            item.status === "ok" && "text-success",
+            item.status === "warn" && "text-warning",
+            item.status === "info" && "text-primary",
+          )}
+          aria-label={
+            item.status === "ok" ? t("Certo") : item.status === "warn" ? t("Ajustar") : t("Dica")
+          }
+        />
+        <div className="min-w-0 flex-1 basis-56">
+          <p className="text-sm font-medium">{item.title}</p>
+          <p className="text-sm text-muted-foreground">{item.detail}</p>
+        </div>
+        {item.fix && (
+          <Button
+            size="sm"
+            variant={item.status === "warn" ? "default" : "outline"}
+            disabled={busy !== null || keep !== null}
+            onClick={() => (item.fix === "refresh" ? setConfirmRefresh(item) : void run(item))}
+          >
+            {FIX_LABEL[item.fix]()}
+          </Button>
+        )}
+      </li>
+    );
+  };
+  const todo = items?.filter((i) => i.status !== "ok") ?? [];
+  const fine = items?.filter((i) => i.status === "ok") ?? [];
   const warnings = items?.filter((i) => i.status === "warn").length ?? 0;
   return (
     <Panel data-wincare-game-readiness>
@@ -149,7 +184,7 @@ export function GameReadiness() {
             </StatusBadge>
           )
         }
-        description={t("Configurações do Windows que tiram FPS sem você perceber.")}
+        description={t("O que no Windows tira desempenho dos jogos.")}
       />
       {keep !== null && (
         <div role="alert" className={cn("rounded-xl border p-3 text-sm", TONE_CALLOUT.primary)}>
@@ -172,50 +207,23 @@ export function GameReadiness() {
       ) : !items ? (
         <LoadingState label={t("Conferindo o Windows…")} rows={5} />
       ) : (
-        <ul className="divide-y divide-border/60" aria-label={t("PC pronto para jogar")}>
-          {items.map((item) => {
-            const Icon =
-              item.status === "ok" ? CheckCircle2 : item.status === "warn" ? TriangleAlert : Info;
-            return (
-              <li
-                key={item.id}
-                className="flex flex-wrap items-start gap-3 py-3 first:pt-0 last:pb-0"
-              >
-                <Icon
-                  className={cn(
-                    "mt-0.5 size-4 shrink-0",
-                    item.status === "ok" && "text-success",
-                    item.status === "warn" && "text-warning",
-                    item.status === "info" && "text-primary",
-                  )}
-                  aria-label={
-                    item.status === "ok"
-                      ? t("Certo")
-                      : item.status === "warn"
-                        ? t("Ajustar")
-                        : t("Dica")
-                  }
-                />
-                <div className="min-w-0 flex-1 basis-56">
-                  <p className="text-sm font-medium">{item.title}</p>
-                  <p className="text-sm text-muted-foreground">{item.detail}</p>
-                </div>
-                {item.fix && (
-                  <Button
-                    size="sm"
-                    variant={item.status === "warn" ? "default" : "outline"}
-                    disabled={busy !== null || keep !== null}
-                    onClick={() =>
-                      item.fix === "refresh" ? setConfirmRefresh(item) : void run(item)
-                    }
-                  >
-                    {FIX_LABEL[item.fix]()}
-                  </Button>
-                )}
-              </li>
-            );
-          })}
-        </ul>
+        <>
+          {todo.length > 0 && (
+            <ul className="divide-y divide-border/60" aria-label={t("PC pronto para jogar")}>
+              {todo.map(renderItem)}
+            </ul>
+          )}
+          {fine.length > 0 && (
+            <details>
+              <summary className="cursor-pointer text-sm text-muted-foreground select-none">
+                {tn(fine.length, "{n} item em ordem", "{n} itens em ordem")}
+              </summary>
+              <ul className="mt-3 divide-y divide-border/60" aria-label={t("Em ordem")}>
+                {fine.map(renderItem)}
+              </ul>
+            </details>
+          )}
+        </>
       )}
       <ConfirmModal
         open={!!confirmRefresh}

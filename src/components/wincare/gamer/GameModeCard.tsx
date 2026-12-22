@@ -87,9 +87,7 @@ export function GameModeCard({
             <StatusBadge>{t("Desligado")}</StatusBadge>
           )
         }
-        description={t(
-          "Deixa o PC pronto para a partida e volta tudo como estava quando você desliga (ou quando o jogo fecha, se ligou sozinho).",
-        )}
+        description={t("Mais desempenho na partida. Ao desligar, tudo volta como estava.")}
         actions={
           <Button
             onClick={() => void toggle()}
@@ -100,20 +98,25 @@ export function GameModeCard({
           </Button>
         }
       />
-      <ul className="space-y-2 text-sm">
-        <li className="flex gap-2">
-          <Gauge className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
-          {t("Plano de energia de alto desempenho (o anterior volta ao desligar).")}
-        </li>
-        <li className="flex gap-2">
-          <MemoryStick className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
-          {t("Libera memória de programas parados antes de começar.")}
-        </li>
-        <li className="flex gap-2">
-          <BellOff className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
-          {t("Alertas e rotinas do WinCare esperam a partida acabar.")}
-        </li>
-      </ul>
+      <details>
+        <summary className="cursor-pointer text-sm text-muted-foreground select-none">
+          {t("O que ele muda")}
+        </summary>
+        <ul className="mt-3 space-y-2 text-sm">
+          <li className="flex gap-2">
+            <Gauge className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+            {t("Plano de energia de alto desempenho (o anterior volta ao desligar).")}
+          </li>
+          <li className="flex gap-2">
+            <MemoryStick className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+            {t("Libera memória de programas parados antes de começar.")}
+          </li>
+          <li className="flex gap-2">
+            <BellOff className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+            {t("Alertas e rotinas do WinCare esperam a partida acabar.")}
+          </li>
+        </ul>
+      </details>
       {state && (
         <SettingSwitch
           icon={Zap}
@@ -129,7 +132,7 @@ export function GameModeCard({
         <div>
           <h3 className="text-sm font-medium">{t("Programas pesados abertos")}</h3>
           <p className="text-xs text-muted-foreground">
-            {t("Fechar os que você não está usando deixa mais memória e processador para o jogo.")}
+            {t("Feche os que não está usando: sobra mais para o jogo.")}
           </p>
           <ul
             className="mt-2 divide-y divide-border/60 rounded-xl border border-border/60"

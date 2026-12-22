@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Globe } from "lucide-react";
-import { GuidedTools } from "@/components/wincare/GuidedTools";
+import { AdvancedTools, GuidedTools } from "@/components/wincare/GuidedTools";
 import { NetworkDashboard } from "@/components/wincare/NetworkDashboard";
 import { PageHeader } from "@/components/wincare/PageHeader";
 
@@ -39,6 +39,7 @@ function InternetPage() {
         title={t("Está com problema?")}
         description={t("Escolha o que está acontecendo e siga os passos.")}
       />
+      <AdvancedTools category="network" />
     </div>
   );
 }

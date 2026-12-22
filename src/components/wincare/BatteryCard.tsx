@@ -127,9 +127,7 @@ export function BatteryCard() {
       <PanelHeader
         icon={BatteryMedium}
         title={t("Bateria")}
-        description={t(
-          "Quanto da carga original a bateria ainda segura, segundo o relatório do Windows.",
-        )}
+        description={t("Quanto da carga de quando era nova ela ainda segura.")}
         actions={
           <>
             <Button

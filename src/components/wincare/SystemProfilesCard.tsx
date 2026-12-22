@@ -3,9 +3,10 @@ import { Battery, Briefcase, Gamepad2, Gauge, Loader2, Scale } from "lucide-reac
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import { getNative, isNative } from "@/lib/wincare/bridge";
+import { getNative, isNative, type PowerPlanInfo } from "@/lib/wincare/bridge";
 import { PROFILE_META, type ProfileId } from "@/lib/wincare/intelligence";
 import { intelActions, useIntel } from "@/lib/wincare/intelligenceStore";
+
 import { unlockUi } from "@/lib/wincare/unlockUi";
 import { Panel, PanelHeader } from "./Panel";
 
@@ -17,8 +18,35 @@ const ICONS: Record<ProfileId, typeof Gamepad2> = {
   battery: Battery,
 };
 
+/** Plano do Windows de cada perfil (os mesmos GUIDs de src-tauri/src/system.rs). */
+const PLAN: Record<ProfileId, string> = {
+  balanced: "381b4222-f694-41f0-9685-ff5bb260df2e",
+  work: "381b4222-f694-41f0-9685-ff5bb260df2e",
+  gaming: "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+  battery: "a1841308-3541-4fab-bc81-f71556f20b4a",
+};
+
+/** O perfil do plano em uso: o último escolhido aqui, se o plano ainda for o dele. */
+function profileOf(guid: string | undefined, saved: ProfileId): ProfileId | null {
+  const plan = guid?.toLowerCase();
+  if (!plan) return null;
+  if (PLAN[saved] === plan) return saved;
+  return (Object.keys(PLAN) as ProfileId[]).find((id) => PLAN[id] === plan) ?? null;
+}
+
 export function SystemProfilesCard() {
-  const profile = useIntel((s) => s.profile);
+  const saved = useIntel((s) => s.profile);
+  /** Plano em uso no Windows. undefined: ainda lendo. */
+  const [plan, setPlan] = useState<PowerPlanInfo | null | undefined>(undefined);
+  const profile = isNative() ? profileOf(plan?.guid, saved) : saved;
+
+  useEffect(() => {
+    void getNative()
+      ?.powerPlan?.({ action: "list" })
+      .then((out) => setPlan(out.active))
+      .catch(() => setPlan(null));
+  }, []);
+
   const [busy, setBusy] = useState<ProfileId | null>(null);
   const [pending, setPending] = useState<ProfileId | null>(null);
   const [armed, setArmed] = useState(false);
@@ -58,6 +86,7 @@ export function SystemProfilesCard() {
           toast.error(t("Não foi possível mudar o plano de energia."), { description: out.reason });
           return;
         }
+        setPlan(out.active);
         toast.success(t("{title} ativado", { title: PROFILE_META[id].title }), {
           description: out.active
             ? t("Windows: {name}", { name: out.active.name })
@@ -82,9 +111,11 @@ export function SystemProfilesCard() {
       <PanelHeader
         icon={Gauge}
         title={t("Perfil de energia")}
-        description={t(
-          "Ajusta o plano de energia do Windows para jogos, trabalho ou bateria — sem mexer em serviços escondidos.",
-        )}
+        description={
+          plan && !profile
+            ? t("Agora o Windows usa o plano “{name}”.", { name: plan.name })
+            : t("Mais desempenho ou mais economia.")
+        }
       />
       <div className="grid gap-3 @lg:grid-cols-2">
         {(Object.keys(PROFILE_META) as ProfileId[]).map((id) => {
@@ -108,15 +139,14 @@ export function SystemProfilesCard() {
               className="h-auto w-full flex-col items-start gap-1.5 whitespace-normal rounded-xl p-4 text-left"
             >
               <span className="flex w-full items-center gap-2">
-                <Icon className="size-4 shrink-0" />
+                <Icon className="size-5! shrink-0" />
                 <span id={`${baseId}-${id}-title`} className="min-w-0 font-medium">
                   {meta.title}
                 </span>
-                {active && <span className="ml-auto text-[10px] font-semibold">{t("Ativo")}</span>}
+                {active && <span className="ml-auto text-xs font-semibold">{t("Ativo")}</span>}
               </span>
               <span id={`${baseId}-${id}-detail`} className="flex flex-col gap-1">
-                <span className="text-xs font-normal leading-relaxed">{meta.detail}</span>
-                <span className="text-[11px] font-normal">{meta.planHint}</span>
+                <span className="text-sm font-normal">{meta.detail}</span>
               </span>
             </Button>
           );
