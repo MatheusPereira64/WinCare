@@ -229,7 +229,8 @@ const check = (name, ok, detail) => {
     check("Linha fora do catálogo não roda", rejected !== null, rejected?.slice(0, 60));
 
     // Telas.
-    await page.click('a[href$="/sistema"]');
+    await page.click('a[href$="/ferramentas"]');
+    await page.click('main a[href$="/sistema"]');
     await page.waitForFunction(() => document.body.innerText.includes("Firewall"), null, {
       timeout: 60_000,
     });
@@ -240,7 +241,8 @@ const check = (name, ok, detail) => {
       !/Ainda não disponível|não foi possível ler/i.test(sistema),
       "proteção, dispositivos e bateria carregados",
     );
-    await page.click('a[href$="/redes"]');
+    await page.click('a[href$="/ferramentas"]');
+    await page.click('main a[href$="/redes"]');
     await page.waitForFunction((name) => document.body.innerText.includes(name), a.name, {
       timeout: 30_000,
     });

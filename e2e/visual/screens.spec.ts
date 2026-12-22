@@ -9,6 +9,7 @@ test.use({ frozenClock: true });
 
 const SCREENS: { name: string; route: string }[] = [
   { name: "dashboard", route: "/" },
+  { name: "ferramentas", route: "/ferramentas" },
   { name: "sistema", route: "/sistema" },
   { name: "limpeza", route: "/limpeza" },
   { name: "programas", route: "/programas" },
@@ -31,13 +32,6 @@ test("card da bateria (página inteira do card)", async ({ page }) => {
   const card = page.locator("[data-wincare-battery]");
   await expect(card.getByTestId("battery-health")).toHaveText("87%");
   await expect(card).toHaveScreenshot("bateria-card.png");
-});
-
-test("dashboard: cards de resumo com a bateria (notebook)", async ({ page }) => {
-  await openRoute(page, "/");
-  await settle(page, 3000);
-  const row = page.locator("[data-wincare-battery-stat]").locator("..");
-  await expect(row).toHaveScreenshot("dashboard-cards.png");
 });
 
 test("diálogo de confirmação com ponto de restauração", async ({ page }) => {

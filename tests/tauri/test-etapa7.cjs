@@ -101,7 +101,8 @@ const check = (name, ok, detail) => {
     console.log(`Rodando ${admin ? "como administrador" : "sem administrador"}`);
 
     // 1. Tela Reparo pelo botão.
-    await page.click('a[href$="/reparo"]');
+    await page.click('a[href$="/ferramentas"]');
+    await page.click('main a[href$="/reparo"]');
     await page.waitForSelector('button[aria-label="Executar Verificar disco (somente leitura)"]', {
       timeout: 20_000,
     });

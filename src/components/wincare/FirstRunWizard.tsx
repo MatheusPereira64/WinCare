@@ -18,7 +18,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { getNative, isNative, listSchedules, saveSchedule } from "@/lib/wincare/bridge";
-import { runQuickCheckup } from "@/lib/wincare/quickCheckup";
+import { runPcCheck } from "@/lib/wincare/pcCheck";
 import {
   DEFAULT_WEEKLY_CLEANUP,
   describeConfig,
@@ -126,7 +126,7 @@ export function FirstRunWizard() {
     actions.setOnboardingDone(true);
     if (checkup) {
       void navigate({ to: "/" });
-      void runQuickCheckup({ focusResults: true });
+      void runPcCheck({ focusResults: true });
     }
   };
 
@@ -168,7 +168,7 @@ export function FirstRunWizard() {
                 {t("Concluir")}
               </Button>
               <Button type="button" onClick={() => finish(true)}>
-                <ScanSearch /> {t("Concluir e fazer checkup rápido")}
+                <ScanSearch /> {t("Concluir e verificar meu PC")}
               </Button>
             </>
           ) : (

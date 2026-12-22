@@ -2,11 +2,9 @@ import { useEffect } from "react";
 import { useNavigate } from "@tanstack/react-router";
 
 import { getNative } from "@/lib/wincare/bridge";
-import { NAV_GROUPS } from "@/lib/wincare/navigation";
-import { runQuickCheckup } from "@/lib/wincare/quickCheckup";
+import { PAGE_URLS } from "@/lib/wincare/navigation";
+import { runPcCheck } from "@/lib/wincare/pcCheck";
 import type { TrayCommand } from "@/lib/wincare/types";
-
-const ROUTES = new Set(NAV_GROUPS.flatMap((group) => group.items.map((item) => item.url)));
 
 /**
  * Pedidos da bandeja e das notificações (app desktop): abrir uma página ou
@@ -21,11 +19,11 @@ export function TrayBridge() {
     if (!native) return;
     const handle = (command: TrayCommand | null) => {
       if (!command) return;
-      if (command.type === "navigate" && ROUTES.has(command.to)) {
+      if (command.type === "navigate" && PAGE_URLS.has(command.to)) {
         void navigate({ to: command.to as "/" });
       } else if (command.type === "quick-checkup") {
         void navigate({ to: "/" });
-        void runQuickCheckup({ focusResults: true });
+        void runPcCheck({ focusResults: true });
       }
     };
     void native.takeTrayCommand?.().then(handle);

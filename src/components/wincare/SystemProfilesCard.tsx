@@ -4,28 +4,18 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { getNative, isNative } from "@/lib/wincare/bridge";
-import { PROFILE_META, sessionNote, type ProfileId } from "@/lib/wincare/intelligence";
+import { PROFILE_META, type ProfileId } from "@/lib/wincare/intelligence";
 import { intelActions, useIntel } from "@/lib/wincare/intelligenceStore";
 import { unlockUi } from "@/lib/wincare/unlockUi";
 import { Panel, PanelHeader } from "./Panel";
-import { EmptyState } from "./States";
-import { StatusBadge } from "./StatusBadge";
 
-import { t, intlLocale } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 const ICONS: Record<ProfileId, typeof Gamepad2> = {
   balanced: Scale,
   gaming: Gamepad2,
   work: Briefcase,
   battery: Battery,
 };
-
-function durationLabel(ms: number) {
-  const min = Math.max(1, Math.round(ms / 60000));
-  if (!Number.isFinite(min)) return "—";
-  if (min < 60) return `${min} min`;
-  const h = Math.floor(min / 60);
-  return t("{h} h {min} min", { h, min: min % 60 });
-}
 
 export function SystemProfilesCard() {
   const profile = useIntel((s) => s.profile);
@@ -91,7 +81,7 @@ export function SystemProfilesCard() {
     <Panel className="@container">
       <PanelHeader
         icon={Gauge}
-        title={t("Perfis")}
+        title={t("Perfil de energia")}
         description={t(
           "Ajusta o plano de energia do Windows para jogos, trabalho ou bateria — sem mexer em serviços escondidos.",
         )}
@@ -162,78 +152,6 @@ export function SystemProfilesCard() {
           <Loader2 className="size-3.5 animate-spin" /> {t("Aplicando plano de energia…")}
         </p>
       )}
-    </Panel>
-  );
-}
-
-export function GamingSessionCard() {
-  const active = useIntel((s) => s.activeSession);
-  const sessions = useIntel((s) => s.sessions);
-
-  useEffect(() => {
-    unlockUi();
-    const t = window.setTimeout(unlockUi, 200);
-    return () => window.clearTimeout(t);
-  }, []);
-
-  return (
-    <Panel>
-      <PanelHeader
-        icon={Gamepad2}
-        title={t("Sessões de jogo")}
-        description={t(
-          "Quando um jogo conhecido (ou uso alto de GPU) aparece, o WinCare registra CPU, memória e GPU.",
-        )}
-      />
-
-      {active && (
-        <div className="rounded-xl border border-primary/30 bg-primary/10 p-4">
-          <StatusBadge tone="primary" dot>
-            {t("Em andamento")}
-          </StatusBadge>
-          <p className="mt-1 font-semibold">{active.game}</p>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {t("CPU {avgCpu}% · memória {avgRam}%", {
-              avgCpu: Math.round(active.avgCpu),
-              avgRam: Math.round(active.avgRam),
-            })}
-            {typeof active.avgGpu === "number" ? ` · GPU ${Math.round(active.avgGpu)}%` : ""} ·{" "}
-            {durationLabel(Date.now() - active.startedAt)}
-          </p>
-        </div>
-      )}
-
-      {sessions.length === 0 && !active && (
-        <EmptyState
-          size="sm"
-          icon={Gamepad2}
-          title={t("Nenhuma sessão ainda")}
-          description={t("Deixe o WinCare aberto enquanto joga para registrar a sessão.")}
-        />
-      )}
-
-      <ul className="space-y-2">
-        {sessions.slice(0, 8).map((s) => (
-          <li key={s.id} className="surface-inset px-3 py-2.5">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <p className="font-medium">{s.game}</p>
-              <p className="text-xs text-muted-foreground">
-                {new Date(s.startedAt).toLocaleString(intlLocale())} ·{" "}
-                {durationLabel((s.endedAt || Date.now()) - s.startedAt)}
-              </p>
-            </div>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {t("Média: CPU {avgCpu}% · memória {avgRam}%", {
-                avgCpu: Math.round(s.avgCpu),
-                avgRam: Math.round(s.avgRam),
-              })}
-              {typeof s.avgGpu === "number" ? ` · GPU ${Math.round(s.avgGpu)}%` : ""}{" "}
-              {t("· pico CPU {maxCpu}%", { maxCpu: Math.round(s.maxCpu) })}
-            </p>
-            <p className="mt-1 text-xs text-foreground/80">{sessionNote(s)}</p>
-          </li>
-        ))}
-      </ul>
     </Panel>
   );
 }

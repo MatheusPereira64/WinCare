@@ -20,10 +20,6 @@ export function shortcutSections(): { title: string; items: Shortcut[] }[] {
       title: t("Geral"),
       items: [
         { keys: [["?"], ["F1"]], action: t("Mostrar os atalhos de teclado") },
-        {
-          keys: [["Ctrl", "K"]],
-          action: t("Pesquisar ferramenta (Reparo, Limpeza, Disco, Sistema, Redes)"),
-        },
         { keys: [["Ctrl", "B"]], action: t("Mostrar ou recolher a barra lateral") },
         { keys: [["Alt", "T"]], action: t("Ir para as notificações") },
         { keys: [["Esc"]], action: t("Fechar diálogo ou barra lateral aberta por cima") },

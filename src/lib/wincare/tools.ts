@@ -682,7 +682,10 @@ export const SHOWN_ELSEWHERE = new Set([
 ]);
 
 export const TOOL_GROUPS: Partial<
-  Record<ToolCategory, { label: string; hint?: string; ids: string[]; compact?: boolean }[]>
+  Record<
+    ToolCategory,
+    { label: string; hint?: string; ids: string[]; compact?: boolean; advanced?: boolean }[]
+  >
 > = {
   repair: [
     {
@@ -714,15 +717,39 @@ export const TOOL_GROUPS: Partial<
       ids: ["sfc", "dism-restore", "chkdsk-fix", "wu-cache"],
     },
   ],
+  cleanup: [
+    {
+      get label() {
+        return t("Outras limpezas");
+      },
+      ids: ["icon-cache", "cleanmgr"],
+    },
+    {
+      get label() {
+        return t("Avançado");
+      },
+      get hint() {
+        return t(
+          "Raramente ajuda: o Windows refaz esses arquivos e os programas abrem mais devagar até lá.",
+        );
+      },
+      advanced: true,
+      ids: ["prefetch"],
+    },
+  ],
   system: [
     // Energia: o desligamento agendado tem card próprio (ShutdownScheduler), com
     // tempo escolhido, contagem e cancelar; os atalhos shutdown-* seguem no catálogo
     // (busca, favoritos) mas não aparecem de novo na tela (ver SHOWN_ELSEWHERE).
     {
       get label() {
-        return t("Consoles do Windows");
+        return t("Avançado: atalhos do Windows");
+      },
+      get hint() {
+        return t("Abrem programas do próprio Windows, para quem já sabe usá-los.");
       },
       compact: true,
+      advanced: true,
       ids: [
         "devmgmt",
         "diskmgmt",

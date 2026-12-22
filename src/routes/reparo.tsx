@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Wrench } from "lucide-react";
+import { FullCheckCard } from "@/components/wincare/FullCheckCard";
 import { ToolSection } from "@/components/wincare/ToolSection";
 
 import { t } from "@/lib/i18n";
@@ -26,6 +27,7 @@ export const Route = createFileRoute("/reparo")({
       icon={Wrench}
       subtitle={t("Correção de arquivos do sistema, imagem do Windows e disco.")}
       categories={["repair"]}
+      leading={<FullCheckCard />}
     />
   ),
 });

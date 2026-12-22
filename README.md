@@ -171,9 +171,11 @@ Se o WinCare instalado estiver aberto, feche-o antes (**Fechar o WinCare** no mi
 
 ## Funcionalidades do app
 
-### Dashboard
+### Início
 
-Visão geral do PC: CPU, memória, disco, uptime, Windows Defender, última atualização e **saúde geral (0–100%)**. **Por que meu PC está lento agora?** mede o PC por cerca de 15 segundos e lista o que está pesando, do maior para o menor impacto, com a ação ao lado ("Google Chrome está usando 6,1 GB de memória" → Encerrar tarefa). **Recomendações** calculadas a partir do que foi medido, ações rápidas, ferramentas favoritas e **Verificação completa** (SFC + DISM + disco em sequência).
+**Verificar meu PC**: um botão mede o que está deixando o computador lento (cerca de 15 segundos), confere discos, inicialização e atualizações e mostra **o que resolver**, do mais grave para o menos grave, com a ação ao lado. A **saúde geral (0–100%)** começa em 100 e perde pontos só por problemas que duram; a tela diz quais.
+
+O menu tem oito telas. **Ferramentas** reúne Reparo, Redes, Sistema, Monitoramento, Agendamento e Logs, para quando algo específico não funciona.
 
 ### Reparo
 
@@ -245,8 +247,6 @@ Histórico das execuções com opção de copiar logs.
 - Barra de progresso e log em tempo real, que continuam ao trocar de página
 - Resultado final e botão **Copiar log**
 - Confirmação antes de ações críticas (configurável)
-
-Atalho global: **Ctrl + K** foca a busca de ferramentas na página atual.
 
 ---
 

@@ -46,7 +46,7 @@ const NOTIFY_ICON: &[u8] = include_bytes!("../icons/icon-96.png");
 const TRAY_ICON_32: &[u8] = include_bytes!("../icons/icon-32.png");
 
 /** Rotas que a bandeja e as notificações podem abrir (nada vindo de fora). */
-const ROUTES: [&str; 10] = [
+const ROUTES: [&str; 14] = [
     "/",
     "/limpeza",
     "/historico",
@@ -56,7 +56,11 @@ const ROUTES: [&str; 10] = [
     "/programas",
     "/sistema",
     "/redes",
-    "/inteligencia",
+    "/gamer",
+    "/ferramentas",
+    "/reparo",
+    "/agendamento",
+    "/inicializacao",
 ];
 
 fn now_ms() -> u64 {

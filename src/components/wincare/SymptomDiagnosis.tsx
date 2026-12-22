@@ -1,10 +1,12 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Stethoscope } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { getNative } from "@/lib/wincare/bridge";
 import { diagnoseSymptom, SYMPTOMS, type Finding } from "@/lib/wincare/intelligence";
 import { handleRovingKeyDown } from "@/lib/wincare/roving";
+import { loadDiskUsageFolders, loadStartupItems } from "@/lib/wincare/systemData";
 import type { Tone } from "@/lib/wincare/tone";
 import { Panel, PanelHeader } from "./Panel";
 import { StatusBadge } from "./StatusBadge";
@@ -29,21 +31,35 @@ const findingLabel = {
   },
 };
 
-export function SymptomDiagnosis({
-  info,
-  startup,
-  folders,
-  processes,
-}: {
-  info: SystemInfo;
-  startup: StartupItem[];
-  folders: DiskUsageFolder[];
-  processes: TopProcess[];
-}) {
+const NONE: never[] = [];
+
+export function SymptomDiagnosis({ info }: { info: SystemInfo }) {
   const [symptom, setSymptom] = useState<string | null>(null);
+  const [data, setData] = useState<{
+    startup: StartupItem[];
+    folders: DiskUsageFolder[];
+    processes: TopProcess[];
+  }>({ startup: NONE, folders: NONE, processes: NONE });
+
+  // Só lê depois do clique num sintoma, e de novo a cada troca.
+  useEffect(() => {
+    if (!symptom) return;
+    let cancelled = false;
+    void Promise.all([
+      loadStartupItems().catch(() => []),
+      loadDiskUsageFolders().catch(() => []),
+      Promise.resolve(getNative()?.topProcesses?.() ?? []).catch(() => []),
+    ]).then(([startup, folders, processes]) => {
+      if (!cancelled) setData({ startup, folders, processes });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [symptom]);
+
   const findings = useMemo<Finding[]>(
-    () => (symptom ? diagnoseSymptom(symptom, { info, startup, folders, processes }) : []),
-    [symptom, info, startup, folders, processes],
+    () => (symptom ? diagnoseSymptom(symptom, { info, ...data }) : []),
+    [symptom, info, data],
   );
 
   return (

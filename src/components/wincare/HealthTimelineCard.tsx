@@ -15,7 +15,9 @@ import {
   type HealthSample,
 } from "@/lib/wincare/intelligence";
 import { intelActions, useIntel } from "@/lib/wincare/intelligenceStore";
-import type { StartupItem, SystemInfo, TopProcess } from "@/lib/wincare/types";
+import { getNative } from "@/lib/wincare/bridge";
+import { loadStartupItems } from "@/lib/wincare/systemData";
+import type { SystemInfo } from "@/lib/wincare/types";
 
 import { t, intlLocale } from "@/lib/i18n";
 function formatWhen(ts: number) {
@@ -82,15 +84,7 @@ function Meter({ label, values, suffix }: { label: string; values: number[]; suf
   );
 }
 
-export function SnapshotCompareCard({
-  info,
-  startup,
-  processes,
-}: {
-  info: SystemInfo;
-  startup: StartupItem[];
-  processes: TopProcess[];
-}) {
+export function SnapshotCompareCard({ info }: { info: SystemInfo }) {
   const health = useHealth();
   const snapshots = useIntel((s) => s.snapshots);
   const [leftId, setLeftId] = useState<string | null>(null);
@@ -100,8 +94,16 @@ export function SnapshotCompareCard({
   const right = snapshots.find((s) => s.id === (rightId || snapshots[0]?.id));
   const rows = useMemo(() => (left && right ? diffSnapshots(left, right) : []), [left, right]);
 
-  const capture = () => {
+  const [busy, setBusy] = useState(false);
+  const capture = async () => {
     if (!health) return;
+    setBusy(true);
+    // Lidos no clique, para a captura ser de agora.
+    const [startup, processes] = await Promise.all([
+      loadStartupItems().catch(() => []),
+      Promise.resolve(getNative()?.topProcesses?.() ?? []).catch(() => []),
+    ]);
+    setBusy(false);
     const snap = snapshotFromState(info, health.score, startup, processes);
     intelActions.addSnapshot(snap);
     toast.success(t("Captura salva"), { description: snap.label });
@@ -119,8 +121,8 @@ export function SnapshotCompareCard({
           <Button
             type="button"
             className="rounded-full"
-            onClick={capture}
-            disabled={info.hostname === "…" || !health}
+            onClick={() => void capture()}
+            disabled={busy || info.hostname === "…" || !health}
           >
             <Camera /> {t("Capturar agora")}
           </Button>

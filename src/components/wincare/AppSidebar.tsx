@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 
 import {
@@ -7,7 +7,6 @@ import {
   SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
-  SidebarGroupLabel,
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
@@ -15,7 +14,13 @@ import {
 } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
 import { getNative, isNative } from "@/lib/wincare/bridge";
-import { NAV_GROUPS, pageShortcutLabel, type NavItem } from "@/lib/wincare/navigation";
+import {
+  activeNavUrl,
+  NAV_ITEMS,
+  pageShortcutLabel,
+  SETTINGS_ITEM,
+  type NavItem,
+} from "@/lib/wincare/navigation";
 import appLogo from "@/assets/wincare-icon.png";
 
 import { t } from "@/lib/i18n";
@@ -23,6 +28,11 @@ export function AppSidebar() {
   const { state, setOpenMobile, isMobile, openOverlay, setOpenOverlay } = useSidebar();
   const collapsed = state === "collapsed";
   const path = useRouterState({ select: (r) => r.location.pathname });
+  const active = activeNavUrl(path);
+  const onNavigate = () => {
+    if (isMobile) setOpenMobile(false);
+    if (openOverlay) setOpenOverlay(false);
+  };
   const [version, setVersion] = useState<string | null>(null);
 
   useEffect(() => {
@@ -31,7 +41,7 @@ export function AppSidebar() {
 
   return (
     <Sidebar collapsible="icon" role="navigation" aria-label={t("Navegação principal")}>
-      {/* Recolhida em janela baixa (1024×640 a 125%), os 14 ícones cabem sem rolar. */}
+      {/* Recolhida em janela baixa (1024×640 a 125%), os ícones cabem sem rolar. */}
       <SidebarContent className="pt-4 short:pt-2.5 short:group-data-[collapsible=icon]:gap-1">
         <div
           className={
@@ -57,69 +67,43 @@ export function AppSidebar() {
           )}
         </div>
 
-        {NAV_GROUPS.map((group) => (
-          <NavGroup
-            key={group.label}
-            label={group.label}
-            items={group.items}
-            path={path}
-            collapsed={collapsed}
-            onNavigate={() => {
-              if (isMobile) setOpenMobile(false);
-              if (openOverlay) setOpenOverlay(false);
-            }}
-          />
-        ))}
+        <NavList items={NAV_ITEMS} active={active} collapsed={collapsed} onNavigate={onNavigate} />
       </SidebarContent>
 
-      {!collapsed && (
-        // Em janelas baixas o cartão informativo cede espaço para a navegação.
-        <SidebarFooter className="px-3 pb-3 short:hidden">
-          <div className="rounded-xl border border-sidebar-border bg-sidebar-accent/40 px-3 py-2">
-            <p className="text-[11px] font-medium text-sidebar-foreground/80">
-              {isNative() ? `WinCare ${version ? `v${version}` : ""}` : t("Modo demonstração")}
-            </p>
-            <p className="text-[10px] text-muted-foreground">
-              {isNative()
-                ? t("Executa comandos reais do Windows")
-                : t("Saídas simuladas no navegador")}
-            </p>
-          </div>
-        </SidebarFooter>
-      )}
+      <SidebarFooter className="px-0 pb-2">
+        <NavList
+          items={[SETTINGS_ITEM]}
+          active={active}
+          collapsed={collapsed}
+          onNavigate={onNavigate}
+        />
+        {!collapsed && (
+          <p className="px-4 text-[11px] text-muted-foreground short:hidden">
+            {isNative() ? `WinCare ${version ? `v${version}` : ""}` : t("Modo demonstração")}
+          </p>
+        )}
+      </SidebarFooter>
     </Sidebar>
   );
 }
 
-function NavGroup({
-  label,
+function NavList({
   items,
-  path,
+  active: activeUrl,
   collapsed,
   onNavigate,
 }: {
-  label: string;
   items: NavItem[];
-  path: string;
+  active: string;
   collapsed: boolean;
   onNavigate: () => void;
 }) {
-  const labelId = useId();
   return (
     <SidebarGroup className="py-1 short:py-0">
-      <SidebarGroupLabel
-        id={labelId}
-        className="text-[10px] font-semibold tracking-widest text-muted-foreground uppercase"
-      >
-        {label}
-      </SidebarGroupLabel>
       <SidebarGroupContent>
-        <SidebarMenu
-          aria-labelledby={labelId}
-          className="short:group-data-[collapsible=icon]:gap-0.5"
-        >
+        <SidebarMenu className="short:group-data-[collapsible=icon]:gap-0.5">
           {items.map((item) => {
-            const active = path === item.url;
+            const active = activeUrl === item.url;
             const shortcut = pageShortcutLabel(item);
             return (
               <SidebarMenuItem key={item.url}>

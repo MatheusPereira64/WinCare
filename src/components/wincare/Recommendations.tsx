@@ -1,41 +1,29 @@
-import { useEffect, useId, useRef, useState, type ComponentType } from "react";
+import { useId, useRef, useState, type ComponentType } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   BellOff,
   CircleAlert,
   ExternalLink,
   Lightbulb,
-  Loader2,
   RotateCcw,
-  ScanSearch,
-  ShieldCheck,
   TriangleAlert,
 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
-import { cn } from "@/lib/utils";
-import { useRevealOnArrival } from "@/lib/wincare/useRevealOnArrival";
 import { isNative, openWindowsTarget } from "@/lib/wincare/bridge";
-
-import { CHECKUP_STEPS, runQuickCheckup, useQuickCheckup } from "@/lib/wincare/quickCheckup";
 import {
   SEVERITY_LABEL,
   type Recommendation,
   type RecommendationDismissal,
   type RecommendationSeverity,
 } from "@/lib/wincare/recommendations";
-import { actions, useStore } from "@/lib/wincare/store";
+import { actions } from "@/lib/wincare/store";
 import type { Tone } from "@/lib/wincare/tone";
-import type { SystemInfo } from "@/lib/wincare/types";
-import { useRecommendations } from "@/lib/wincare/useRecommendations";
 import { IconChip } from "./IconChip";
-import { Panel, PanelHeader } from "./Panel";
-import { EmptyState, LoadingState } from "./States";
 import { StatusBadge } from "./StatusBadge";
 
-import { intlLocale, t, tn } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 const SEVERITY_META: Record<
   RecommendationSeverity,
   { icon: ComponentType<{ className?: string }>; tone: Tone }
@@ -45,14 +33,10 @@ const SEVERITY_META: Record<
   tip: { icon: Lightbulb, tone: "primary" },
 };
 
-const COMPACT_LIMIT = 4;
 const DAY_MS = 86_400_000;
 
-/* Resumo do checkup: anunciado uma vez, mesmo que o card monte de novo depois. */
-let announcedCheckupAt = 0;
-
 /** Leva o foco ao título do card (quando o item focado some da lista). */
-function focusHeading(headingId: string) {
+export function focusHeading(headingId: string) {
   const heading = document.getElementById(headingId);
   if (!heading) return;
   heading.setAttribute("tabindex", "-1");
@@ -65,172 +49,11 @@ function dismissalLabel(d: RecommendationDismissal, now = Date.now()) {
   return days === 1 ? t("Volta amanhã") : t("Volta em {days} dias", { days });
 }
 
-/**
- * Recomendações do motor único. `compact` (Dashboard): até 4 itens e atalho
- * para o resto; `full` (Inteligência): todos, com a lista do que foi adiado.
- */
-export function RecommendationsPanel({
-  variant,
-  info,
-}: {
-  variant: "compact" | "full";
-  info: SystemInfo;
-}) {
-  const { active, hidden, loading } = useRecommendations(info, {
-    deferMs: variant === "full" ? 400 : 0,
-  });
-  const reveal = useRevealOnArrival(loading);
-  const lastCheckupAt = useStore((s) => s.lastCheckupAt);
-  const checkup = useQuickCheckup();
-  const [summary, setSummary] = useState<string | null>(null);
-  const activeRef = useRef(active);
-  useEffect(() => {
-    activeRef.current = active;
-  });
-  const panelRef = useRef<HTMLDivElement>(null);
-  const headingId = useId();
-  const compact = variant === "compact";
-  const shown = compact ? active.slice(0, COMPACT_LIMIT) : active;
-
-  // Fim do checkup: resumo (na tela, para o Narrador e em um toast). Espera um
-  // instante para as leituras novas chegarem às recomendações.
-  useEffect(() => {
-    if (!checkup.finishedAt || checkup.finishedAt === announcedCheckupAt) return;
-    const timer = window.setTimeout(() => {
-      announcedCheckupAt = checkup.finishedAt ?? 0;
-      const list = activeRef.current;
-      const critical = list.filter((r) => r.severity === "critical").length;
-      const text =
-        list.length === 0
-          ? t("Checkup concluído: nada pendente.")
-          : t("Checkup concluído: {plural}{v}.", {
-              plural: tn(list.length, "{n} recomendação", "{n} recomendações"),
-              v: critical ? `, ${tn(critical, "{n} crítica", "{n} críticas")}` : "",
-            });
-      setSummary(text);
-      const note = checkup.failed.length
-        ? t("Não foi possível ler: {toLowerCase}.", {
-            toLowerCase: checkup.failed.join(", ").toLowerCase(),
-          })
-        : undefined;
-      if (critical || checkup.failed.length) toast.warning(text, { description: note });
-      else toast.success(text, { description: note });
-    }, 400);
-    return () => window.clearTimeout(timer);
-  }, [checkup.finishedAt, checkup.failed]);
-
-  // Pedido de foco (fim da introdução): leva o teclado/Narrador ao card.
-  useEffect(() => {
-    if (!checkup.focusRequest) return;
-    const timer = window.setTimeout(() => {
-      panelRef.current?.scrollIntoView({ block: "start" });
-      focusHeading(headingId);
-    }, 250);
-    return () => window.clearTimeout(timer);
-  }, [checkup.focusRequest, headingId]);
-
-  return (
-    <Panel ref={panelRef} aria-labelledby={headingId} role="region">
-      <PanelHeader
-        icon={Lightbulb}
-        size="sm"
-        titleId={headingId}
-        title={t("Recomendações")}
-        description={
-          compact
-            ? undefined
-            : t(
-                "Com base em espaço, proteção, memória, inicialização, atualizações e no histórico de saúde.",
-              )
-        }
-        actions={
-          <>
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              className="rounded-full"
-              disabled={checkup.running}
-              title={t("Lê o estado do PC de novo, sem alterar nada")}
-              onClick={() => {
-                setSummary(null);
-                void runQuickCheckup();
-              }}
-            >
-              {checkup.running ? <Loader2 className="animate-spin" /> : <ScanSearch />}
-              {checkup.running ? t("Fazendo checkup…") : t("Checkup rápido")}
-            </Button>
-            {compact && (active.length > COMPACT_LIMIT || hidden.length > 0) && (
-              <Button asChild variant="ghost" size="sm" className="rounded-full">
-                <Link to="/inteligencia">
-                  {t("Ver todas")}
-                  {active.length > COMPACT_LIMIT && ` (${active.length})`}
-                </Link>
-              </Button>
-            )}
-          </>
-        }
-      />
-
-      <CheckupStatus
-        running={checkup.running}
-        step={checkup.step}
-        summary={summary}
-        lastCheckupAt={lastCheckupAt}
-      />
-
-      {loading ? (
-        <LoadingState label={t("Analisando o computador…")} rows={2} />
-      ) : shown.length === 0 ? (
-        <EmptyState
-          size="sm"
-          tone="success"
-          icon={ShieldCheck}
-          title={t("Nada pendente")}
-          description={t(
-            "Nas medições atuais, espaço, proteção, memória e inicialização estão dentro do esperado.",
-          )}
-        />
-      ) : (
-        <ul
-          className={cn("divide-y divide-border/60", reveal && "animate-content-in")}
-          aria-labelledby={headingId}
-        >
-          {shown.map((rec) => (
-            <RecommendationItem
-              key={rec.id}
-              rec={rec}
-              compact={compact}
-              onGone={(nextFocus) => (nextFocus ? nextFocus.focus() : focusHeading(headingId))}
-            />
-          ))}
-        </ul>
-      )}
-
-      {compact && hidden.length > 0 && (
-        <p className="text-xs text-muted-foreground">
-          {hidden.length === 1
-            ? t("1 recomendação adiada ou ignorada")
-            : t("{length} recomendações adiadas ou ignoradas", { length: hidden.length })}
-          {" — "}
-          <Link to="/inteligencia" className="font-medium text-primary hover:underline">
-            {t("ver em Inteligência")}
-          </Link>
-        </p>
-      )}
-
-      {!compact && hidden.length > 0 && <HiddenRecommendations items={hidden} />}
-    </Panel>
-  );
-}
-
-function RecommendationItem({
+export function RecommendationItem({
   rec,
-  compact,
   onGone,
 }: {
   rec: Recommendation;
-  compact: boolean;
   onGone: (nextFocus: HTMLElement | null) => void;
 }) {
   const [choosing, setChoosing] = useState(false);
@@ -255,7 +78,8 @@ function RecommendationItem({
             v: mode === 1 ? t("1 dia") : t("7 dias"),
           }),
       {
-        description: mode === "ignore" ? t("Restaure quando quiser em Inteligência.") : undefined,
+        description:
+          mode === "ignore" ? t("Restaure quando quiser no fim da lista do Início.") : undefined,
         action: { label: t("Desfazer"), onClick: () => actions.restoreRecommendation(rec.id) },
       },
     );
@@ -270,20 +94,10 @@ function RecommendationItem({
       <IconChip icon={meta.icon} tone={meta.tone} size="sm" />
       <div className="min-w-0 flex-1 basis-56">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <p className="text-sm font-medium">
-            {compact && <span className="sr-only">{SEVERITY_LABEL[rec.severity]}: </span>}
-            {rec.title}
-          </p>
-          {!compact && <StatusBadge tone={meta.tone}>{SEVERITY_LABEL[rec.severity]}</StatusBadge>}
+          <p className="text-sm font-medium">{rec.title}</p>
+          <StatusBadge tone={meta.tone}>{SEVERITY_LABEL[rec.severity]}</StatusBadge>
         </div>
-        <p
-          className={cn(
-            "mt-0.5 text-xs leading-relaxed text-muted-foreground",
-            compact && "line-clamp-2",
-          )}
-        >
-          {rec.detail}
-        </p>
+        <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{rec.detail}</p>
         {choosing && (
           <div
             id={optionsId}
@@ -363,7 +177,7 @@ function RecommendationItem({
           }}
         >
           <BellOff />
-          <span className={compact ? "sr-only" : undefined}>{t("Adiar")}</span>
+          <span className="sr-only">{t("Adiar")}</span>
         </Button>
       </div>
     </li>
@@ -402,7 +216,7 @@ function RecommendationActionButton({ rec }: { rec: Recommendation }) {
   );
 }
 
-function HiddenRecommendations({
+export function HiddenRecommendations({
   items,
 }: {
   items: (Recommendation & { dismissal: RecommendationDismissal })[];
@@ -436,53 +250,5 @@ function HiddenRecommendations({
         ))}
       </ul>
     </details>
-  );
-}
-
-function formatWhen(ts: number) {
-  const date = new Date(ts);
-  const time = date.toLocaleTimeString(intlLocale(), { hour: "2-digit", minute: "2-digit" });
-  const today = new Date();
-  if (date.toDateString() === today.toDateString()) return t("hoje às {time}", { time });
-  return `${date.toLocaleDateString(intlLocale(), { day: "2-digit", month: "2-digit" })} às ${time}`;
-}
-
-/** Progresso e resultado do checkup rápido (anunciados ao Narrador, sem repetir cada %). */
-function CheckupStatus({
-  running,
-  step,
-  summary,
-  lastCheckupAt,
-}: {
-  running: boolean;
-  step: number;
-  summary: string | null;
-  lastCheckupAt: number | null;
-}) {
-  const total = CHECKUP_STEPS.length;
-  const current = CHECKUP_STEPS[Math.min(step, total - 1)];
-  return (
-    <div className="space-y-1.5">
-      <p role="status" className="text-xs text-muted-foreground">
-        {running
-          ? t("Checkup rápido: {label}… ({step} de {total})", {
-              label: current.label.toLowerCase(),
-              step: step + 1,
-              total,
-            })
-          : (summary ??
-            (lastCheckupAt
-              ? t("Último checkup: {lastCheckupAt}.", { lastCheckupAt: formatWhen(lastCheckupAt) })
-              : ""))}
-      </p>
-      {running && (
-        <Progress
-          value={Math.round((step / total) * 100)}
-          className="h-1"
-          aria-label={t("Progresso do checkup rápido")}
-          aria-valuetext={t("Etapa {step} de {total}", { step: step + 1, total })}
-        />
-      )}
-    </div>
   );
 }

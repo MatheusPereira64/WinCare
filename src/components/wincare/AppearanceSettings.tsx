@@ -313,76 +313,81 @@ export function AppearanceSettings() {
           ))}
         </div>
 
-        <div className="grid gap-4 rounded-xl border border-border/60 bg-card/40 p-4 @xl/main:grid-cols-2">
-          <Field label={t("Densidade")}>
-            <ChoiceChips
-              label={t("Densidade")}
-              value={appearance.density}
-              options={[
-                { value: "comfortable", label: t("Confortável") },
-                { value: "compact", label: t("Compacta") },
-              ]}
-              onChange={(density) => set({ density })}
-            />
-          </Field>
-          <Field label={t("Cantos")}>
-            <ChoiceChips
-              label={t("Cantos")}
-              value={appearance.radius}
-              options={[
-                { value: "round", label: t("Arredondados") },
-                { value: "soft", label: t("Suaves") },
-                { value: "square", label: t("Retos") },
-              ]}
-              onChange={(radius) => set({ radius })}
-            />
-          </Field>
-          <Field label={t("Cartões")}>
-            <ChoiceChips
-              label={t("Estilo dos cartões")}
-              value={appearance.cards}
-              options={[
-                { value: "glass", label: t("Com brilho") },
-                { value: "solid", label: t("Sólidos") },
-                { value: "outline", label: t("Só contorno") },
-              ]}
-              onChange={(cards) => set({ cards })}
-            />
-          </Field>
-          <Field label={t("Largura do conteúdo")}>
-            <ChoiceChips
-              label={t("Largura do conteúdo")}
-              value={appearance.width}
-              options={[
-                { value: "limited", label: t("Centralizada") },
-                { value: "full", label: t("Janela toda") },
-              ]}
-              onChange={(width) => set({ width })}
-            />
-          </Field>
-          <Field label={t("Barra lateral")}>
-            <ChoiceChips
-              label={t("Barra lateral")}
-              value={sidebarOpen ? "open" : "icons"}
-              options={[
-                { value: "open", label: t("Expandida") },
-                { value: "icons", label: t("Só ícones") },
-              ]}
-              onChange={(v) => actions.setSidebarOpen(v === "open")}
-            />
-          </Field>
-          <Field label={t("Animações")}>
-            <ChoiceChips
-              label={t("Animações")}
-              value={appearance.motion}
-              options={[
-                { value: "full", label: t("Ligadas") },
-                { value: "reduced", label: t("Desligadas") },
-              ]}
-              onChange={(motion) => set({ motion })}
-            />
-          </Field>
-        </div>
+        <details className="surface-inset px-4 py-3">
+          <summary className="cursor-pointer text-sm font-medium select-none">
+            {t("Ajustes finos do layout")}
+          </summary>
+          <div className="mt-3 grid gap-4 @xl/main:grid-cols-2">
+            <Field label={t("Densidade")}>
+              <ChoiceChips
+                label={t("Densidade")}
+                value={appearance.density}
+                options={[
+                  { value: "comfortable", label: t("Confortável") },
+                  { value: "compact", label: t("Compacta") },
+                ]}
+                onChange={(density) => set({ density })}
+              />
+            </Field>
+            <Field label={t("Cantos")}>
+              <ChoiceChips
+                label={t("Cantos")}
+                value={appearance.radius}
+                options={[
+                  { value: "round", label: t("Arredondados") },
+                  { value: "soft", label: t("Suaves") },
+                  { value: "square", label: t("Retos") },
+                ]}
+                onChange={(radius) => set({ radius })}
+              />
+            </Field>
+            <Field label={t("Cartões")}>
+              <ChoiceChips
+                label={t("Estilo dos cartões")}
+                value={appearance.cards}
+                options={[
+                  { value: "glass", label: t("Com brilho") },
+                  { value: "solid", label: t("Sólidos") },
+                  { value: "outline", label: t("Só contorno") },
+                ]}
+                onChange={(cards) => set({ cards })}
+              />
+            </Field>
+            <Field label={t("Largura do conteúdo")}>
+              <ChoiceChips
+                label={t("Largura do conteúdo")}
+                value={appearance.width}
+                options={[
+                  { value: "limited", label: t("Centralizada") },
+                  { value: "full", label: t("Janela toda") },
+                ]}
+                onChange={(width) => set({ width })}
+              />
+            </Field>
+            <Field label={t("Barra lateral")}>
+              <ChoiceChips
+                label={t("Barra lateral")}
+                value={sidebarOpen ? "open" : "icons"}
+                options={[
+                  { value: "open", label: t("Expandida") },
+                  { value: "icons", label: t("Só ícones") },
+                ]}
+                onChange={(v) => actions.setSidebarOpen(v === "open")}
+              />
+            </Field>
+            <Field label={t("Animações")}>
+              <ChoiceChips
+                label={t("Animações")}
+                value={appearance.motion}
+                options={[
+                  { value: "full", label: t("Ligadas") },
+                  { value: "reduced", label: t("Desligadas") },
+                ]}
+                onChange={(motion) => set({ motion })}
+              />
+            </Field>
+          </div>
+        </details>
       </Section>
 
       <div className="flex justify-end">

@@ -192,7 +192,7 @@ const check = (name, ok, detail) => {
     );
     check(
       "O próprio WinCare não vira causa",
-      !slow.causes.some((c) => /wincare|msedgewebview2|wmiprvse/.test(c.id)),
+      !slow.causes.some((c) => /(:|-)wincare$|msedgewebview2|wmiprvse/.test(c.id)),
       slow.causes.map((c) => c.id).join(", "),
     );
     const svc = await call("slowCheckEndApp", "svchost");
@@ -209,15 +209,16 @@ const check = (name, ok, detail) => {
     check("Segunda vez: pede para medir de novo", !again.ok);
 
     // Telas.
-    await page.click('a[href$="/inteligencia"]');
-    await page.waitForFunction(() => document.body.innerText.includes("Perfis e jogos"), null, {
+    await page.click('a[href$="/ferramentas"]');
+    await page.click('main a[href$="/sistema"]');
+    await page.waitForFunction(() => document.body.innerText.includes("Perfil de energia"), null, {
       timeout: 30_000,
     });
-    await page.click("text=Perfis e jogos");
     await sleep(2000);
-    const intel = await page.evaluate(() => document.body.innerText);
-    check("Tela Inteligência", !/Ainda não disponível/.test(intel));
-    await page.click('a[href$="/monitoramento"]');
+    const system = await page.evaluate(() => document.body.innerText);
+    check("Tela Sistema com os perfis de energia", !/Ainda não disponível/.test(system));
+    await page.click('a[href$="/ferramentas"]');
+    await page.click('main a[href$="/monitoramento"]');
     await sleep(4000);
     const monitor = await page.evaluate(() => document.body.innerText);
     check("Tela Monitoramento (lista de processos)", !/Ainda não disponível/.test(monitor));

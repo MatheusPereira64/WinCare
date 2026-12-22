@@ -182,7 +182,8 @@ const check = (name, ok, detail) => {
     check("Apagar o histórico", cleared.ok && cleared.events === 0);
 
     // 3. Agendamento.
-    await page.click('a[href$="/agendamento"]');
+    await page.click('a[href$="/ferramentas"]');
+    await page.click('main a[href$="/agendamento"]');
     await page.waitForFunction(() => document.body.innerText.includes("Execuções recentes"), null, {
       timeout: 20_000,
     });

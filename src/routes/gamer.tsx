@@ -35,7 +35,7 @@ function GamerPage() {
   const header = (
     <PageHeader
       icon={Gamepad2}
-      title={t("Gamer")}
+      title={t("Jogos")}
       subtitle={t(
         "FPS e temperaturas enquanto você joga, o histórico das partidas e o Windows pronto para jogar.",
       )}
@@ -50,7 +50,7 @@ function GamerPage() {
             icon={Gamepad2}
             title={t("Esta versão do WinCare não mede jogos")}
             description={t(
-              "A aba Gamer precisa da versão mais nova do WinCare. Atualize em Configurações para ver o FPS, as partidas e o Modo Jogo.",
+              "A tela Jogos precisa da versão mais nova do WinCare. Atualize em Configurações para ver o FPS, as partidas e o Modo Jogo.",
             )}
           />
         </Panel>

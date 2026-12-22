@@ -23,45 +23,37 @@ Toda ação do catálogo (Reparo, Limpeza, Disco, Sistema, Redes) tem:
 - Resultado final e **Copiar log**
 - Confirmação antes de ações críticas (pode desligar em Configurações)
 - Elevação via UAC quando a ferramenta exige administrador
-- Favoritar (estrela) — aparece no Dashboard
-- Busca na página atual (**Ctrl + K**)
+- Favoritar (estrela) — aparece em Ferramentas
 
 ---
 
 ## Telas
 
-### 1. Dashboard (`/`)
+### 1. Início (`/`)
 
 Visão geral do PC, atualizada a cada poucos segundos.
 
 - Anel de **saúde geral (0–100%)**: começa em 100 e perde pontos só por problemas que duram (disco com defeito ou cheio, sem antivírus, inicialização pesada, Windows desatualizado, temporários, bateria gasta). Uso momentâneo de processador e memória não conta. Embaixo aparece **o que tirou pontos** e o que não deu para verificar
-- **Por que meu PC está lento agora?** — um botão mede o PC por cerca de 15 segundos (sem administrador) e lista as causas do maior para o menor impacto, cada uma com a ação sugerida:
+- **Verificar meu PC** — um botão só: mede a lentidão por cerca de 15 segundos (sem administrador) e lê de novo discos, inicialização, pastas e rotinas. Não altera nada. O resultado entra em **O que resolver**: até 3 problemas, do mais grave para o menos grave, cada um com a ação ao lado (“Ver todos” mostra o resto). Causas de lentidão que a medição encontra:
   - **Programas pesando:** processador e memória por programa, somando todos os processos dele ("Google Chrome está usando 6,1 GB de memória (34 processos)" → **Encerrar tarefa**, com confirmação, fecha o programa inteiro como no Gerenciador de Tarefas). Memória de programa só vira causa quando a memória do PC está apertada (≥ 85% usada, memória comprometida ≥ 90% ou o Windows paginando) ou quando um programa sozinho passa de 35% dela
   - **Memória quase cheia** → Otimizar memória; **disco ocupado** ≥ 70% do tempo, com quem mais lê e grava; **Windows Update**, **antivírus** e **indexação** trabalhando (explica que passa sozinho, sem "Encerrar"); processos do Windows pesados (sem "Encerrar")
   - **Temperatura** ≥ 85 °C de CPU ou GPU, **processador abaixo de 60% da velocidade** com trabalho a fazer (economia de energia, bateria, calor), **disco do sistema quase cheio** e **PC ligado há 7 dias ou mais**
-  - A própria medição (o PowerShell e as consultas ao WMI) sai da conta. Sem causa encontrada, diz "Nada pesando agora" com o que foi medido — nunca inventa problema
+  - A própria medição (o PowerShell e as consultas ao WMI) sai da conta. Sem causa encontrada, diz "Nada deixando o PC lento agora" com o que foi medido — nunca inventa problema
   - "Encerrar tarefa" só aceita um programa da última medição, confere o nome de cada processo na hora e nunca encerra processos do Windows
-- CPU, memória, disco C:, tempo ligado (uptime)
-- Status do **Windows Defender**
-- **Bateria** (só em notebooks): saúde em % e nível, com atalho para os detalhes em Sistema
+- CPU, memória, disco C: e tempo ligado (uptime)
 - Última atualização do Windows
 - Hostname, sistema e build
-- Ferramentas **favoritas**
-- **Verificação completa:** SFC → DISM CheckHealth → DISM ScanHealth → DISM RestoreHealth → chkdsk (somente leitura), em sequência
-- **Relatório de diagnóstico** em `.txt` (sistema, discos, pastas, inicialização com recomendações e histórico)
-- Mini linha do tempo de saúde e **recomendações** (as 4 mais importantes, com ação direta e “Adiar”; “Ver todas” leva à Inteligência)
-- **O que o WinCare já fez:** resumo dos últimos 30 dias (espaço liberado, programas removidos, reparos e a saúde antes → agora), com atalho para o Histórico
+- **Recomendações:** motor único para o app todo — espaço por unidade, SMART, Defender, temperatura, memória, inicialização pesada ou com programas novos, Windows Update atrasado, temporários, CPU, queda de saúde, PC sem reiniciar e manutenção sem agendamento. Cada uma pode ser **adiada por 1 ou 7 dias** ou **ignorada** (com “Desfazer”); as escondidas ficam em “Adiadas e ignoradas”, no fim da lista, com “Restaurar”. Regras completas em [design-system.md](design-system.md#5-recomendações)
 
-### 2. Inteligência (`/inteligencia`)
+### 2. Ferramentas (`/ferramentas`)
 
-Camada analítica do WinCare — usa métricas, boot e disco do próprio PC.
+Para quando algo específico não funciona. Leva a Reparo, Redes, Sistema, Monitoramento, Agendamento e Logs; dentro delas, o topo da janela tem o caminho de volta.
 
-- **Linha do tempo da saúde:** amostras de saúde, CPU e RAM (~10 min) enquanto o app está aberto
-- **Recomendações:** motor único para o app todo — espaço por unidade, SMART, Defender, temperatura, memória, inicialização pesada ou com programas novos, Windows Update atrasado, temporários, CPU, queda de saúde, PC sem reiniciar e manutenção sem agendamento. Cada uma pode ser **adiada por 1 ou 7 dias** ou **ignorada** (com “Desfazer”); as escondidas ficam em “Adiadas e ignoradas”, com “Restaurar”. Regras completas em [design-system.md](design-system.md#5-recomendações)
 - **Diagnóstico por sintoma:** “PC lento”, “jogo travando”, “esquenta”, “sem espaço”, “demora para ligar”, “internet ruim”
-- **Snapshots antes/depois:** capture o estado e compare saúde, RAM, disco e itens no boot
-- **Perfis:** Equilibrado, Jogos, Trabalho e Bateria — mudam o plano de energia do Windows
-- **Sessões de jogo:** detecta processo conhecido ou GPU alta e registra médias de CPU/RAM/GPU
+- Ferramentas **favoritas**
+- **Relatório de diagnóstico** em `.txt` (sistema, discos, pastas, inicialização com recomendações e histórico)
+
+O que era da antiga tela Inteligência: a linha do tempo da saúde e as **capturas antes/depois** estão em Histórico; os **perfis de energia** (Equilibrado, Jogos, Trabalho e Bateria), em Sistema. As partidas ficam só na tela Jogos. A **Verificação completa** (SFC → DISM CheckHealth → DISM ScanHealth → DISM RestoreHealth → chkdsk somente leitura) está em Reparo.
 
 ### 3. Monitoramento (`/monitoramento`)
 
@@ -138,7 +130,7 @@ Bateria, dispositivos com problema, atalhos das consoles do Windows e energia.
 - **Capacidade ao longo do tempo:** gráfico mês a mês (até 24 meses, recomeçando quando a bateria foi trocada), com dica ao passar o mouse e versão em tabela.
 - **Relatório completo:** gera o relatório HTML do Windows na pasta de dados do app e abre no navegador.
 - **Dicas de energia**, só quando se aplicam: bateria fraca (sugere conferir o relatório), desgaste acima de 10 pontos por ano, muitos ciclos, quase sempre na tomada (limite de carga do fabricante), plano de alto desempenho ligado na bateria e autonomia curta. Os botões das dicas só abrem páginas do Windows (`ms-settings:powersleep`, `ms-settings:batterysaver-usagedetails`) — nada muda sozinho.
-- Bateria abaixo de 60% também vira recomendação ("Bateria muito desgastada") no Dashboard e na Inteligência.
+- Bateria abaixo de 60% também vira recomendação ("Bateria muito desgastada") no Início.
 
 | Ferramenta                  | O que faz                                     | Risco    |
 | --------------------------- | --------------------------------------------- | -------- |
@@ -185,7 +177,6 @@ O “antes e depois”: quanto o WinCare já ajudou este PC.
 - **Gráfico semana a semana** (segunda a domingo): espaço liberado, número de manutenções ou saúde média; 4 semanas no período de 7 dias, 5 no de 30 e 13 no de 90. **Ver como tabela** mostra os mesmos números em uma tabela
 - **Linha do tempo** agrupada por dia (Hoje, Ontem, data), com filtros (Limpezas, Programas, Reparos, Outros), selos **Agendada** e **Falhou**, espaço liberado, horário e duração
 - **Exportar** o período em **CSV** (Excel em português: ponto e vírgula, vírgula decimal, acentos corretos) ou **JSON** (totais, eventos e saúde diária); **Apagar** o histórico com confirmação
-- Também no Dashboard: card “O que o WinCare já fez” com o resumo dos últimos 30 dias
 
 O que entra no histórico (gravado pelo processo principal com o resultado real): limpeza de navegadores/apps, temporários, Prefetch, pastas do Disco e Lixeira; programas desinstalados e sobras removidas; SFC, DISM, CHKDSK, cache do Windows Update, cache de ícones e reparos de rede; rotinas agendadas; itens tirados da inicialização; otimização de memória; pontos de restauração. Consultas (ping, ipconfig /all…) e UAC recusado não entram. A saúde é registrada enquanto o app está aberto (no máximo uma leitura a cada 5 minutos, guardada como média do dia).
 
@@ -205,7 +196,7 @@ Preferências neste computador (localStorage).
 - **Idioma:** português (Brasil), inglês ou espanhol — primeiro painel da tela e primeiro passo da introdução. Cada opção aparece no próprio idioma. Ver [Idiomas](#idiomas)
 - **Aparência:** tema claro / escuro e **tamanho da interface** (zoom de 80% a 200%, salvo neste computador; também por Ctrl +, Ctrl −, Ctrl 0 e Ctrl + roda do mouse)
 - Confirmar comandos críticos
-- Verificação automática ao abrir o app e a cada 2 horas (não ao entrar no Dashboard)
+- Verificação automática ao abrir o app e a cada 2 horas (não ao entrar no Início)
 - **Bandeja e alertas** (app desktop): manter na bandeja ao fechar a janela, abrir com o Windows minimizado na bandeja, avisar sobre problemas importantes (escolha quais), última leitura de cada verificação, **Verificar agora**, **Testar notificação** e silenciar por 24 horas — detalhes em [Bandeja e alertas](#bandeja-e-alertas-desktop)
 - **Atualizações:** consultar tags/releases no GitHub, popup ao abrir se houver versão nova, download automático no ZIP instalado, abrir página de releases
 - Atalhos de teclado
@@ -270,9 +261,9 @@ Avisa sobre problemas importantes mesmo com a janela fechada, sem incomodar.
 | Windows Update atrasado      | 45 dias ou mais sem instalar atualizações                                                                                                                             | atualização recente                      | 6 h                                                          | 7 dias                                                                           |
 
 - **Sem ser chato:** um aviso por problema (problema que some e volta cedo não avisa de novo), no máximo uma notificação a cada 10 minutos (vários problemas viram uma só), nada nos primeiros 2 minutos do app (5 quando abre com o Windows), nada enquanto a janela do WinCare está em foco (o painel de recomendações já mostra) e nada com os avisos silenciados. O estado fica salvo: reiniciar o PC não repete o aviso. Os limites de disco e temperatura são mais altos que os das recomendações porque a notificação interrompe
-- Clicar na notificação abre o WinCare na página que resolve (Disco, Limpeza, Monitoramento ou Dashboard)
-- **Disco com problema** também vira recomendação no Dashboard (uma por disco: crítica em Risco de falha), então com a janela em foco o aviso aparece ali. Os contadores SMART de "Ver detalhes" (temperatura, desgaste, erros) continuam só na tela Disco: pedem administrador e o monitor nunca pede
-- Com a janela escondida ou minimizada, o app para as leituras da interface (Dashboard, processos, jogos); em segundo plano só o monitor leve do processo principal roda
+- Clicar na notificação abre o WinCare na página que resolve (Disco, Limpeza, Monitoramento, Jogos ou Início)
+- **Disco com problema** também vira recomendação no Início (uma por disco: crítica em Risco de falha), então com a janela em foco o aviso aparece ali. Os contadores SMART de "Ver detalhes" (temperatura, desgaste, erros) continuam só na tela Disco: pedem administrador e o monitor nunca pede
+- Com a janela escondida ou minimizada, o app para as leituras da interface (Início, processos, jogos); em segundo plano só o monitor leve do processo principal roda
 - **Tamanho do painel da bandeja:** dá para diminuir o painel arrastando a borda de cima (altura), a da esquerda (largura) ou o canto; pelo botão "Painel compacto" do rodapé (volta com "Tamanho padrão"); ou com as setas do teclado no canto (Shift anda mais, Home volta ao padrão). Vai de 300 × 320 até o tamanho padrão (392 × 720) e fica guardado. Baixo, o painel esconde os gráficos e a recomendação; estreito, os cartões ficam mais enxutos.
 - **Memória na bandeja:** a janela fechada para a bandeja sai da memória depois de 10 minutos escondida, se nada estiver rodando (abrir de novo volta na mesma tela); o painel da bandeja só é carregado quando o mouse passa sobre o ícone e também sai depois de 10 minutos escondido.
 
@@ -288,7 +279,6 @@ Avisa sobre problemas importantes mesmo com a janela fechada, sem incomodar.
 No WinCare em Electron a janela travava ao abrir uma aba por dois motivos (as regras continuam):
 
 1. `<input>` / `<select>` nativos e Dialog Radix (foco / overlay). Use botões/presets e `ConfirmModal`.
-2. Na Inteligência: `listStartup` (ícones), `diskUsage` e `topProcesses` no mount — IPC no processo principal. A aba não dispara isso ao entrar.
 
 - Várias ferramentas (SFC, DISM, Prefetch, Winsock…) pedem administrador
 - UAC por comando, ou o app inteiro elevado (botão **Executar como admin** ou botão direito no exe → Executar como administrador)
@@ -305,10 +295,9 @@ No WinCare em Electron a janela travava ao abrir uma aba por dois motivos (as re
 
 | Atalho                      | Ação                                                                                                      |
 | --------------------------- | --------------------------------------------------------------------------------------------------------- |
-| **Alt + 1 … 9**             | Abre as páginas na ordem da barra lateral (Dashboard … Agendamento)                                       |
+| **Alt + 1 … 8**             | Abre as páginas na ordem da barra lateral (Início … Histórico)                                            |
 | **Alt + 0**                 | Abre as Configurações                                                                                     |
 | **?** ou **F1**             | Mostra a lista de atalhos (também no botão de teclado da barra superior e em Exibir → Atalhos de teclado) |
-| **Ctrl + K**                | Foca a busca de ferramentas na página atual                                                               |
 | **Ctrl + B**                | Recolhe / expande a barra lateral (em janela estreita, abre por cima do conteúdo)                         |
 | **Ctrl + +** / **Ctrl + −** | Aumenta / diminui o zoom da interface (app desktop; também Ctrl + roda do mouse)                          |
 | **Ctrl + 0**                | Volta o zoom para 100%                                                                                    |
@@ -332,24 +321,24 @@ No WinCare em Electron a janela travava ao abrir uma aba por dois motivos (as re
 - Tudo funciona só com o teclado: link “Pular para o conteúdo” no primeiro Tab, foco sempre visível (também nos temas de contraste do Windows), ordem de Tab seguindo a tela
 - Ao trocar de página o foco vai para o título (o Narrador anuncia a página) e o título da janela muda
 - Diálogos prendem o foco, deixam o resto do app inerte para o Narrador, fecham com Esc e devolvem o foco ao botão que os abriu; o mesmo vale para a barra lateral aberta por cima
-- Grupos de escolha são `radiogroup` e as seções da Inteligência são abas (`tablist`); barras de progresso têm nome e valor; gráficos têm resumo em texto; operações longas anunciam início e fim
+- Grupos de escolha são `radiogroup` e as seções das Configurações são abas (`tablist`); barras de progresso têm nome e valor; gráficos têm resumo em texto; operações longas anunciam início e fim
 - Contraste AA (4,5:1 em texto, 3:1 em contornos de controles e foco) nos temas escuro e claro
 
 ---
 
 ## Mapa rápido das rotas
 
-| Rota             | Tela                                                         |
-| ---------------- | ------------------------------------------------------------ |
-| `/`              | Dashboard                                                    |
-| `/monitoramento` | Monitoramento                                                |
-| `/inteligencia`  | Inteligência (saúde, recomendações, sintomas, perfis, jogos) |
-| `/reparo`        | Reparo                                                       |
-| `/limpeza`       | Limpeza                                                      |
-| `/disco`         | Disco                                                        |
-| `/inicializacao` | Inicialização                                                |
-| `/sistema`       | Sistema                                                      |
-| `/redes`         | Redes                                                        |
-| `/historico`     | Histórico de manutenção (antes e depois)                     |
-| `/logs`          | Logs                                                         |
-| `/configuracoes` | Configurações                                                |
+| Rota             | Tela                                                     |
+| ---------------- | -------------------------------------------------------- |
+| `/`              | Início                                                   |
+| `/ferramentas`   | Ferramentas (leva às telas abaixo que não estão no menu) |
+| `/monitoramento` | Monitoramento                                            |
+| `/reparo`        | Reparo                                                   |
+| `/limpeza`       | Limpeza                                                  |
+| `/disco`         | Disco                                                    |
+| `/inicializacao` | Inicialização                                            |
+| `/sistema`       | Sistema                                                  |
+| `/redes`         | Redes                                                    |
+| `/historico`     | Histórico de manutenção (antes e depois)                 |
+| `/logs`          | Logs                                                     |
+| `/configuracoes` | Configurações                                            |

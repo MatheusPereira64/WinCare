@@ -1,33 +1,23 @@
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 
-import { getNative, isNative, SIMULATED_STARTUP } from "@/lib/wincare/bridge";
+import { getNative, SIMULATED_STARTUP } from "@/lib/wincare/bridge";
 import {
-  detectGameProcess,
   detectStartupChanges,
   mergeStartupWatch,
   sampleFromSystem,
 } from "@/lib/wincare/intelligence";
 import { useHealth } from "@/lib/wincare/health";
 import { getIntelState, hydrateIntelligence, intelActions } from "@/lib/wincare/intelligenceStore";
-import type { TopProcess } from "@/lib/wincare/types";
 import { pageHidden } from "@/lib/wincare/pageVisibility";
 import { useSystemInfo } from "@/lib/wincare/useSystem";
 
-const SIM_PROCESSES: TopProcess[] = [
-  { name: "chrome", pid: 1204, cpu: 18, memMb: 890 },
-  { name: "cs2", pid: 5510, cpu: 44, memMb: 2100 },
-];
-
 /**
- * Roda no layout raiz: grava saúde, detecta boot novo e sessões de jogo
- * mesmo quando a aba Inteligência não está aberta.
+ * Roda no layout raiz: grava a saúde e detecta programa novo na
+ * inicialização, em qualquer tela.
  */
 export function IntelligenceCollector() {
   const info = useSystemInfo(8000);
   const score = useHealth()?.score ?? null;
-  const idleTicks = useRef(0);
-  const infoRef = useRef(info);
-  infoRef.current = info;
 
   useEffect(() => {
     hydrateIntelligence();
@@ -65,62 +55,6 @@ export function IntelligenceCollector() {
       cancelled = true;
       window.clearTimeout(t);
       window.clearInterval(id);
-    };
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-    let inFlight = false;
-    const tickGames = async () => {
-      if (inFlight) return;
-      inFlight = true;
-      const snapshot = infoRef.current;
-      const native = getNative();
-      let processes: TopProcess[];
-      try {
-        processes = native?.topProcesses
-          ? await native.topProcesses()
-          : isNative()
-            ? []
-            : SIM_PROCESSES;
-      } catch {
-        processes = [];
-      } finally {
-        inFlight = false;
-      }
-      if (cancelled) return;
-      const game = detectGameProcess(processes, snapshot.gpuUsage);
-      const active = getIntelState().activeSession;
-      if (game) {
-        idleTicks.current = 0;
-        if (active && active.game === game) {
-          intelActions.tickSession(
-            snapshot.cpuUsage,
-            snapshot.memoryUsage,
-            snapshot.gpuUsage ?? null,
-          );
-        } else {
-          intelActions.startSession(
-            game,
-            snapshot.cpuUsage,
-            snapshot.memoryUsage,
-            snapshot.gpuUsage ?? null,
-          );
-        }
-      } else if (active) {
-        idleTicks.current += 1;
-        if (idleTicks.current >= 3) intelActions.endSession();
-      }
-    };
-    // Na bandeja não acompanha jogos: o processo principal fica leve.
-    const id = window.setInterval(() => {
-      if (!pageHidden()) void tickGames();
-    }, 15000);
-    const first = window.setTimeout(() => void tickGames(), 5000);
-    return () => {
-      cancelled = true;
-      window.clearInterval(id);
-      window.clearTimeout(first);
     };
   }, []);
 

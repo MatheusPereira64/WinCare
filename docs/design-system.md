@@ -93,7 +93,7 @@ usageTone(92); // "danger"  (≥ 90 danger, ≥ 75 warning, senão primary)
 | `ChoiceChips`                                                 | `ChoiceChips.tsx`        | Escolha única (radiogroup). `variant="letter"` para filtro A–Z                                                                                |
 | `LoadingState` / `ErrorState` / `EmptyState` / `ResourceView` | `States.tsx`             | Os três estados de conteúdo (seção 4)                                                                                                         |
 | `ModalShell` / `ConfirmModal`                                 | `ConfirmModal.tsx`       | Diálogos (foco preso, Esc, app inerte para o Narrador)                                                                                        |
-| `RecommendationsPanel`                                        | `Recommendations.tsx`    | Recomendações, `variant="compact"` (Dashboard) ou `"full"` (Inteligência)                                                                     |
+| `ProblemsPanel`                                               | `ProblemsPanel.tsx`      | O que resolver: recomendações + causas da última verificação, 3 por vez                                                                       |
 | `HistoryTotals` / `WeeklyChart` / `HistoryTimeline`           | `MaintenanceHistory.tsx` | Tela Histórico: totais do período, gráfico semanal (com “Ver como tabela”) e linha do tempo agrupada por dia                                  |
 | `surface-inset` (classe)                                      | `styles.css`             | Caixa rebaixada dentro de um card                                                                                                             |
 
@@ -175,10 +175,9 @@ const resource = useResource(loadPrograms, {
 
 ## 5. Recomendações
 
-Um motor (`src/lib/wincare/recommendations.ts`), um hook (`useRecommendations`) e um componente (`RecommendationsPanel`).
+Um motor (`src/lib/wincare/recommendations.ts`), um hook (`useRecommendations`) e um componente (`ProblemsPanel`).
 
-- **Dashboard:** `variant="compact"` — até 4 itens, detalhe em 2 linhas, atalho “Ver todas”.
-- **Inteligência:** `variant="full"` — todos os itens, selo de severidade em texto e a seção **Adiadas e ignoradas** com “Restaurar”.
+O painel (`ProblemsPanel`, no Início) junta as recomendações com as causas da última verificação (`mergeProblems`): mostra 3, “Ver todos” abre o resto, e **Adiadas e ignoradas** fica no fim com “Restaurar”.
 
 ### Regras
 
@@ -232,7 +231,7 @@ Botão **Checkup rápido** no card de Recomendações (e no fim da introdução)
 `FirstRunWizard`, 4 passos num diálogo: **Boas-vindas** (o que o WinCare faz e o que nunca faz), **Preferências** (interruptores de `PreferenceSwitches`, valem na hora), **Limpeza semanal** (sugere domingo às 12:00, com dia e horário ajustáveis; se já houver rotina, mostra qual) e **Modo administrador** (o que é, as duas formas de usar e o estado atual).
 
 - Aparece para quem nunca abriu o app (sem estado salvo). Quem já usava uma versão anterior não vê; qualquer um pode rever em **Configurações → Introdução**.
-- Pular, Esc ou concluir marca como vista (`onboardingDone`). Clicar fora não fecha. “Concluir e fazer checkup rápido” vai ao Dashboard e roda o checkup com o foco no resultado.
+- Pular, Esc ou concluir marca como vista (`onboardingDone`). Clicar fora não fecha. “Concluir e verificar meu PC” vai ao Início e roda a verificação com o foco no resultado.
 - Enquanto ela está aberta, o aviso de versão nova e o aviso de problemas ao abrir esperam — nunca dois diálogos ao mesmo tempo.
 - O texto de “o que ele nunca faz” é uma promessa: antes de mudar o comportamento do app (ex.: nova consulta à internet), atualize esse passo.
 
@@ -263,7 +262,7 @@ Glossário:
 | administrador · permissão de administrador        | admin · elevação · privilégios elevados             |
 | sobreposição (overlay)                            | overlay sozinho                                     |
 | app desktop                                       | Electron · Tauri · nativo                           |
-| Dashboard, Inteligência, Limpeza…                 | nomes diferentes dos da barra lateral               |
+| Início, Ferramentas, Limpeza…                     | nomes diferentes dos da barra lateral               |
 
 ---
 

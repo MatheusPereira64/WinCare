@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AgendamentoRouteImport } from './routes/agendamento'
 import { Route as ConfiguracoesRouteImport } from './routes/configuracoes'
 import { Route as DiscoRouteImport } from './routes/disco'
+import { Route as FerramentasRouteImport } from './routes/ferramentas'
 import { Route as GamerRouteImport } from './routes/gamer'
 import { Route as HistoricoRouteImport } from './routes/historico'
 import { Route as InicializacaoRouteImport } from './routes/inicializacao'
@@ -46,6 +47,11 @@ const ConfiguracoesRoute = ConfiguracoesRouteImport.update({
 const DiscoRoute = DiscoRouteImport.update({
   id: '/disco',
   path: '/disco',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FerramentasRoute = FerramentasRouteImport.update({
+  id: '/ferramentas',
+  path: '/ferramentas',
   getParentRoute: () => rootRouteImport,
 } as any)
 const GamerRoute = GamerRouteImport.update({
@@ -124,6 +130,7 @@ export interface FileRoutesByFullPath {
   '/agendamento': typeof AgendamentoRoute
   '/configuracoes': typeof ConfiguracoesRoute
   '/disco': typeof DiscoRoute
+  '/ferramentas': typeof FerramentasRoute
   '/gamer': typeof GamerRoute
   '/historico': typeof HistoricoRoute
   '/inicializacao': typeof InicializacaoRoute
@@ -144,6 +151,7 @@ export interface FileRoutesByTo {
   '/agendamento': typeof AgendamentoRoute
   '/configuracoes': typeof ConfiguracoesRoute
   '/disco': typeof DiscoRoute
+  '/ferramentas': typeof FerramentasRoute
   '/gamer': typeof GamerRoute
   '/historico': typeof HistoricoRoute
   '/inicializacao': typeof InicializacaoRoute
@@ -165,6 +173,7 @@ export interface FileRoutesById {
   '/agendamento': typeof AgendamentoRoute
   '/configuracoes': typeof ConfiguracoesRoute
   '/disco': typeof DiscoRoute
+  '/ferramentas': typeof FerramentasRoute
   '/gamer': typeof GamerRoute
   '/historico': typeof HistoricoRoute
   '/inicializacao': typeof InicializacaoRoute
@@ -187,6 +196,7 @@ export interface FileRouteTypes {
     | '/agendamento'
     | '/configuracoes'
     | '/disco'
+    | '/ferramentas'
     | '/gamer'
     | '/historico'
     | '/inicializacao'
@@ -207,6 +217,7 @@ export interface FileRouteTypes {
     | '/agendamento'
     | '/configuracoes'
     | '/disco'
+    | '/ferramentas'
     | '/gamer'
     | '/historico'
     | '/inicializacao'
@@ -227,6 +238,7 @@ export interface FileRouteTypes {
     | '/agendamento'
     | '/configuracoes'
     | '/disco'
+    | '/ferramentas'
     | '/gamer'
     | '/historico'
     | '/inicializacao'
@@ -248,6 +260,7 @@ export interface RootRouteChildren {
   AgendamentoRoute: typeof AgendamentoRoute
   ConfiguracoesRoute: typeof ConfiguracoesRoute
   DiscoRoute: typeof DiscoRoute
+  FerramentasRoute: typeof FerramentasRoute
   GamerRoute: typeof GamerRoute
   HistoricoRoute: typeof HistoricoRoute
   InicializacaoRoute: typeof InicializacaoRoute
@@ -292,6 +305,13 @@ declare module '@tanstack/react-router' {
       path: '/disco'
       fullPath: '/disco'
       preLoaderRoute: typeof DiscoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ferramentas': {
+      id: '/ferramentas'
+      path: '/ferramentas'
+      fullPath: '/ferramentas'
+      preLoaderRoute: typeof FerramentasRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/gamer': {
@@ -400,6 +420,7 @@ const rootRouteChildren: RootRouteChildren = {
   AgendamentoRoute: AgendamentoRoute,
   ConfiguracoesRoute: ConfiguracoesRoute,
   DiscoRoute: DiscoRoute,
+  FerramentasRoute: FerramentasRoute,
   GamerRoute: GamerRoute,
   HistoricoRoute: HistoricoRoute,
   InicializacaoRoute: InicializacaoRoute,

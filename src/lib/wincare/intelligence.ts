@@ -42,19 +42,6 @@ export interface StartupWatchItem {
   enabled: boolean;
 }
 
-export interface GamingSession {
-  id: string;
-  game: string;
-  startedAt: number;
-  endedAt?: number;
-  samples: number;
-  avgCpu: number;
-  avgGpu: number | null;
-  avgRam: number;
-  maxCpu: number;
-  maxGpu: number | null;
-}
-
 export interface StorageFileHit {
   path: string;
   name: string;
@@ -84,7 +71,8 @@ export type AppPath =
   | "/inicializacao"
   | "/sistema"
   | "/redes"
-  | "/inteligencia"
+  | "/gamer"
+  | "/historico"
   | "/agendamento";
 
 export interface SymptomDef {
@@ -213,9 +201,6 @@ export const PROFILE_META: Record<ProfileId, { title: string; detail: string; pl
     },
   };
 
-const GAME_PROCESS_RE =
-  /\b(cs2|csgo|valorant|league of legends|leagueclient|fortniteclient|rocketleague|gta5|gtav|rdr2|minecraft|javaw|overwatch|apexlegends|cod\.exe|modernwarfare|warzone|eldenring|cyberpunk|dota2|pubg|rainbowsix|destiny2|wow|wowclassic|starfield|palworld|helldivers|thefinals|robloxplayer|genshin|zenlesszonezero)\b/i;
-
 const OVERLAY_RE = /\b(discord|overwolf|nvidia share|rtss|msi afterburner|steamwebhelper)\b/i;
 
 export function sampleFromSystem(info: SystemInfo, health: number): HealthSample {
@@ -257,30 +242,6 @@ export function snapshotFromState(
     defender: defenderText(info),
     topProcess: top?.[0]?.name,
   };
-}
-
-export function detectGameProcess(processes: TopProcess[], gpuUsage: number | null | undefined) {
-  const named = processes.find((p) => GAME_PROCESS_RE.test(p.name));
-  if (named) return named.name;
-  if ((gpuUsage ?? 0) >= 45) {
-    const heavy = processes.find(
-      (p) =>
-        p.cpu > 12 &&
-        !/^(dwm|csrss|system|idle|explorer|wincare|chrome|msedge|code|discord|steam)$/i.test(
-          p.name,
-        ),
-    );
-    if (heavy) return heavy.name;
-  }
-  return null;
-}
-
-export function sessionNote(session: GamingSession) {
-  if (session.avgRam >= 85) return t("RAM alta durante o jogo — feche o navegador e overlays.");
-  if ((session.maxGpu ?? 0) >= 95) return t("GPU no limite. Reduza qualidade ou limite FPS.");
-  if (session.avgCpu >= 80) return t("CPU saturada. Feche apps em segundo plano.");
-  if (session.samples >= 4) return t("Sessão estável. Sem gargalo evidente nos sensores.");
-  return t("Amostra curta — jogue uns minutos com o WinCare aberto para um relatório melhor.");
 }
 
 export function diagnoseSymptom(
@@ -364,8 +325,8 @@ export function diagnoseSymptom(
               "Placa de vídeo no teto. Baixe qualidade gráfica ou ative gerador de quadros com cuidado.",
             )
           : t("GPU não parece saturada neste instante — abra o jogo com o WinCare ao fundo."),
-      href: "/inteligencia",
-      action: t("Perfil Jogos"),
+      href: "/gamer",
+      action: t("Ver Jogos"),
     });
     findings.push({
       id: "vram-ram",
@@ -425,7 +386,7 @@ export function diagnoseSymptom(
       detail: t(
         "Em notebook, Alto desempenho esquenta mais. Use Bateria se estiver longe da tomada.",
       ),
-      href: "/inteligencia",
+      href: "/sistema",
       action: t("Ver perfis"),
     });
   }

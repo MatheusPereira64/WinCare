@@ -322,7 +322,7 @@ export function buildRecommendations(input: RecommendationInput): Recommendation
         detail: t(
           "O índice de saúde caiu em relação às medições anteriores. Veja o que mudou na linha do tempo.",
         ),
-        action: { label: t("Ver histórico"), to: "/inteligencia" },
+        action: { label: t("Ver histórico"), to: "/historico" },
       });
     }
   }

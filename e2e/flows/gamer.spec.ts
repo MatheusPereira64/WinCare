@@ -6,8 +6,8 @@ test.describe("Gamer (jogo de demonstração)", () => {
   });
 
   test("menu leva à aba e o painel ao vivo mostra o jogo", async ({ page }) => {
-    await expect(page.getByRole("heading", { level: 1, name: "Gamer" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Gamer" })).toHaveAttribute("aria-current", "page");
+    await expect(page.getByRole("heading", { level: 1, name: "Jogos" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Jogos" })).toHaveAttribute("aria-current", "page");
     const live = page.locator("[data-wincare-gamer-live]");
     await expect(live.getByRole("heading", { name: "Counter-Strike 2" })).toBeVisible();
     await expect(live.getByTestId("gamer-fps")).toHaveText(/^\d{3}$/);

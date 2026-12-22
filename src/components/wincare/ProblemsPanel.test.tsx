@@ -1,13 +1,20 @@
 import type { ReactNode } from "react";
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import type { SlowCheckResult } from "@/lib/wincare/slowCheck";
-import { SlowPcCheck } from "./SlowPcCheck";
+import { runPcCheck } from "@/lib/wincare/pcCheck";
+import type { SystemInfo } from "@/lib/wincare/types";
+import { ProblemsPanel } from "./ProblemsPanel";
 
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ children, to }: { children: ReactNode; to: string }) => <a href={to}>{children}</a>,
+}));
+
+// Aqui só interessam as causas medidas; as recomendações têm teste próprio.
+vi.mock("@/lib/wincare/useRecommendations", () => ({
+  useRecommendations: () => ({ active: [], hidden: [], loading: false }),
 }));
 
 const WAIT = { timeout: 3000 };
@@ -73,19 +80,21 @@ function installNative(result: SlowCheckResult) {
   return api;
 }
 
-describe("SlowPcCheck", () => {
-  it("mede, lista as causas na ordem e encerra o app com confirmação", async () => {
-    const user = userEvent.setup();
-    const api = installNative(RESULT);
-    render(<SlowPcCheck />);
-    await user.click(screen.getByRole("button", { name: "Descobrir o motivo" }));
+const INFO = {} as SystemInfo;
+const LIST = { name: "O que resolver" };
 
-    const list = await screen.findByRole(
-      "list",
-      { name: "Causas da lentidão, da maior para a menor" },
-      WAIT,
-    );
-    const items = within(list).getAllByRole("listitem");
+async function check(result: SlowCheckResult) {
+  const api = installNative(result);
+  render(<ProblemsPanel info={INFO} />);
+  await act(() => runPcCheck());
+  return api;
+}
+
+describe("ProblemsPanel", () => {
+  it("lista as causas na ordem e encerra o app com confirmação", async () => {
+    const user = userEvent.setup();
+    const api = await check(RESULT);
+    const items = within(screen.getByRole("list", LIST)).getAllByRole("listitem");
     expect(items.map((li) => li.querySelector("p")?.textContent)).toEqual([
       "Google Chrome está usando 6,1 GB de memória",
       "Memória quase cheia: 91% em uso",
@@ -113,34 +122,37 @@ describe("SlowPcCheck", () => {
     await user.click(within(items[1]).getByRole("button", { name: "Otimizar memória" }));
     expect(api.optimizeMemory).toHaveBeenCalledOnce();
     expect(await within(items[1]).findByText("Feito", undefined, WAIT)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Medir de novo" })).toBeInTheDocument();
+  });
+
+  it("mostra três problemas e o resto a pedido", async () => {
+    const user = userEvent.setup();
+    const extra = {
+      ...RESULT.causes[2],
+      id: "disk",
+      kind: "disk" as const,
+      title: "Disco ocupado",
+    };
+    await check({ ...RESULT, causes: [...RESULT.causes, extra] });
+    expect(screen.getAllByRole("listitem")).toHaveLength(3);
+    await user.click(screen.getByRole("button", { name: "Ver todos (4)" }));
+    expect(screen.getAllByRole("listitem")).toHaveLength(4);
+    expect(screen.getByRole("button", { name: "Mostrar menos" })).toBeInTheDocument();
   });
 
   it("cancelar a confirmação não encerra nada", async () => {
     const user = userEvent.setup();
-    const api = installNative(RESULT);
-    render(<SlowPcCheck />);
-    await user.click(screen.getByRole("button", { name: "Descobrir o motivo" }));
-    await user.click(
-      (await screen.findAllByRole("button", { name: "Encerrar tarefa: Google Chrome" }, WAIT))[0],
-    );
+    const api = await check(RESULT);
+    await user.click(screen.getAllByRole("button", { name: "Encerrar tarefa: Google Chrome" })[0]);
     await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancelar" }));
     expect(api.slowCheckEndApp).not.toHaveBeenCalled();
   });
 
-  it("sem causas: diz que nada está pesando; falha: explica", async () => {
-    const user = userEvent.setup();
-    installNative({ ok: true, causes: [], summary: { ...RESULT.summary!, cpuPct: 8 } });
-    const { unmount } = render(<SlowPcCheck />);
-    await user.click(screen.getByRole("button", { name: "Descobrir o motivo" }));
-    expect(await screen.findByText("Nada pesando agora", undefined, WAIT)).toBeInTheDocument();
-    unmount();
+  it("sem causas: diz que nada deixa o PC lento; falha: não inventa medição", async () => {
+    await check({ ok: true, causes: [], summary: { ...RESULT.summary!, cpuPct: 8 } });
+    expect(screen.getByText(/Nada deixando o PC lento agora\./)).toBeInTheDocument();
 
     installNative({ ok: false, reason: "read-failed", causes: [] });
-    render(<SlowPcCheck />);
-    await user.click(screen.getByRole("button", { name: "Descobrir o motivo" }));
-    expect(
-      await screen.findByText("Não foi possível medir agora", undefined, WAIT),
-    ).toBeInTheDocument();
+    await act(() => runPcCheck());
+    expect(screen.queryByText(/Medido por/)).not.toBeInTheDocument();
   });
 });

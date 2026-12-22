@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ChoiceChips } from "@/components/wincare/ChoiceChips";
 import { ConfirmModal } from "@/components/wincare/ConfirmModal";
+import { HealthTimelineCard, SnapshotCompareCard } from "@/components/wincare/HealthTimelineCard";
 import {
   HistoryTimeline,
   HistoryTotals,
@@ -35,6 +36,8 @@ import {
   type TimelineFilter,
 } from "@/lib/wincare/history";
 import { FILTER_LABEL, historyReportHtml, reportFileName } from "@/lib/wincare/historyReport";
+import { useIntel } from "@/lib/wincare/intelligenceStore";
+import { useSystemInfo } from "@/lib/wincare/useSystem";
 import { useMaintenanceHistory, type LoadedHistory } from "@/lib/wincare/useMaintenanceHistory";
 
 import { t, intlLocale } from "@/lib/i18n";
@@ -85,6 +88,8 @@ function HistoryPage() {
   const [exporting, setExporting] = useState<ExportFormat | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
   const data = resource.data;
+  const info = useSystemInfo(8000);
+  const samples = useIntel((s) => s.samples);
 
   const periodEvents = useMemo(
     () => (data ? summarizePeriod(data, days, data.loadedAt).events : []),
@@ -264,6 +269,9 @@ function HistoryPage() {
           />
         )}
       </ResourceView>
+
+      <HealthTimelineCard samples={samples} />
+      <SnapshotCompareCard info={info} />
 
       <ConfirmModal
         open={confirmClear}

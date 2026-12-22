@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 
 import {
   getNative,
@@ -123,24 +123,4 @@ export function loadDiskHealth(): Promise<DiskHealthResult | null> {
 
 export function loadBattery(): Promise<BatteryReport> {
   return cached("battery", loadBatteryReport);
-}
-
-/**
- * Relatório de bateria compartilhado (Dashboard). null enquanto carrega ou se
- * a leitura falhar — quem usa trata como "sem bateria" e não mostra nada.
- */
-export function useBatteryReport(): BatteryReport | null {
-  const [report, setReport] = useState<BatteryReport | null>(null);
-  const dataVersion = useSystemDataVersion();
-  useEffect(() => {
-    let cancelled = false;
-    void loadBattery().then(
-      (value) => !cancelled && setReport(value),
-      () => !cancelled && setReport(null),
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [dataVersion]);
-  return report;
 }

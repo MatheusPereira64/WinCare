@@ -14,7 +14,7 @@ test("atualizar todos continua fora de Programas e termina com o resumo", async 
   await page
     .getByRole("navigation")
     .first()
-    .getByRole("link", { name: "Dashboard", exact: true })
+    .getByRole("link", { name: "Início", exact: true })
     .click();
   await page.clock.runFor(8_000);
   const toast = page.getByText("Atualizações de programas: 3 atualizados, 1 falhou");

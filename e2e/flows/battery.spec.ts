@@ -39,12 +39,3 @@ test.describe("Sistema → Bateria (notebook de demonstração)", () => {
     await expect(page.getByText("O relatório completo abre no app para Windows.")).toBeVisible();
   });
 });
-
-test("Dashboard: resumo da bateria leva aos detalhes em Sistema", async ({ page }) => {
-  await openRoute(page, "/");
-  const tile = page.getByRole("link", { name: /^Bateria: 87% de saúde, Boa · 412 ciclos/ });
-  await expect(tile).toBeVisible();
-  await tile.click();
-  await expect(page.getByRole("heading", { level: 1, name: "Sistema" })).toBeVisible();
-  await expect(page.locator("[data-wincare-battery]")).toBeVisible();
-});

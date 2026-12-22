@@ -4,7 +4,6 @@ import { isNative } from "./bridge";
 import { HEALTH_MODEL } from "./health";
 import {
   seedHealthHistory,
-  type GamingSession,
   type HealthSample,
   type ProfileId,
   type StartupWatchItem,
@@ -17,8 +16,8 @@ interface IntelState {
   snapshots: SystemSnapshot[];
   startupKnown: StartupWatchItem[];
   startupNewIds: string[];
-  sessions: GamingSession[];
-  activeSession: GamingSession | null;
+  /** Partidas gravadas por versões antigas: ficam guardadas (hoje a tela Jogos registra as suas). */
+  sessions: unknown[];
   profile: ProfileId;
   lastStorageScan: StorageScan | null;
   lastFolderBytes: Record<string, number>;
@@ -41,7 +40,6 @@ const initial: IntelState = {
   startupKnown: [],
   startupNewIds: [],
   sessions: [],
-  activeSession: null,
   profile: "balanced",
   lastStorageScan: null,
   lastFolderBytes: {},
@@ -69,7 +67,6 @@ function emit() {
           startupKnown: state.startupKnown.slice(-80),
           startupNewIds: state.startupNewIds.slice(0, 20),
           sessions: state.sessions.slice(0, MAX_SESSIONS),
-          activeSession: state.activeSession,
           profile: state.profile,
           lastStorageScan: state.lastStorageScan
             ? {
@@ -173,51 +170,6 @@ export const intelActions = {
     setState({
       lastStorageScan: scan,
       lastFolderBytes: folderBytes ?? state.lastFolderBytes,
-    });
-  },
-  startSession(game: string, cpu: number, ram: number, gpu: number | null) {
-    if (state.activeSession && state.activeSession.game === game) return;
-    if (state.activeSession) intelActions.endSession();
-    const session: GamingSession = {
-      id: `gs-${Date.now()}`,
-      game,
-      startedAt: Date.now(),
-      samples: 1,
-      avgCpu: cpu,
-      avgRam: ram,
-      avgGpu: gpu,
-      maxCpu: cpu,
-      maxGpu: gpu,
-    };
-    setState({ activeSession: session });
-  },
-  tickSession(cpu: number, ram: number, gpu: number | null) {
-    const cur = state.activeSession;
-    if (!cur) return;
-    const n = cur.samples + 1;
-    const avgGpu =
-      gpu == null && cur.avgGpu == null
-        ? null
-        : Math.round((((cur.avgGpu ?? 0) * cur.samples + (gpu ?? 0)) / n) * 10) / 10;
-    setState({
-      activeSession: {
-        ...cur,
-        samples: n,
-        avgCpu: Math.round(((cur.avgCpu * cur.samples + cpu) / n) * 10) / 10,
-        avgRam: Math.round(((cur.avgRam * cur.samples + ram) / n) * 10) / 10,
-        avgGpu,
-        maxCpu: Math.max(cur.maxCpu, cpu),
-        maxGpu: gpu == null ? cur.maxGpu : Math.max(cur.maxGpu ?? 0, gpu),
-      },
-    });
-  },
-  endSession() {
-    const cur = state.activeSession;
-    if (!cur) return;
-    const finished = { ...cur, endedAt: Date.now() };
-    setState({
-      activeSession: null,
-      sessions: [finished, ...state.sessions].slice(0, MAX_SESSIONS),
     });
   },
 };

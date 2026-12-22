@@ -221,7 +221,7 @@ export function batteryTips(report: BatteryReport, summary: BatterySummary): Bat
       tone: "warning",
       title: t("Alto desempenho ligado na bateria"),
       detail: t(
-        'O plano "{name}" mantém o processador acelerado e gasta a carga mais rápido. O Equilibrado acelera só quando precisa — troque em Energia e bateria ou no perfil "Bateria" da página Inteligência.',
+        'O plano "{name}" mantém o processador acelerado e gasta a carga mais rápido. O Equilibrado acelera só quando precisa — troque em Energia e bateria ou no perfil "Bateria" da página Sistema.',
         { name: report.activePlan?.name },
       ),
       action: {

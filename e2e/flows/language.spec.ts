@@ -37,10 +37,8 @@ test.describe("primeira abertura", () => {
 
   test("segue o idioma do sistema (aqui, espanhol)", async ({ page }) => {
     await openRoute(page, "/");
-    await expect(page.getByRole("heading", { level: 1, name: "Panel" })).toBeVisible();
-    await expect(
-      page.getByRole("region", { name: "¿Por qué mi PC está lento ahora?" }),
-    ).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Inicio" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Revisar mi PC" })).toBeVisible();
     await expect(page.locator("html")).toHaveAttribute("lang", "es-ES");
   });
 });

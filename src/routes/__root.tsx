@@ -37,7 +37,7 @@ import { FirstRunWizard } from "@/components/wincare/FirstRunWizard";
 import { TrayBridge } from "@/components/wincare/TrayBridge";
 import { ProgramUpdateWatcher } from "@/components/wincare/ProgramUpdateWatcher";
 import { KeyboardShortcuts, ShortcutsButton } from "@/components/wincare/KeyboardShortcuts";
-import { pageTitle as pageTitleFor } from "@/lib/wincare/navigation";
+import { isToolPage, pageTitle as pageTitleFor } from "@/lib/wincare/navigation";
 import { INERT_MARKER } from "@/lib/wincare/useFocusTrap";
 import { initLocale, t, useLocale } from "@/lib/i18n";
 
@@ -53,7 +53,7 @@ function NotFoundComponent() {
         description={t("Esta tela não existe ou foi movida.")}
         action={
           <Button asChild size="sm">
-            <Link to="/">{t("Voltar ao Dashboard")}</Link>
+            <Link to="/">{t("Voltar ao Início")}</Link>
           </Button>
         }
       />
@@ -166,7 +166,7 @@ function RunningIndicator() {
   const first = runs[0].tool;
   return (
     <Link
-      to={first.id === "full-check" ? "/" : CATEGORY_PAGE[first.category]}
+      to={CATEGORY_PAGE[first.category]}
       title={runs.map((r) => r.tool.name).join(", ")}
       className="animate-fade-in flex max-w-40 min-w-0 items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-xs font-medium text-primary hover:bg-primary/15 @2xl/topbar:max-w-64"
     >
@@ -217,6 +217,19 @@ function TopBar() {
             <span className="hidden text-muted-foreground/40 @md/topbar:inline" aria-hidden>
               /
             </span>
+            {isToolPage(pathname) && (
+              <>
+                <Link
+                  to="/ferramentas"
+                  className="shrink-0 rounded-sm text-sm text-muted-foreground hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden"
+                >
+                  {t("Ferramentas")}
+                </Link>
+                <span className="text-muted-foreground/40" aria-hidden>
+                  /
+                </span>
+              </>
+            )}
             <span className="truncate text-sm text-muted-foreground">{pageTitle}</span>
           </>
         )}
@@ -439,17 +452,6 @@ function AppRoot() {
   useEffect(() => {
     hydrateStore();
     hydrateIntelligence();
-  }, []);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        document.querySelector<HTMLInputElement>("[data-wincare-search]")?.focus();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
   }, []);
 
   return (
