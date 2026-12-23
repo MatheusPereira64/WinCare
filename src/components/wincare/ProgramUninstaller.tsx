@@ -577,7 +577,8 @@ export function UninstallWizard({
     }
     setChanged(true);
     setLeftovers(out.items);
-    setSelected(new Set(out.items.map((i) => i.id)));
+    // Nada vem marcado: apagar é escolha de quem usa.
+    setSelected(new Set());
     setStage(out.items.length ? "leftovers" : "done");
   };
 
@@ -676,7 +677,10 @@ export function UninstallWizard({
               disabled={selected.size === 0}
               onClick={() => void remove()}
             >
-              <Trash2 /> {tn(selected.size, "Remover {n} item", "Remover {n} itens")}
+              <Trash2 />{" "}
+              {selected.size === 0
+                ? t("Remover selecionados")
+                : tn(selected.size, "Remover {n} item", "Remover {n} itens")}
               {selectedBytes > 0 && ` (${formatBytes(selectedBytes)})`}
             </Button>
           </>
@@ -778,13 +782,30 @@ export function UninstallWizard({
 
       {stage === "leftovers" && (
         <>
-          <p>
-            {tn(
-              leftovers.length,
-              "Encontramos {n} item com o nome deste programa. Revise antes de remover e desmarque o que quiser manter.",
-              "Encontramos {n} itens com o nome deste programa. Revise antes de remover e desmarque o que quiser manter.",
-            )}
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="min-w-0 flex-1 basis-64">
+              {tn(
+                leftovers.length,
+                "Encontramos {n} item com o nome deste programa. Marque se quiser remover.",
+                "Encontramos {n} itens com o nome deste programa. Marque o que quer remover.",
+              )}
+            </p>
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              className="rounded-full"
+              onClick={() =>
+                setSelected(
+                  selected.size === leftovers.length
+                    ? new Set()
+                    : new Set(leftovers.map((i) => i.id)),
+                )
+              }
+            >
+              {selected.size === leftovers.length ? t("Desmarcar todos") : t("Selecionar todos")}
+            </Button>
+          </div>
           <ul className="space-y-2">
             {leftovers.map((item) => (
               <LeftoverRow

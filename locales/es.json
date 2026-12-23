@@ -45,7 +45,7 @@
   " Última: {ts}.": " Última: {ts}.",
   "% da carga original · tracejado = 100% (nova)": "% de la carga original · discontinua = 100 % (nueva)",
   "% da pasta": "% de la carpeta",
-  "( {sizeBytes}) vai para a Lixeira do Windows. Se precisar, dá para restaurar de lá. Arquivos do Windows e de programas nunca são removidos.": "( {sizeBytes}) va a la Papelera de reciclaje de Windows. Si hace falta, se puede restaurar desde allí. Los archivos de Windows y de programas nunca se eliminan.",
+  "({sizeBytes}) vai para a Lixeira do Windows. Se precisar, dá para restaurar de lá. Arquivos do Windows e de programas nunca são removidos.": "({sizeBytes}) va a la Papelera de reciclaje de Windows. Si hace falta, se puede restaurar desde allí. Los archivos de Windows y de programas nunca se eliminan.",
   "(esta semana)": "(esta semana)",
   "(estimativa)": "(estimación)",
   "(mudança: {subject})": "(cambio: {subject})",
@@ -2436,8 +2436,8 @@
   "ontem": "ayer",
   "ou": "o",
   "para a Lixeira": "a la Papelera de reciclaje",
-  "para a Lixeira ( {selectedBytes})": "a la Papelera de reciclaje ( {selectedBytes})",
-  "para a Lixeira ( {selectedBytes}). Em cada grupo pelo menos um arquivo continua no PC.": "a la Papelera de reciclaje ( {selectedBytes}). En cada grupo queda al menos un archivo en el PC.",
+  "para a Lixeira ({selectedBytes})": "a la Papelera de reciclaje ({selectedBytes})",
+  "para a Lixeira ({selectedBytes}). Em cada grupo pelo menos um arquivo continua no PC.": "a la Papelera de reciclaje ({selectedBytes}). En cada grupo queda al menos un archivo en el PC.",
   "para a Lixeira ({removeBytes} ). As outras continuam onde estão.": "a la Papelera de reciclaje ({removeBytes} ). Las demás se quedan donde están.",
   "pesada": "pesado",
   "por escolha: não é defeito.": "por elección: no es un defecto.",
@@ -3390,5 +3390,8 @@
   "Escolha o problema e siga os passos.": "Elige el problema y sigue los pasos.",
   "Proteção, aparelhos e energia do seu PC.": "Protección, dispositivos y energía de tu PC.",
   "Não deu para confirmar o seu antivírus": "No se pudo confirmar tu antivirus",
-  "O que ela pode fazer": "Lo que puede hacer"
+  "O que ela pode fazer": "Lo que puede hacer",
+  "Encontramos {n} item com o nome deste programa. Marque se quiser remover.": "Encontramos {n} elemento con el nombre de este programa. Márcalo si quieres eliminarlo.",
+  "Encontramos {n} itens com o nome deste programa. Marque o que quer remover.": "Encontramos {n} elementos con el nombre de este programa. Marca lo que quieras eliminar.",
+  "Remover selecionados": "Eliminar seleccionados"
 }

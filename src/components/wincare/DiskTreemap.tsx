@@ -347,7 +347,7 @@ export function DiskTreemap({ version, onChanged }: { version: number; onChanged
         <p className="text-sm text-muted-foreground">
           <strong className="text-foreground">{selected?.name}</strong>{" "}
           {t(
-            "( {sizeBytes}) vai para a Lixeira do Windows. Se precisar, dá para restaurar de lá. Arquivos do Windows e de programas nunca são removidos.",
+            "({sizeBytes}) vai para a Lixeira do Windows. Se precisar, dá para restaurar de lá. Arquivos do Windows e de programas nunca são removidos.",
             { sizeBytes: formatBytes(selected?.sizeBytes ?? 0) },
           )}
         </p>

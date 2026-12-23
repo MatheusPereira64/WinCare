@@ -36,7 +36,9 @@ test("desinstalar programa e remover sobras", async ({ page }) => {
   await dialog.getByRole("button", { name: /Abrir desinstalador/ }).click();
 
   const remove = dialog.getByRole("button", { name: /^Remover/ });
-  await expect(remove).toBeVisible({ timeout: 10_000 });
+  // As sobras aparecem sem nada marcado.
+  await expect(remove).toBeDisabled({ timeout: 10_000 });
+  await dialog.getByRole("button", { name: "Selecionar todos" }).click();
   await remove.click();
   await expect(dialog.getByRole("button", { name: /Concluir|Fechar/ })).toBeVisible({
     timeout: 10_000,

@@ -26,6 +26,9 @@ import { t, tn } from "@/lib/i18n";
 type Keep = "newest" | "oldest";
 type MinSize = "1mb" | "10mb" | "100mb";
 
+const sameSet = (a: Set<string>, b: Set<string>) =>
+  a.size === b.size && [...a].every((id) => b.has(id));
+
 /** Marca para remover todas as cópias menos a que fica (mais nova ou mais antiga). */
 function selectionFor(groups: DuplicateGroup[], keep: Keep) {
   const ids = new Set<string>();
@@ -63,10 +66,24 @@ export function DuplicateFinder({
 
   const groups = useMemo(() => state?.groups ?? [], [state]);
 
-  // Seleção padrão: tudo menos a cópia que fica.
+  // Nada vem marcado. Quando a lista muda, só sai da seleção o que não existe mais.
   useEffect(() => {
-    setSelected(selectionFor(groups, keep));
-  }, [groups, keep]);
+    const ids = new Set(groups.flatMap((g) => g.files.map((f) => f.id)));
+    setSelected((prev) => {
+      const next = [...prev].filter((id) => ids.has(id));
+      return next.length === prev.size ? prev : new Set(next);
+    });
+  }, [groups]);
+
+  /** Tudo menos a cópia que fica em cada grupo. */
+  const extras = useMemo(() => selectionFor(groups, keep), [groups, keep]);
+  const allSelected = sameSet(selected, extras);
+
+  const changeKeep = (next: Keep) => {
+    // Com tudo marcado, a marcação acompanha a troca; escolhas à mão ficam como estão.
+    if (selected.size && allSelected) setSelected(selectionFor(groups, next));
+    setKeep(next);
+  };
 
   const start = async () => {
     const out = await duplicatesStart(minSize);
@@ -74,6 +91,7 @@ export function DuplicateFinder({
       toast.error(t("Não foi possível procurar duplicados."), { description: out.reason });
       return;
     }
+    setSelected(new Set());
     setState(out);
     void poll();
   };
@@ -117,6 +135,7 @@ export function DuplicateFinder({
         );
       }
       if (out.failed.length) toast.warning(out.failed[0].reason);
+      setSelected(new Set());
       onChanged();
       void poll();
     } finally {
@@ -210,8 +229,17 @@ export function DuplicateFinder({
                   { value: "newest", label: t("A mais nova") },
                   { value: "oldest", label: t("A mais antiga") },
                 ]}
-                onChange={setKeep}
+                onChange={changeKeep}
               />
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                className="rounded-full"
+                onClick={() => setSelected(allSelected ? new Set() : extras)}
+              >
+                {allSelected ? t("Desmarcar todos") : t("Selecionar todos")}
+              </Button>
             </div>
           </div>
 
@@ -303,11 +331,17 @@ export function DuplicateFinder({
               onClick={() => setConfirm(true)}
             >
               {trashing ? <Loader2 className="animate-spin" /> : <Trash2 />}
-              {t("Mover {size}", { size: selected.size })}{" "}
-              {selected.size === 1 ? t("cópia") : t("cópias")}{" "}
-              {t("para a Lixeira ( {selectedBytes})", {
-                selectedBytes: formatBytes(selectedBytes),
-              })}
+              {selected.size === 0 ? (
+                t("Mover para a Lixeira")
+              ) : (
+                <>
+                  {t("Mover {size}", { size: selected.size })}{" "}
+                  {selected.size === 1 ? t("cópia") : t("cópias")}{" "}
+                  {t("para a Lixeira ({selectedBytes})", {
+                    selectedBytes: formatBytes(selectedBytes),
+                  })}
+                </>
+              )}
             </Button>
           </div>
         </>
@@ -323,7 +357,7 @@ export function DuplicateFinder({
         <p className="text-sm text-muted-foreground">
           {tn(selected.size, "{n} cópia vai", "{n} cópias vão")}{" "}
           {t(
-            "para a Lixeira ( {selectedBytes}). Em cada grupo pelo menos um arquivo continua no PC.",
+            "para a Lixeira ({selectedBytes}). Em cada grupo pelo menos um arquivo continua no PC.",
             { selectedBytes: formatBytes(selectedBytes) },
           )}
         </p>

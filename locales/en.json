@@ -45,7 +45,7 @@
   " Última: {ts}.": " Last: {ts}.",
   "% da carga original · tracejado = 100% (nova)": "% of the original charge · dashed = 100% (new)",
   "% da pasta": "% of the folder",
-  "( {sizeBytes}) vai para a Lixeira do Windows. Se precisar, dá para restaurar de lá. Arquivos do Windows e de programas nunca são removidos.": "( {sizeBytes}) goes to the Windows Recycle Bin. If needed, you can restore it from there. Windows and program files are never removed.",
+  "({sizeBytes}) vai para a Lixeira do Windows. Se precisar, dá para restaurar de lá. Arquivos do Windows e de programas nunca são removidos.": "({sizeBytes}) goes to the Windows Recycle Bin. If needed, you can restore it from there. Windows and program files are never removed.",
   "(esta semana)": "(this week)",
   "(estimativa)": "(estimate)",
   "(mudança: {subject})": "(change: {subject})",
@@ -2436,8 +2436,8 @@
   "ontem": "yesterday",
   "ou": "or",
   "para a Lixeira": "to the Recycle Bin",
-  "para a Lixeira ( {selectedBytes})": "to the Recycle Bin ( {selectedBytes})",
-  "para a Lixeira ( {selectedBytes}). Em cada grupo pelo menos um arquivo continua no PC.": "to the Recycle Bin ( {selectedBytes}). In each group at least one file stays on the PC.",
+  "para a Lixeira ({selectedBytes})": "to the Recycle Bin ({selectedBytes})",
+  "para a Lixeira ({selectedBytes}). Em cada grupo pelo menos um arquivo continua no PC.": "to the Recycle Bin ({selectedBytes}). In each group at least one file stays on the PC.",
   "para a Lixeira ({removeBytes} ). As outras continuam onde estão.": "to the Recycle Bin ({removeBytes} ). The others stay where they are.",
   "pesada": "heavy",
   "por escolha: não é defeito.": "by choice: not a defect.",
@@ -3390,5 +3390,8 @@
   "Escolha o problema e siga os passos.": "Choose the problem and follow the steps.",
   "Proteção, aparelhos e energia do seu PC.": "Your PC's protection, devices and power.",
   "Não deu para confirmar o seu antivírus": "Could not confirm your antivirus",
-  "O que ela pode fazer": "What it can do"
+  "O que ela pode fazer": "What it can do",
+  "Encontramos {n} item com o nome deste programa. Marque se quiser remover.": "We found {n} item with this program's name. Check it if you want to remove it.",
+  "Encontramos {n} itens com o nome deste programa. Marque o que quer remover.": "We found {n} items with this program's name. Check what you want to remove.",
+  "Remover selecionados": "Remove selected"
 }
