@@ -579,7 +579,7 @@ export interface GameSummary {
 }
 
 /** Partidas de cada jeito para a comparação do Modo Jogo valer alguma coisa. */
-export const MIN_COMPARE = 3;
+const MIN_COMPARE = 3;
 
 const weightedFps = (list: GameSession[]) => {
   const minutes = list.reduce((a, s) => a + Math.max(s.minutes, 0.1), 0);
