@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { computeHealth, HEALTHY_FROM } from "./health";
+import { computeHealth, healthyAreas, HEALTHY_FROM } from "./health";
 import type { Recommendation, RecommendationSeverity } from "./recommendations";
 
 const rec = (id: string, severity: RecommendationSeverity): Recommendation => ({
@@ -54,5 +54,23 @@ describe("computeHealth", () => {
     ]);
     expect(h.factors.map((f) => f.points)).toEqual([21, 10, 4]);
     expect(h.score).toBe(65);
+  });
+
+  it("diz para quanto a nota vai ao resolver cada problema", () => {
+    const h = computeHealth([rec("boot-heavy", "critical"), rec("disk-E:", "warning")]);
+    expect(h.score).toBe(71);
+    expect(h.factors.map((f) => f.after)).toEqual([92, 79]);
+    // Dois discos cheios batem no limite: resolver um devolve só parte.
+    const full = computeHealth([rec("disk-C:", "critical"), rec("disk-D:", "critical")]);
+    expect(full.score).toBe(65);
+    expect(full.factors.map((f) => f.after)).toEqual([75, 75]);
+  });
+
+  it("separa o que está bem do que tirou pontos e do que não foi lido", () => {
+    const h = computeHealth(
+      [rec("boot-heavy", "critical"), rec("disk-E:", "warning"), rec("disk-health:x", "warning")],
+      ["antivirus"],
+    );
+    expect(healthyAreas(h)).toEqual(["windowsUpdate", "tempFiles"]);
   });
 });

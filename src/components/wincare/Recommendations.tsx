@@ -66,6 +66,10 @@ function subjectIcon(rec: Recommendation) {
   }
 }
 
+export function RecommendationIcon({ rec, size }: { rec: Recommendation; size?: "sm" | "md" }) {
+  return <IconChip icon={subjectIcon(rec)} tone={SEVERITY_META[rec.severity].tone} size={size} />;
+}
+
 const DAY_MS = 86_400_000;
 
 /** Leva o foco ao título do card (quando o item focado some da lista). */
@@ -124,7 +128,7 @@ export function RecommendationItem({
       ref={itemRef}
       className="flex flex-wrap items-start gap-x-3 gap-y-2 py-3 first:pt-0 last:pb-0"
     >
-      <IconChip icon={subjectIcon(rec)} tone={meta.tone} />
+      <RecommendationIcon rec={rec} />
       <div className="min-w-0 flex-1 basis-56">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <p className="text-sm font-medium">{rec.title}</p>
@@ -217,7 +221,7 @@ export function RecommendationItem({
   );
 }
 
-function RecommendationActionButton({ rec }: { rec: Recommendation }) {
+export function RecommendationActionButton({ rec }: { rec: Recommendation }) {
   const { label, to, command } = rec.action;
   if (to) {
     return (

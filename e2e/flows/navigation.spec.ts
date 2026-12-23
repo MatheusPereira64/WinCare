@@ -50,6 +50,17 @@ test("o painel mostra a saúde geral e recomendações", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1, name: "Limpeza" })).toBeVisible();
 });
 
+test("a explicação da nota abre cada problema e leva a quem resolve", async ({ page }) => {
+  await openRoute(page, "/");
+  await page.getByRole("button", { name: /^Por que \d+\?/ }).click();
+  const list = page.getByRole("list", { name: "O que tirou pontos" });
+  await expect(list.getByRole("link")).toHaveCount(0);
+  await list.getByRole("button", { name: /Inicialização pesada/ }).click();
+  await expect(list.getByText(/a nota pode ir de \d+ para \d+/)).toBeVisible();
+  await list.getByRole("link", { name: "Revisar inicialização" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Inicialização" })).toBeVisible();
+});
+
 test("tema claro vale na hora e continua depois de reabrir", async ({ page }) => {
   await openRoute(page, "/configuracoes");
   await page.getByRole("tab", { name: "Aparência" }).click();

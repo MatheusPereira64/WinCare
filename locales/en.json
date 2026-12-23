@@ -3393,5 +3393,9 @@
   "O que ela pode fazer": "What it can do",
   "Encontramos {n} item com o nome deste programa. Marque se quiser remover.": "We found {n} item with this program's name. Check it if you want to remove it.",
   "Encontramos {n} itens com o nome deste programa. Marque o que quer remover.": "We found {n} items with this program's name. Check what you want to remove.",
-  "Remover selecionados": "Remove selected"
+  "Remover selecionados": "Remove selected",
+  "{n} ponto perdido": "{n} point lost",
+  "{n} pontos perdidos": "{n} points lost",
+  "Sem pontos perdidos:": "No points lost:",
+  "Resolvendo isto, a nota pode ir de {score} para {after}.": "Fixing this can take the score from {score} to {after}."
 }

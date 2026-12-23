@@ -97,9 +97,9 @@ function Dashboard() {
               )}
             </div>
             <PcCheckButton loading={!ready} />
-            {!checking && ready && <HealthFactors health={ready} />}
           </div>
         </div>
+        {!checking && ready && <HealthFactors health={ready} />}
       </Panel>
 
       <LiveTiles info={info} loading={loading} />

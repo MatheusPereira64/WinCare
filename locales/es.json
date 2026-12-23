@@ -3393,5 +3393,9 @@
   "O que ela pode fazer": "Lo que puede hacer",
   "Encontramos {n} item com o nome deste programa. Marque se quiser remover.": "Encontramos {n} elemento con el nombre de este programa. Márcalo si quieres eliminarlo.",
   "Encontramos {n} itens com o nome deste programa. Marque o que quer remover.": "Encontramos {n} elementos con el nombre de este programa. Marca lo que quieras eliminar.",
-  "Remover selecionados": "Eliminar seleccionados"
+  "Remover selecionados": "Eliminar seleccionados",
+  "{n} ponto perdido": "{n} punto perdido",
+  "{n} pontos perdidos": "{n} puntos perdidos",
+  "Sem pontos perdidos:": "Sin puntos perdidos:",
+  "Resolvendo isto, a nota pode ir de {score} para {after}.": "Si resuelves esto, la nota puede pasar de {score} a {after}."
 }

@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 
+import { t } from "@/lib/i18n";
 import type { Recommendation } from "./recommendations";
 
 /*
@@ -17,10 +18,49 @@ export const HEALTHY_FROM = 80;
 /** Várias unidades cheias somam, mas só até aqui. */
 const SPACE_CAP = 35;
 
-export interface HealthFactor {
-  id: string;
-  title: string;
+/** O problema, com o conselho e a ação dele, e quanto pesou na nota. */
+export interface HealthFactor extends Recommendation {
   points: number;
+  /** A nota sem este problema. */
+  after: number;
+}
+
+/** O que é lido para dar a nota. */
+const HEALTH_AREAS = [
+  "antivirus",
+  "windowsUpdate",
+  "diskState",
+  "diskSpace",
+  "startup",
+  "tempFiles",
+] as const;
+export type HealthArea = (typeof HEALTH_AREAS)[number];
+
+export function healthAreaLabel(area: HealthArea) {
+  switch (area) {
+    case "antivirus":
+      return t("antivírus");
+    case "windowsUpdate":
+      return t("Windows Update");
+    case "diskState":
+      return t("estado dos discos");
+    case "diskSpace":
+      return t("espaço em disco");
+    case "startup":
+      return t("inicialização");
+    case "tempFiles":
+      return t("arquivos temporários");
+  }
+}
+
+function areaOf(id: string): HealthArea | null {
+  if (id === "smart" || id.startsWith("disk-health:")) return "diskState";
+  if (id.startsWith("disk-")) return "diskSpace";
+  if (id.startsWith("boot-")) return "startup";
+  if (id === "defender") return "antivirus";
+  if (id === "windows-update") return "windowsUpdate";
+  if (id === "temp-files") return "tempFiles";
+  return null;
 }
 
 export interface Health {
@@ -28,7 +68,13 @@ export interface Health {
   /** O que tirou pontos, do maior para o menor. */
   factors: HealthFactor[];
   /** O que não deu para ler (não tira pontos, mas a tela avisa). */
-  unread: string[];
+  unread: HealthArea[];
+}
+
+/** O que foi lido e não tirou pontos. */
+export function healthyAreas({ factors, unread }: Health): HealthArea[] {
+  const lost = new Set(factors.map((f) => areaOf(f.id)));
+  return HEALTH_AREAS.filter((area) => !lost.has(area) && !unread.includes(area));
 }
 
 type Group = "failing" | "space" | "other";
@@ -56,30 +102,44 @@ function weigh(rec: Recommendation): { points: number; group: Group } | null {
   }
 }
 
-/** Recebe todas as recomendações: adiar uma esconde o aviso, não o problema. */
-export function computeHealth(recs: Recommendation[], unread: string[] = []): Health {
-  const factors: HealthFactor[] = [];
-  let failing: HealthFactor | null = null;
+type Loss = { rec: Recommendation; points: number };
+
+function measure(recs: Recommendation[]) {
+  const losses: Loss[] = [];
+  let failing: Loss | null = null;
   let space = 0;
   for (const rec of recs) {
     const weight = weigh(rec);
     if (!weight) continue;
-    const factor = { id: rec.id, title: rec.title, points: weight.points };
+    const loss = { rec, points: weight.points };
     if (weight.group === "failing") {
-      if (!failing || factor.points > failing.points) failing = factor;
+      if (!failing || loss.points > failing.points) failing = loss;
       continue;
     }
     if (weight.group === "space") {
-      factor.points = Math.min(factor.points, SPACE_CAP - space);
-      space += factor.points;
-      if (factor.points <= 0) continue;
+      loss.points = Math.min(loss.points, SPACE_CAP - space);
+      space += loss.points;
+      if (loss.points <= 0) continue;
     }
-    factors.push(factor);
+    losses.push(loss);
   }
-  if (failing) factors.push(failing);
-  factors.sort((a, b) => b.points - a.points);
-  const lost = factors.reduce((sum, f) => sum + f.points, 0);
-  return { score: Math.max(0, 100 - lost), factors, unread };
+  if (failing) losses.push(failing);
+  losses.sort((a, b) => b.points - a.points);
+  const lost = losses.reduce((sum, l) => sum + l.points, 0);
+  return { score: Math.max(0, 100 - lost), losses };
+}
+
+/** Recebe todas as recomendações: adiar uma esconde o aviso, não o problema. */
+export function computeHealth(recs: Recommendation[], unread: HealthArea[] = []): Health {
+  const { score, losses } = measure(recs);
+  // Refaz a conta sem o problema: com limite por espaço, resolver um disco nem
+  // sempre devolve os pontos que ele tirou.
+  const factors = losses.map(({ rec, points }) => ({
+    ...rec,
+    points,
+    after: measure(recs.filter((r) => r !== rec)).score,
+  }));
+  return { score, factors, unread };
 }
 
 let current: Health | null = null;

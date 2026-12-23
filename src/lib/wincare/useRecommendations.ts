@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { t } from "@/lib/i18n";
 import { isNative, onBackgroundChanged } from "./bridge";
+import type { HealthArea } from "./health";
 import { useIntel } from "./intelligenceStore";
 import { buildRecommendations, partitionRecommendations } from "./recommendations";
 import { useStore } from "./store";
@@ -46,7 +46,7 @@ export function useRecommendations(info: SystemInfo, { deferMs = 0 }: { deferMs?
   const [diskHealth, setDiskHealth] = useState<PhysicalDiskHealth[] | null>(null);
   // Primeira rodada de leituras completa, e o que falhou nela.
   const [ready, setReady] = useState(false);
-  const [failed, setFailed] = useState<string[]>([]);
+  const [failed, setFailed] = useState<HealthArea[]>([]);
   // Invalidação (checkup, mudança na inicialização, limpeza) = ler de novo na hora.
   const dataVersion = useSystemDataVersion();
 
@@ -74,11 +74,11 @@ export function useRecommendations(info: SystemInfo, { deferMs = 0 }: { deferMs?
         (out) => !cancelled && setDiskHealth(out?.disks ?? null),
         () => {},
       );
-      const checks: [string, Promise<boolean>][] = [
-        [t("inicialização"), loadStartupItems().then(() => true)],
-        [t("arquivos temporários"), loadDiskUsageFolders().then(() => true)],
-        [t("espaço em disco"), loadDisks().then((rows) => rows.length > 0)],
-        [t("estado dos discos"), loadDiskHealth().then((out) => !!out || !isNative())],
+      const checks: [HealthArea, Promise<boolean>][] = [
+        ["startup", loadStartupItems().then(() => true)],
+        ["tempFiles", loadDiskUsageFolders().then(() => true)],
+        ["diskSpace", loadDisks().then((rows) => rows.length > 0)],
+        ["diskState", loadDiskHealth().then((out) => !!out || !isNative())],
       ];
       void Promise.allSettled([...checks.map(([, p]) => p), loadBattery()]).then((results) => {
         if (cancelled) return;
@@ -88,7 +88,7 @@ export function useRecommendations(info: SystemInfo, { deferMs = 0 }: { deferMs?
               const r = results[i];
               return r.status === "rejected" || !r.value;
             })
-            .map(([label]) => label),
+            .map(([area]) => area),
         );
         setReady(true);
       });
@@ -150,10 +150,10 @@ export function useRecommendations(info: SystemInfo, { deferMs = 0 }: { deferMs?
   const protection = info.otherAntivirus ? true : defenderOn(info);
   const updated = lastUpdateDate(info);
   const unread = useMemo(
-    () => [
+    (): HealthArea[] => [
       ...failed,
-      ...(protection === null ? [t("antivírus")] : []),
-      ...(updated ? [] : [t("Windows Update")]),
+      ...(protection === null ? (["antivirus"] as const) : []),
+      ...(updated ? [] : (["windowsUpdate"] as const)),
     ],
     [failed, protection, updated],
   );
