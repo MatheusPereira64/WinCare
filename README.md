@@ -187,7 +187,7 @@ Se o WinCare instalado estiver aberto, feche-o antes (**Fechar o WinCare** no mi
 
 ### Início
 
-**Verificar meu PC**: um botão mede o que está deixando o computador lento (cerca de 20 segundos), confere discos, inicialização e atualizações e mostra **o que resolver**, do mais grave para o menos grave, com a ação ao lado. A **saúde geral (0–100%)** começa em 100 e perde pontos só por problemas que duram; a tela diz quais.
+**Verificar meu PC**: um botão mede o que está deixando o computador lento (cerca de 20 segundos), confere discos, inicialização e atualizações e mostra **o que resolver**, do mais grave para o menos grave, com a ação ao lado. A **saúde geral (0–100%)** começa em 100 e perde pontos só por problemas que duram; a tela diz quais, quanto cada um pesou e como resolver.
 
 O menu tem oito telas. **Ferramentas** reúne Reparo, Internet, Sistema, Monitoramento, Agendamento e Logs, para quando algo específico não funciona.
 
