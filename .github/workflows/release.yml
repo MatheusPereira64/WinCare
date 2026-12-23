@@ -128,5 +128,7 @@ jobs:
             - Se o SmartScreen avisar (“Windows protegeu seu PC”), escolha **Mais informações** → **Executar assim mesmo**
 
             `WinCare-Windows-x64.zip` traz o mesmo `WinCare.exe` dentro de um ZIP: é o arquivo que as versões antigas usam para se atualizar.
+
+            [Code signing policy](https://github.com/MatheusPereira64/WinCare/blob/main/docs/code-signing-policy.md)
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
