@@ -13,37 +13,37 @@ Central de manutenção do Windows com interface moderna. O WinCare reúne diagn
 
 > Imagens geradas no modo demonstração, com dados simulados.
 
-| Aba Gamer                                                                                                          | Modo Jogo e PC pronto para jogar                                                                                                |
-| ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
-| ![FPS ao vivo, 1% low, tempo de quadro, GPU, processador e o que está limitando o FPS](docs/screenshots/gamer.png) | ![Modo Jogo com programas pesados para fechar e as configurações do Windows que tiram FPS](docs/screenshots/gamer-partidas.png) |
+| Jogos                                                                                                                               | Partidas                                                                                                             |
+| ----------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| ![Jogo aberto com FPS ao vivo, uso e temperatura da placa de vídeo e o que está limitando o desempenho](docs/screenshots/gamer.png) | ![FPS médio de cada jogo e as últimas partidas, com o que limitou o desempenho](docs/screenshots/gamer-partidas.png) |
 
 | Painel da bandeja                                                                                                                                                                | Explorador de armazenamento                                                                                        |
 | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | ![Painel ao lado do relógio com saúde do PC, disco, memória, CPU, rede e Bluetooth, e o detalhe do processador com os maiores consumidores](docs/screenshots/painel-bandeja.png) | ![Mapa do disco em blocos: quanto maior o bloco, mais espaço a pasta ocupa](docs/screenshots/explorador-disco.png) |
 
-| Duplicados por conteúdo                                                                                  | Rede                                                                                                                    |
-| -------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| ![Grupos de arquivos com conteúdo idêntico, mantendo a cópia mais nova](docs/screenshots/duplicados.png) | ![Conexão, download e upload ao vivo, teste de velocidade e comparativo dos últimos testes](docs/screenshots/redes.png) |
+| Duplicados por conteúdo                                                                                     | Internet                                                                                            |
+| ----------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| ![Grupos de arquivos com conteúdo idêntico, sempre com uma cópia que fica](docs/screenshots/duplicados.png) | ![Teste de velocidade, download e upload ao vivo e ajuda pelo problema](docs/screenshots/redes.png) |
 
-| Limpeza com prévia dos arquivos                                                                                               | Programas                                                                                                     |
-| ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| ![Limpeza de navegadores e apps com a lista de arquivos antes de apagar, e arquivos esquecidos](docs/screenshots/limpeza.png) | ![Programas instalados com filtro de encostados e desinstalação em sequência](docs/screenshots/programas.png) |
+| Limpeza                                                                                            | Programas                                                                                                           |
+| -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| ![Quanto dá para liberar e o tamanho de cada item, sem nada marcado](docs/screenshots/limpeza.png) | ![Espaço ocupado pelos programas, os que você não abre faz tempo e as atualizações](docs/screenshots/programas.png) |
 
 | Remoção de resíduos                                                                                                      | Ponto de restauração                                                                                                        |
 | ------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
 | ![Lista de pastas e chaves de registro deixadas por um programa desinstalado](docs/screenshots/desinstalar-residuos.png) | ![Confirmação de ação avançada com opção de criar ponto de restauração](docs/screenshots/confirmacao-ponto-restauracao.png) |
 
-| Agendamento                                                                                                  | Reparo                                                                       |
-| ------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
-| ![Agendamento de limpeza e verificação completa pelo Agendador de Tarefas](docs/screenshots/agendamento.png) | ![Ferramentas de reparo agrupadas por objetivo](docs/screenshots/reparo.png) |
+| Agendamento                                                                                                  | Reparo                                                                               |
+| ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ |
+| ![Agendamento de limpeza e verificação completa pelo Agendador de Tarefas](docs/screenshots/agendamento.png) | ![Reparo que começa pelo problema que está acontecendo](docs/screenshots/reparo.png) |
 
-| Monitoramento                                                                                                                                  | Disco                                                                                                 |
-| ---------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| ![Comparativo do processador (usuário, sistema e livre), temperatura, tempo ligado e maiores consumidores](docs/screenshots/monitoramento.png) | ![O que ocupa a unidade em gráfico de rosca, saúde SMART e tipo do disco](docs/screenshots/disco.png) |
+| Monitoramento                                                                                                                                  | Disco                                                                                 |
+| ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| ![Comparativo do processador (usuário, sistema e livre), temperatura, tempo ligado e maiores consumidores](docs/screenshots/monitoramento.png) | ![Espaço livre, o que ocupa o disco e onde ganhar espaço](docs/screenshots/disco.png) |
 
-| Proteção e bateria                                                                                                   | Histórico                                                                                                                     |
-| -------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| ![Proteção do Windows, extensões de navegador, saúde da bateria e consoles do Windows](docs/screenshots/sistema.png) | ![Histórico de manutenção com espaço liberado, programas removidos e saúde ao longo do tempo](docs/screenshots/historico.png) |
+| Sistema                                                                                               | Histórico                                                                                                                     |
+| ----------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| ![Proteção do Windows, aparelhos com problema e extensões de navegador](docs/screenshots/sistema.png) | ![Histórico de manutenção com espaço liberado, programas removidos e saúde ao longo do tempo](docs/screenshots/historico.png) |
 
 | Bandeja e alertas                                                                                          | Primeira execução                                                                                              |
 | ---------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
@@ -53,9 +53,9 @@ Central de manutenção do Windows com interface moderna. O WinCare reúne diagn
 | --------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
 | ![Temas prontos, modo claro/escuro/Windows, cor de destaque, fundo e layouts prontos](docs/screenshots/aparencia.png) | ![Início com o tema Floresta e o layout Compacto](docs/screenshots/dashboard-tema-floresta.png) |
 
-| Configurações                                                                       | Tema claro                                                    |
-| ----------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| ![Preferências, zoom, segurança e atualizações](docs/screenshots/configuracoes.png) | ![Início no tema claro](docs/screenshots/dashboard-claro.png) |
+| Configurações                                                                                           | Tema claro                                                    |
+| ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| ![Idioma, segurança e avisos, com as outras opções no menu ao lado](docs/screenshots/configuracoes.png) | ![Início no tema claro](docs/screenshots/dashboard-claro.png) |
 
 As imagens usam dados simulados (modo demonstração). A matriz responsiva (1024×640, 1366×768 e 1920×1080, incluindo os diálogos) fica em [`docs/screenshots/responsivo/`](docs/screenshots/responsivo/).
 
@@ -67,7 +67,7 @@ Não precisa instalar Node.js nem clonar o projeto.
 
 1. Abra a página de **[Releases](https://github.com/MatheusPereira64/WinCare/releases/latest)**
 2. Baixe o arquivo **`WinCare-Windows-x64.exe`** (é o app inteiro: não precisa instalar nem extrair)
-3. Abra o arquivo — na primeira vez, uma introdução de 4 passos explica o que o app faz (e o que nunca faz), ajusta as preferências e sugere agendar a limpeza semanal
+3. Abra o arquivo — na primeira vez, uma introdução de 5 passos explica o que o app faz (e o que nunca faz), ajusta as preferências e sugere agendar a limpeza semanal
 
 ### Dicas rápidas
 
@@ -187,9 +187,9 @@ Se o WinCare instalado estiver aberto, feche-o antes (**Fechar o WinCare** no mi
 
 ### Início
 
-**Verificar meu PC**: um botão mede o que está deixando o computador lento (cerca de 15 segundos), confere discos, inicialização e atualizações e mostra **o que resolver**, do mais grave para o menos grave, com a ação ao lado. A **saúde geral (0–100%)** começa em 100 e perde pontos só por problemas que duram; a tela diz quais.
+**Verificar meu PC**: um botão mede o que está deixando o computador lento (cerca de 20 segundos), confere discos, inicialização e atualizações e mostra **o que resolver**, do mais grave para o menos grave, com a ação ao lado. A **saúde geral (0–100%)** começa em 100 e perde pontos só por problemas que duram; a tela diz quais.
 
-O menu tem oito telas. **Ferramentas** reúne Reparo, Redes, Sistema, Monitoramento, Agendamento e Logs, para quando algo específico não funciona.
+O menu tem oito telas. **Ferramentas** reúne Reparo, Internet, Sistema, Monitoramento, Agendamento e Logs, para quando algo específico não funciona.
 
 ### Reparo
 
@@ -202,7 +202,7 @@ Agrupado pelo problema, com o comando em **Detalhes técnicos**:
 
 ### Limpeza
 
-**Navegadores e aplicativos com prévia:** Chrome, Edge, Firefox, Brave, Opera, Opera GX e Vivaldi (por perfil), além de Discord, Slack, Spotify, Teams, VS Code e Steam. Você vê o tamanho e os arquivos antes de apagar. Só o cache vem marcado; cookies e histórico são escolhidos por você e ficam bloqueados com o app aberto. Senhas, favoritos e extensões nunca são tocados.
+**Navegadores e aplicativos com prévia:** Chrome, Edge, Firefox, Brave, Opera, Opera GX e Vivaldi (por perfil), além de Discord, Slack, Spotify, Teams, VS Code e Steam. Você vê o tamanho e os arquivos antes de apagar. Nada vem marcado: você escolhe, ou usa **Selecionar todos**, que deixa cookies e histórico de fora. Eles são escolhidos um a um e ficam bloqueados com o app aberto. Senhas, favoritos e extensões nunca são tocados.
 
 Também limpa arquivos temporários, Prefetch e cache de ícones, com atalho para a Limpeza de Disco nativa (`cleanmgr`).
 
@@ -210,6 +210,7 @@ Também limpa arquivos temporários, Prefetch e cache de ícones, com atalho par
 
 Lista os programas instalados com filtros e ordenação, abre o **desinstalador do próprio programa** e depois procura **resíduos** (pastas e chaves de registro com o nome do programa). Nada é removido sem revisão:
 
+- Nada vem marcado: você escolhe o que sai, ou usa **Selecionar todos**
 - A busca só roda quando o programa saiu da lista de instalados
 - Pastas do sistema, do usuário e usadas por outros programas ficam de fora
 - Pastas do usuário vão para a Lixeira; chaves de registro ganham um backup `.reg` antes de sair

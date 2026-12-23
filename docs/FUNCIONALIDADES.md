@@ -317,7 +317,7 @@ No WinCare em Electron a janela travava ao abrir uma aba por dois motivos (as re
 
 ### Introdução e checkup rápido
 
-- Na primeira vez que o WinCare abre, uma **introdução em 4 passos**: o que o app faz e o que nunca faz, as preferências principais (interruptores), a sugestão de agendar a limpeza semanal e o que é o modo administrador. Dá para pular e rever em **Configurações → Introdução**
+- Na primeira vez que o WinCare abre, uma **introdução em 5 passos**: o que o app faz e o que nunca faz, as preferências principais (interruptores), os atalhos, a sugestão de agendar a limpeza semanal e o que é o modo administrador. Dá para pular e rever em **Configurações → Introdução**
 - **Checkup rápido** (card de Recomendações e fim da introdução): relê sistema, discos, inicialização, pastas e agendamentos em poucos segundos, sem alterar nada, e atualiza as recomendações com um resumo
 
 ### Estados e padrões visuais
